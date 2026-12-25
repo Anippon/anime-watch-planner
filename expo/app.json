@@ -1,0 +1,33 @@
+{
+  "expo": {
+    "name": "Anime Watch Planner",
+    "slug": "pb8f937b5a39d45c3936d828d67daa53a",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "scheme": "pb8f937b5a39d45c3936d828d67daa53a",
+    "platforms": ["ios", "android", "web"],
+    "ios": {
+      "supportsTablet": false,
+      "requireFullScreen": true,
+      "bundleIdentifier": "app.animewatchplanner.rmzg3s"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "./plugins/lovable-android-min-sdk",
+      "expo-router",
+      "expo-asset",
+      "expo-status-bar",
+      "expo-web-browser",
+      "expo-image",
+      "expo-font"
+    ],
+    "android": {
+      "package": "app.animewatchplanner.rmzg3s"
+    }
+  }
+}
