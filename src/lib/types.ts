@@ -1,0 +1,107 @@
+export type Block = "dia" | "manana" | "tarde" | "noche";
+export type Status = "plan" | "banca" | "descartado";
+
+export interface Theme {
+  kind: string;
+  title: string;
+  artist: string;
+  season: string | null;
+  tvUrl: string | null;
+  fullUrl: string | null;
+}
+
+export interface SeasonPart {
+  name: string;
+  episodes: number;
+  score: number | null;
+}
+
+export interface Series {
+  id: string;
+  title: string;
+  kind: "simulcast" | "finalizado";
+  category: string;
+  /** Simulcast: fecha de estreno. Finalizado: día en que se empieza a ver. */
+  premiere: string | null;
+  premiereNote: string | null;
+  continuing: boolean;
+  airDay: number | null;
+  studio: string;
+  platform: string;
+  director: string;
+  notes: string;
+  hype: number;
+  status: Status;
+  /** Días en que se ve (0 = lunes … 6 = domingo). */
+  days: number[];
+  block: Block;
+  totalEpisodes: number | null;
+  startEpisode: number;
+  themes: Theme[];
+  parts: SeasonPart[];
+  anilistId: number | null;
+  malId: number | null;
+  streamUrl: string | null;
+  cover: string | null;
+  /** Lunes (ISO) de las semanas en que se anotó un retraso a mano. */
+  delays: string[];
+  isNew: boolean;
+  discardReason: string | null;
+  custom: boolean;
+}
+
+export interface Movie {
+  date: string;
+  title: string;
+  studio: string;
+  director: string;
+  notes: string;
+}
+
+export interface Settings {
+  /** Series por día de lunes a viernes, contando las finalizadas. */
+  weekdayTotal: number;
+  finishedPerDay: number;
+  /** Series por bloque (mañana, tarde, noche) sábado y domingo. */
+  weekendPerBlock: number;
+}
+
+export interface UserState {
+  version: 1;
+  series: Series[];
+  watched: Record<string, number[]>;
+  settings: Settings;
+  lastSeasonCheck: string | null;
+}
+
+export interface LiveInfo {
+  anilistId: number;
+  malId: number | null;
+  title: string;
+  cover: string | null;
+  popularity: number;
+  score: number | null;
+  status: string | null;
+  episodes: number | null;
+  duration: number | null;
+  format: string | null;
+  source: string | null;
+  genres: string[];
+  studio: string | null;
+  startDate: string | null;
+  /** Episodios con su hora de emisión (segundos Unix). */
+  schedule: { episode: number; at: number }[];
+  links: { site: string; url: string }[];
+  siteUrl: string | null;
+}
+
+export interface MalInfo {
+  members: number | null;
+  score: number | null;
+  openings: string[];
+  endings: string[];
+  url: string | null;
+  at: number;
+}
+
+export const DEFAULT_SETTINGS: Settings = { weekdayTotal: 4, finishedPerDay: 1, weekendPerBlock: 4 };

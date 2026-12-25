@@ -1,0 +1,292 @@
+import type { Block, LiveInfo, MalInfo, Series, UserState } from "./types";
+
+export const DAY_NAMES = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+export const DAY_SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
+export const MONTH_SHORT = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+export const MONTH_LONG = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+export const BLOCK_LABEL: Record<Block, string> = { dia: "Lun–Vie", manana: "Mañana", tarde: "Tarde", noche: "Noche" };
+export const SEASON_START = "2027-01-04";
+export const EP_MINUTES = 24;
+
+export function parseISO(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y ?? 1970, (m ?? 1) - 1, d ?? 1, 12);
+}
+export function toISO(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+export function addDays(iso: string, n: number): string {
+  const d = parseISO(iso);
+  d.setDate(d.getDate() + n);
+  return toISO(d);
+}
+export function diffDays(a: string, b: string): number {
+  return Math.round((parseISO(a).getTime() - parseISO(b).getTime()) / 864e5);
+}
+/** 0 = lunes … 6 = domingo */
+export function weekday(iso: string): number {
+  return (parseISO(iso).getDay() + 6) % 7;
+}
+export function weekStart(iso: string): string {
+  return addDays(iso, -weekday(iso));
+}
+export function isValidISO(s: unknown): s is string {
+  return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(parseISO(s).getTime());
+}
+export function shortDate(iso: string): string {
+  const d = parseISO(iso);
+  return `${d.getDate()} ${MONTH_SHORT[d.getMonth()] ?? ""}`;
+}
+export function longDate(iso: string): string {
+  const d = parseISO(iso);
+  return `${d.getDate()} de ${MONTH_LONG[d.getMonth()] ?? ""} de ${d.getFullYear()}`;
+}
+function endOfDay(iso: string): number {
+  const d = parseISO(iso);
+  d.setHours(23, 59, 59);
+  return d.getTime() / 1000;
+}
+function isoFromUnix(sec: number): string {
+  return toISO(new Date(sec * 1000));
+}
+
+export interface EpisodeInfo {
+  /** Número de episodio que toca; null cuando hay retraso. */
+  ep: number | null;
+  delayed: boolean;
+  nextAir: string | null;
+  /** true cuando el número se calcula desde el estreno y no desde la emisión real. */
+  estimated: boolean;
+  partName: string | null;
+  partEp: number | null;
+  partTotal: number | null;
+}
+
+const NO_PART = { partName: null, partEp: null, partTotal: null };
+
+export function effectivePremiere(s: Series, live: LiveInfo | undefined): string | null {
+  if (s.kind === "finalizado") return s.premiere;
+  const first = live?.schedule[0];
+  if (first && first.episode === 1) return isoFromUnix(first.at);
+  if (!s.continuing && live?.startDate) return live.startDate;
+  return s.premiere;
+}
+
+/** Qué episodio de la serie toca ver en esa fecha; null si no toca (sin estrenar o terminada). */
+export function episodeFor(s: Series, date: string, live: LiveInfo | undefined): EpisodeInfo | null {
+  if (s.kind === "finalizado") {
+    if (!s.premiere || date < s.premiere || !s.days.includes(weekday(date))) return null;
+    let n = 0;
+    for (let d = s.premiere; d <= date; d = addDays(d, 1)) if (s.days.includes(weekday(d))) n++;
+    if (s.totalEpisodes != null && n > s.totalEpisodes) return null;
+    let rest = n;
+    for (const p of s.parts) {
+      if (rest <= p.episodes) return { ep: n, delayed: false, nextAir: null, estimated: false, partName: p.name, partEp: rest, partTotal: p.episodes };
+      rest -= p.episodes;
+    }
+    return { ep: n, delayed: false, nextAir: null, estimated: false, partName: null, partEp: n, partTotal: s.totalEpisodes };
+  }
+
+  const total = s.totalEpisodes ?? live?.episodes ?? null;
+  const sched = live?.schedule ?? [];
+  if (sched.length > 0) {
+    const end = endOfDay(date);
+    const start = end - 7 * 86400;
+    const aired = sched.filter((e) => e.at <= end);
+    const last = aired[aired.length - 1];
+    if (!last) return null;
+    const inWindow = aired.filter((e) => e.at > start);
+    const latest = inWindow[inWindow.length - 1];
+    if (latest) return { ep: latest.episode, delayed: false, nextAir: null, estimated: false, ...NO_PART };
+    const next = sched.find((e) => e.at > end);
+    if (next) return { ep: null, delayed: true, nextAir: isoFromUnix(next.at), estimated: false, ...NO_PART };
+    if (total != null && last.episode >= total) return null;
+    if (live?.status === "FINISHED" || live?.status === "CANCELLED") return null;
+    const ep = last.episode + Math.floor((end - last.at) / (7 * 86400));
+    if (total != null && ep > total) return null;
+    return { ep, delayed: false, nextAir: null, estimated: true, ...NO_PART };
+  }
+
+  const premiere = effectivePremiere(s, live);
+  if (!premiere || date < premiere) return null;
+  const week = weekStart(date);
+  if (s.delays.includes(week)) return { ep: null, delayed: true, nextAir: null, estimated: true, ...NO_PART };
+  const skipped = s.delays.filter((w) => w >= weekStart(premiere) && w < week).length;
+  const ep = s.startEpisode + Math.floor(diffDays(date, premiere) / 7) - skipped;
+  if (ep < s.startEpisode) return null;
+  if (total != null && ep > total) return null;
+  return { ep, delayed: false, nextAir: null, estimated: true, ...NO_PART };
+}
+
+export interface LiveCtx {
+  live: Record<number, LiveInfo>;
+  mal: Record<number, MalInfo>;
+}
+
+export function liveOf(s: Series, ctx: LiveCtx): LiveInfo | undefined {
+  return s.anilistId != null ? ctx.live[s.anilistId] : undefined;
+}
+export function malOf(s: Series, ctx: LiveCtx): MalInfo | undefined {
+  const id = s.malId ?? liveOf(s, ctx)?.malId ?? null;
+  return id != null ? ctx.mal[id] : undefined;
+}
+
+export interface Hype {
+  value: number;
+  source: "MAL" | "AniList";
+}
+export function hypeOf(s: Series, ctx: LiveCtx): Hype {
+  const members = malOf(s, ctx)?.members;
+  if (members != null) return { value: members, source: "MAL" };
+  return { value: s.hype, source: "AniList" };
+}
+/** Ordena de menor a mayor hype. Usa seguidores de MAL solo si todas las series del grupo los tienen. */
+export function sortByHype(list: Series[], ctx: LiveCtx): Series[] {
+  const allMal = list.length > 0 && list.every((s) => malOf(s, ctx)?.members != null);
+  const key = (s: Series) => (allMal ? (malOf(s, ctx)?.members ?? 0) : s.hype);
+  return [...list].sort((a, b) => key(a) - key(b));
+}
+
+export interface PlanItem {
+  series: Series;
+  info: EpisodeInfo;
+  watched: boolean;
+  star: boolean;
+}
+export interface PlanGroup {
+  key: string;
+  label: string;
+  items: PlanItem[];
+}
+export interface DayPlan {
+  date: string;
+  groups: PlanGroup[];
+  overflow: Series[];
+  total: number;
+  watched: number;
+  delayed: number;
+}
+
+export function isWatched(state: UserState, id: string, ep: number | null): boolean {
+  return ep != null && (state.watched[id] ?? []).includes(ep);
+}
+
+/** Lo que toca ver un día: 4 entre semana (con 1 finalizada), 12 el fin de semana en 3 bloques de 4. */
+export function dayPlan(state: UserState, date: string, ctx: LiveCtx): DayPlan {
+  const wd = weekday(date);
+  const weekend = wd >= 5;
+  const { weekdayTotal, finishedPerDay, weekendPerBlock } = state.settings;
+  const due: { s: Series; info: EpisodeInfo }[] = [];
+  for (const s of state.series) {
+    if (s.status !== "plan" || !s.days.includes(wd)) continue;
+    const info = episodeFor(s, date, liveOf(s, ctx));
+    if (info) due.push({ s, info });
+  }
+  const infoOf = new Map(due.map((d) => [d.s.id, d.info]));
+  const overflow: Series[] = [];
+  const cap = (list: Series[], n: number): Series[] => {
+    const sorted = sortByHype(list, ctx);
+    const cut = Math.max(0, sorted.length - Math.max(0, n));
+    overflow.push(...sorted.slice(0, cut));
+    return sorted.slice(cut);
+  };
+  const toItems = (list: Series[], star: boolean): PlanItem[] =>
+    list.flatMap((s, i) => {
+      const info = infoOf.get(s.id);
+      if (!info) return [];
+      return [{ series: s, info, watched: isWatched(state, s.id, info.ep), star: star && i === list.length - 1 && list.length > 1 }];
+    });
+
+  const sims = due.filter((d) => d.s.kind === "simulcast").map((d) => d.s);
+  const fins = due.filter((d) => d.s.kind === "finalizado").map((d) => d.s);
+  const groups: PlanGroup[] = [];
+  const finCapped = cap(fins, finishedPerDay);
+  if (weekend) {
+    for (const b of ["manana", "tarde", "noche"] as const) {
+      const inBlock = sims.filter((s) => (s.block === "dia" ? "manana" : s.block) === b);
+      const items = toItems(cap(inBlock, weekendPerBlock), true);
+      if (items.length) groups.push({ key: b, label: BLOCK_LABEL[b], items });
+    }
+  } else {
+    const items = toItems(cap(sims, weekdayTotal - finCapped.length), true);
+    if (items.length) groups.push({ key: "sim", label: "Simulcasts", items });
+  }
+  const finItems = toItems(finCapped, false);
+  if (finItems.length) groups.push({ key: "fin", label: "Cupo finalizado", items: finItems });
+
+  const all = groups.flatMap((g) => g.items);
+  return {
+    date,
+    groups,
+    overflow,
+    total: all.filter((i) => i.info.ep != null).length,
+    watched: all.filter((i) => i.watched).length,
+    delayed: all.filter((i) => i.info.delayed).length,
+  };
+}
+
+export interface PendingItem extends PlanItem {
+  date: string;
+}
+
+/** Episodios que ya tocaban (antes de hoy) y siguen sin verse. */
+export function pendingItems(state: UserState, today: string, ctx: LiveCtx): PendingItem[] {
+  const out: PendingItem[] = [];
+  const seen = new Set<string>();
+  const from = addDays(SEASON_START, -14);
+  for (let d = from; d < today; d = addDays(d, 1)) {
+    for (const g of dayPlan(state, d, ctx).groups) {
+      for (const it of g.items) {
+        const key = `${it.series.id}:${it.info.ep}`;
+        if (it.info.ep == null || it.watched || seen.has(key)) continue;
+        seen.add(key);
+        out.push({ ...it, date: d });
+      }
+    }
+  }
+  return out;
+}
+
+export function seasonOf(iso: string): { season: "WINTER" | "SPRING" | "SUMMER" | "FALL"; year: number; label: string } {
+  const d = parseISO(iso);
+  const q = Math.floor(d.getMonth() / 3);
+  const season = (["WINTER", "SPRING", "SUMMER", "FALL"] as const)[q] ?? "WINTER";
+  const label = ["Invierno", "Primavera", "Verano", "Otoño"][q] ?? "Invierno";
+  return { season, year: d.getFullYear(), label: `${label} ${d.getFullYear()}` };
+}
+
+const SEARCH: Record<string, (q: string) => string> = {
+  Crunchyroll: (q) => `https://www.crunchyroll.com/es/search?q=${q}`,
+  Netflix: (q) => `https://www.netflix.com/search?q=${q}`,
+  "Amazon Prime Video": (q) => `https://www.primevideo.com/search/?phrase=${q}`,
+  "Disney+": (q) => `https://www.disneyplus.com/search?q=${q}`,
+  HIDIVE: (q) => `https://www.hidive.com/search?q=${q}`,
+};
+export const PLATFORMS = ["Crunchyroll", "Netflix", "Amazon Prime Video", "Disney+", "Multi", "Otra"];
+
+export interface StreamLink {
+  site: string;
+  url: string;
+  /** true = abre la ficha de la serie; false = abre la búsqueda en la plataforma. */
+  direct: boolean;
+}
+/** Enlaces para abrir la serie en su plataforma (en el teléfono abren la app si está instalada). */
+export function streamLinks(s: Series, live: LiveInfo | undefined): StreamLink[] {
+  const sites = s.platform === "Multi" ? ["Crunchyroll", "Netflix", "Disney+"] : [s.platform];
+  const q = encodeURIComponent(s.title.replace(/\s*(Season \d+|Part \d+|S\d+)\b.*$/i, "").trim() || s.title);
+  const out: StreamLink[] = [];
+  sites.forEach((site, i) => {
+    if (i === 0 && s.streamUrl) return out.push({ site, url: s.streamUrl, direct: true });
+    const key = (site.split(" ")[0] ?? site).toLowerCase();
+    const found = live?.links.find((l) => l.site.toLowerCase().includes(key.replace("amazon", "prime")) || l.site.toLowerCase().includes(key));
+    if (found) return out.push({ site, url: found.url, direct: true });
+    const build = SEARCH[site];
+    out.push({ site, url: build ? build(q) : `https://www.google.com/search?q=${q}+ver+anime+online`, direct: false });
+  });
+  return out;
+}
+
+export function youtubeSearch(q: string): string {
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+}

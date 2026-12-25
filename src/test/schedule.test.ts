@@ -1,0 +1,90 @@
+import { describe, expect, it } from "vitest";
+
+import { SEED_SERIES } from "@/data/seed";
+import { dayPlan, episodeFor, pendingItems } from "@/lib/schedule";
+import { DEFAULT_SETTINGS, type LiveInfo, type UserState } from "@/lib/types";
+
+const ctx = { live: {}, mal: {} };
+const state = (): UserState => ({ version: 1, series: structuredClone(SEED_SERIES), watched: {}, settings: { ...DEFAULT_SETTINGS }, lastSeasonCheck: null });
+const titles = (s: UserState, d: string) => dayPlan(s, d, ctx).groups.flatMap((g) => g.items.map((i) => i.series.title));
+
+describe("calendario", () => {
+  it("lunes a viernes: 4 series por día, 1 de ellas Fruits Basket", () => {
+    for (const d of ["2027-01-18", "2027-01-19", "2027-01-20", "2027-01-21", "2027-01-22"]) {
+      const plan = dayPlan(state(), d, ctx);
+      const items = plan.groups.flatMap((g) => g.items);
+      const expected = d === "2027-01-21" ? 3 : 4; // THE ONE PIECE no se estrena hasta el 4 feb
+      expect(items).toHaveLength(expected);
+      const fin = items.filter((i) => i.series.kind === "finalizado");
+      expect(fin.map((i) => i.series.title)).toEqual(["Fruits Basket"]);
+    }
+  });
+
+  it("sábado y domingo: 12 series en bloques de 4 (mañana, tarde, noche)", () => {
+    for (const d of ["2027-01-23", "2027-01-24"]) {
+      const plan = dayPlan(state(), d, ctx);
+      expect(plan.groups.map((g) => g.label)).toEqual(["Mañana", "Tarde", "Noche"]);
+      expect(plan.groups.map((g) => g.items.length)).toEqual([4, 4, 4]);
+    }
+  });
+
+  it("una serie sin estrenar no aparece el día que toca verla", () => {
+    expect(titles(state(), "2027-01-04")).not.toContain("SAKAMOTO DAYS Season 2");
+    expect(titles(state(), "2027-01-11")).not.toContain("SAKAMOTO DAYS Season 2");
+    expect(titles(state(), "2027-01-18")).toContain("SAKAMOTO DAYS Season 2");
+  });
+
+  it("cada bloque va de menor a mayor hype y cierra con la estelar", () => {
+    const sat = dayPlan(state(), "2027-01-23", ctx);
+    for (const g of sat.groups) {
+      const h = g.items.map((i) => i.series.hype);
+      expect(h).toEqual([...h].sort((a, b) => a - b));
+      expect(g.items.at(-1)?.star).toBe(true);
+    }
+    expect(sat.groups.at(-1)?.items.at(-1)?.series.title).toBe("MASHLE: MAGIC AND MUSCLES Season 3");
+  });
+
+  it("marca en qué episodio vamos", () => {
+    const s = state();
+    const iruma = s.series.find((x) => x.id.startsWith("welcome-to-demon-school"));
+    const fb = s.series.find((x) => x.id === "fruits-basket");
+    expect(iruma && episodeFor(iruma, "2027-01-04", undefined)?.ep).toBe(1);
+    expect(iruma && episodeFor(iruma, "2027-01-18", undefined)?.ep).toBe(3);
+    expect(fb && episodeFor(fb, "2027-01-04", undefined)).toMatchObject({ ep: 1, partName: "T1", partEp: 1, partTotal: 25 });
+    expect(fb && episodeFor(fb, "2027-02-08", undefined)).toMatchObject({ ep: 26, partName: "T2", partEp: 1 });
+  });
+
+  it("avisa el retraso cuando la emisión real se salta una semana", () => {
+    const s = state();
+    const iruma = s.series.find((x) => x.id.startsWith("welcome-to-demon-school"));
+    if (!iruma) throw new Error("falta la serie");
+    const at = (iso: string) => new Date(`${iso}T15:00:00`).getTime() / 1000;
+    const live = { schedule: [{ episode: 1, at: at("2027-01-04") }, { episode: 2, at: at("2027-01-18") }], status: "RELEASING", episodes: 12 } as LiveInfo;
+    expect(episodeFor(iruma, "2027-01-04", live)).toMatchObject({ ep: 1, delayed: false });
+    expect(episodeFor(iruma, "2027-01-11", live)).toMatchObject({ ep: null, delayed: true, nextAir: "2027-01-18" });
+    expect(episodeFor(iruma, "2027-01-18", live)).toMatchObject({ ep: 2, delayed: false });
+  });
+
+  it("un retraso anotado a mano corre los episodios siguientes", () => {
+    const s = state();
+    const iruma = s.series.find((x) => x.id.startsWith("welcome-to-demon-school"));
+    if (!iruma) throw new Error("falta la serie");
+    iruma.delays = ["2027-01-11"];
+    expect(episodeFor(iruma, "2027-01-11", undefined)).toMatchObject({ ep: null, delayed: true });
+    expect(episodeFor(iruma, "2027-01-18", undefined)?.ep).toBe(2);
+  });
+
+  it("al bajar el cupo diario se quedan las de más hype", () => {
+    const s = state();
+    s.settings.weekdayTotal = 3;
+    expect(titles(s, "2027-01-18")).toEqual(["Welcome to Demon School! Iruma-kun: IruMafia Edition", "SAKAMOTO DAYS Season 2", "Fruits Basket"]);
+  });
+
+  it("lo que no se vio queda en pendientes", () => {
+    const s = state();
+    s.watched = { "fruits-basket": [1] };
+    const p = pendingItems(s, "2027-01-06", ctx).map((i) => `${i.series.title} ${i.info.ep}`);
+    expect(p).toContain("Fruits Basket 2");
+    expect(p).not.toContain("Fruits Basket 1");
+  });
+});
