@@ -1,4 +1,4 @@
-import type { Block, LiveInfo, MalInfo, Series, UserState } from "./types";
+import type { Block, Film, FilmType, LiveInfo, MalInfo, Series, UserState } from "./types";
 
 export const DAY_NAMES = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 export const DAY_SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -176,7 +176,7 @@ export function isWatched(state: UserState, id: string, ep: number | null): bool
 export function dayPlan(state: UserState, date: string, ctx: LiveCtx): DayPlan {
   const wd = weekday(date);
   const weekend = wd >= 5;
-  const { weekdayTotal, finishedPerDay, weekendPerBlock } = state.settings;
+  const { weekdayTotal, finishedPerDay, weekendPerBlock, liveActionPerDay } = state.settings;
   const due: { s: Series; info: EpisodeInfo }[] = [];
   for (const s of state.series) {
     if (s.status !== "plan" || !s.days.includes(wd)) continue;
@@ -214,6 +214,9 @@ export function dayPlan(state: UserState, date: string, ctx: LiveCtx): DayPlan {
   }
   const finItems = toItems(finCapped, false);
   if (finItems.length) groups.push({ key: "fin", label: "Cupo finalizado", items: finItems });
+  const las = due.filter((d) => d.s.kind === "liveaction").map((d) => d.s);
+  const laItems = toItems(cap(las, liveActionPerDay), false);
+  if (laItems.length) groups.push({ key: "live", label: "Live action", items: laItems });
 
   const all = groups.flatMap((g) => g.items);
   return {
@@ -261,9 +264,13 @@ const SEARCH: Record<string, (q: string) => string> = {
   Netflix: (q) => `https://www.netflix.com/search?q=${q}`,
   "Amazon Prime Video": (q) => `https://www.primevideo.com/search/?phrase=${q}`,
   "Disney+": (q) => `https://www.disneyplus.com/search?q=${q}`,
+  "HBO Max": (q) => `https://play.hbomax.com/search?q=${q}`,
+  "Paramount+": (q) => `https://www.paramountplus.com/search/?q=${q}`,
+  "Apple TV+": (q) => `https://tv.apple.com/search?term=${q}`,
+  "Universal+": (q) => `https://www.universalplus.com/search?q=${q}`,
   HIDIVE: (q) => `https://www.hidive.com/search?q=${q}`,
 };
-export const PLATFORMS = ["Crunchyroll", "Netflix", "Amazon Prime Video", "Disney+", "Multi", "Otra"];
+export const PLATFORMS = ["Crunchyroll", "Netflix", "Amazon Prime Video", "Disney+", "HBO Max", "Paramount+", "Apple TV+", "Universal+", "HIDIVE", "Multi", "Otra"];
 
 export interface StreamLink {
   site: string;
@@ -289,4 +296,37 @@ export function streamLinks(s: Series, live: LiveInfo | undefined): StreamLink[]
 
 export function youtubeSearch(q: string): string {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+}
+
+export const FILM_ORDER: FilmType[] = ["anime", "ova", "live"];
+export const FILM_LABEL: Record<FilmType, string> = { anime: "Película anime", ova: "OVA", live: "Película live action" };
+const FIRST_FRIDAY = "2027-01-08";
+
+/** Qué tipo toca cada viernes: película anime → OVA → película live action, y se repite. */
+export function fridayType(date: string): FilmType | null {
+  if (weekday(date) !== 4) return null;
+  const i = ((Math.round(diffDays(date, FIRST_FRIDAY) / 7) % 3) + 3) % 3;
+  return FILM_ORDER[i] ?? null;
+}
+
+export interface FridaySlot {
+  type: FilmType;
+  film: Film | null;
+}
+/** La franja de los viernes: lo que se vio ese día o lo primero sin ver de la cola del tipo que toca. */
+export function fridaySlot(state: UserState, date: string): FridaySlot | null {
+  const type = fridayType(date);
+  if (!type) return null;
+  const ofType = state.films.filter((f) => f.type === type);
+  const film =
+    ofType.find((f) => f.date === date) ??
+    ofType.find((f) => !f.watched && (f.releaseDate == null || f.releaseDate <= date)) ??
+    null;
+  return { type, film };
+}
+
+export function openUrl(platform: string, title: string): string {
+  const q = encodeURIComponent(title);
+  const build = SEARCH[platform];
+  return build ? build(q) : `https://www.google.com/search?q=${q}+ver+online`;
 }

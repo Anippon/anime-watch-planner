@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { SEED_SERIES } from "@/data/seed";
-import { dayPlan, episodeFor, pendingItems } from "@/lib/schedule";
+import { initialState } from "@/lib/initial";
+import { dayPlan, episodeFor, fridaySlot, fridayType, pendingItems } from "@/lib/schedule";
+import { addSeason, blankSeries, place } from "@/lib/season";
 import { DEFAULT_SETTINGS, type LiveInfo, type UserState } from "@/lib/types";
 
 const ctx = { live: {}, mal: {} };
-const state = (): UserState => ({ version: 1, series: structuredClone(SEED_SERIES), watched: {}, settings: { ...DEFAULT_SETTINGS }, lastSeasonCheck: null });
+const state = (): UserState => ({ version: 1, series: structuredClone(SEED_SERIES), films: [], watched: {}, settings: { ...DEFAULT_SETTINGS }, lastSeasonCheck: null });
 const titles = (s: UserState, d: string) => dayPlan(s, d, ctx).groups.flatMap((g) => g.items.map((i) => i.series.title));
 
 describe("calendario", () => {
@@ -86,5 +88,39 @@ describe("calendario", () => {
     const p = pendingItems(s, "2027-01-06", ctx).map((i) => `${i.series.title} ${i.info.ep}`);
     expect(p).toContain("Fruits Basket 2");
     expect(p).not.toContain("Fruits Basket 1");
+  });
+
+  it("la serie live action se suma a las 4 del día (pasa a 5)", () => {
+    const s = state();
+    const la = place(s, { ...blankSeries("Severance", "liveaction"), premiere: "2027-01-18", airDay: 0 }, "2027-01-18", ctx);
+    expect(la).toMatchObject({ status: "plan", days: [0] });
+    s.series.push(la);
+    const plan = dayPlan(s, "2027-01-18", ctx);
+    expect(plan.groups.flatMap((g) => g.items)).toHaveLength(5);
+    expect(plan.groups.at(-1)).toMatchObject({ label: "Live action" });
+    const second = place(s, { ...blankSeries("Andor", "liveaction"), premiere: "2027-01-18", airDay: 0 }, "2027-01-18", ctx);
+    expect(second.days).toEqual([1]); // solo 1 live action por día
+  });
+
+  it("los viernes rotan: película anime, OVA, película live action", () => {
+    expect(["2027-01-08", "2027-01-15", "2027-01-22", "2027-01-29"].map(fridayType)).toEqual(["anime", "ova", "live", "anime"]);
+    expect(fridayType("2027-01-09")).toBeNull();
+    const s = initialState();
+    expect(fridaySlot(s, "2027-01-29")?.film?.title).toBe("Mobile Suit Gundam SEED Freedom Zero");
+  });
+
+  it("una temporada nueva entra sola por hype y lo que no cabe va a la banca", () => {
+    const s = state();
+    s.series = [];
+    const at = (iso: string) => new Date(`${iso}T15:00:00`).getTime() / 1000;
+    const media = (id: number, popularity: number): LiveInfo =>
+      ({ anilistId: id, malId: null, title: `Serie ${id}`, cover: null, popularity, score: null, status: "NOT_YET_RELEASED", episodes: 12, duration: 24, format: "TV", source: null, genres: [], studio: null, startDate: "2027-04-05", schedule: [{ episode: 1, at: at("2027-04-05") }], links: [], siteUrl: null });
+    const list = Array.from({ length: 41 }, (_, i) => media(i + 1, (i + 1) * 100));
+    const out = addSeason(s, list, "2027-03-20", ctx);
+    expect(out.added).toBe(41);
+    const plan = out.state.series.filter((x) => x.status === "plan");
+    expect(plan).toHaveLength(39); // 3 por día de lunes a viernes + 12 sábado + 12 domingo
+    expect(out.state.series.filter((x) => x.status === "banca").map((x) => x.hype).sort((a, b) => a - b)).toEqual([100, 200]);
+    expect(addSeason(out.state, list, "2027-03-20", ctx).added).toBe(0);
   });
 });

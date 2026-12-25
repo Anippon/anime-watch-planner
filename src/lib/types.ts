@@ -19,7 +19,7 @@ export interface SeasonPart {
 export interface Series {
   id: string;
   title: string;
-  kind: "simulcast" | "finalizado";
+  kind: "simulcast" | "finalizado" | "liveaction";
   category: string;
   /** Simulcast: fecha de estreno. Finalizado: día en que se empieza a ver. */
   premiere: string | null;
@@ -48,6 +48,8 @@ export interface Series {
   isNew: boolean;
   discardReason: string | null;
   custom: boolean;
+  /** true cuando ya se buscó en AniList y no hubo coincidencia segura. */
+  noMatch?: boolean;
 }
 
 export interface Movie {
@@ -58,17 +60,39 @@ export interface Movie {
   notes: string;
 }
 
+export type FilmType = "anime" | "ova" | "live";
+
+/** Película u OVA para la franja de los viernes. */
+export interface Film {
+  id: string;
+  title: string;
+  type: FilmType;
+  studio: string;
+  director: string;
+  notes: string;
+  platform: string;
+  cover: string | null;
+  releaseDate: string | null;
+  url: string | null;
+  watched: boolean;
+  /** Viernes (ISO) en que se vio. */
+  date: string | null;
+}
+
 export interface Settings {
   /** Series por día de lunes a viernes, contando las finalizadas. */
   weekdayTotal: number;
   finishedPerDay: number;
   /** Series por bloque (mañana, tarde, noche) sábado y domingo. */
   weekendPerBlock: number;
+  /** Series live action que se suman cada día. */
+  liveActionPerDay: number;
 }
 
 export interface UserState {
   version: 1;
   series: Series[];
+  films: Film[];
   watched: Record<string, number[]>;
   settings: Settings;
   lastSeasonCheck: string | null;
@@ -104,4 +128,4 @@ export interface MalInfo {
   at: number;
 }
 
-export const DEFAULT_SETTINGS: Settings = { weekdayTotal: 4, finishedPerDay: 1, weekendPerBlock: 4 };
+export const DEFAULT_SETTINGS: Settings = { weekdayTotal: 4, finishedPerDay: 1, weekendPerBlock: 4, liveActionPerDay: 1 };

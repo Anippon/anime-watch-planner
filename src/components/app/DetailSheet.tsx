@@ -1,0 +1,321 @@
+import { ExternalLink, Music, Pencil, Play, Trash2, Users } from "lucide-react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, PLATFORMS, shortDate, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
+import { place } from "@/lib/season";
+import { parseTheme } from "@/lib/sources";
+import { useStore } from "@/lib/store";
+import type { Block, Series, Status, Theme } from "@/lib/types";
+import { cn } from "@/lib/utils";
+
+import { Badge, Cover, fmt } from "./parts";
+
+const STATUS_ES: Record<string, string> = { NOT_YET_RELEASED: "Anunciado", RELEASING: "En emisión", FINISHED: "Finalizado", CANCELLED: "Cancelado", HIATUS: "En pausa" };
+const KIND_ES: Record<Series["kind"], string> = { simulcast: "Simulcast", finalizado: "Serie finalizada", liveaction: "Live action" };
+
+function Field({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="min-w-0">
+      <p className="text-sm text-muted-foreground">{label}</p>
+      <p className="font-semibold">{children}</p>
+    </div>
+  );
+}
+
+function EditForm({ series, onDone }: { series: Series; onDone: () => void }) {
+  const { patchSeries, update, openDetail } = useStore();
+  const [f, setF] = useState(series);
+  const set = <K extends keyof Series>(k: K, v: Series[K]) => setF((p) => ({ ...p, [k]: v }));
+  const num = (v: string) => (v.trim() === "" || Number.isNaN(Number(v)) ? null : Math.max(0, Math.round(Number(v))));
+  const platforms = PLATFORMS.includes(f.platform) ? PLATFORMS : [f.platform, ...PLATFORMS];
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!f.title.trim()) {
+          toast.error("Ponle un título a la serie.");
+          return;
+        }
+        if (f.status === "plan" && f.days.length === 0) {
+          toast.error("Elige al menos un día para verla.");
+          return;
+        }
+        patchSeries(series.id, { ...f, title: f.title.trim() });
+        toast.success("Cambios guardados");
+        onDone();
+      }}
+    >
+      <div className="space-y-1.5">
+        <Label htmlFor="e-title">Título</Label>
+        <Input id="e-title" value={f.title} onChange={(e) => set("title", e.target.value)} maxLength={160} />
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label>Estado</Label>
+          <Select value={f.status} onValueChange={(v) => set("status", v as Status)}>
+            <SelectTrigger aria-label="Estado"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="plan">En calendario</SelectItem>
+              <SelectItem value="banca">Banca</SelectItem>
+              <SelectItem value="descartado">Descartada</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Tipo</Label>
+          <Select value={f.kind} onValueChange={(v) => set("kind", v as Series["kind"])}>
+            <SelectTrigger aria-label="Tipo"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {(Object.keys(KIND_ES) as Series["kind"][]).map((k) => (
+                <SelectItem key={k} value={k}>{KIND_ES[k]}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+      <div className="space-y-1.5">
+        <Label>Días en que la ves</Label>
+        <div className="grid grid-cols-7 gap-1.5">
+          {DAY_SHORT.map((d, i) => {
+            const on = f.days.includes(i);
+            return (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={on}
+                aria-label={DAY_NAMES[i]}
+                onClick={() => set("days", on ? f.days.filter((x) => x !== i) : [...f.days, i].sort())}
+                className={cn("h-11 rounded-xl border text-sm font-semibold", on ? "border-primary bg-primary text-primary-foreground" : "bg-secondary")}
+              >
+                {d}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-3">
+        <div className="space-y-1.5">
+          <Label>Bloque (sáb. y dom.)</Label>
+          <Select value={f.block} onValueChange={(v) => set("block", v as Block)}>
+            <SelectTrigger aria-label="Bloque"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {(Object.keys(BLOCK_LABEL) as Block[]).map((b) => (
+                <SelectItem key={b} value={b}>{BLOCK_LABEL[b]}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label>Plataforma</Label>
+          <Select value={f.platform} onValueChange={(v) => set("platform", v)}>
+            <SelectTrigger aria-label="Plataforma"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {platforms.map((p) => (
+                <SelectItem key={p} value={p}>{p}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="e-prem">{f.kind === "finalizado" ? "Empiezo a verla" : "Estreno"}</Label>
+          <Input id="e-prem" type="date" value={f.premiere ?? ""} onChange={(e) => set("premiere", e.target.value || null)} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="e-total">Episodios totales</Label>
+          <Input id="e-total" inputMode="numeric" value={f.totalEpisodes ?? ""} onChange={(e) => set("totalEpisodes", num(e.target.value))} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="e-start">Primer episodio</Label>
+          <Input id="e-start" inputMode="numeric" value={f.startEpisode} onChange={(e) => set("startEpisode", Math.max(1, num(e.target.value) ?? 1))} />
+        </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="e-hype">Hype (seguidores)</Label>
+          <Input id="e-hype" inputMode="numeric" value={f.hype} onChange={(e) => set("hype", num(e.target.value) ?? 0)} />
+        </div>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="e-url">Enlace directo en la plataforma (opcional)</Label>
+        <Input id="e-url" type="url" placeholder="https://…" value={f.streamUrl ?? ""} onChange={(e) => set("streamUrl", e.target.value.trim() || null)} />
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit">Guardar</Button>
+        <Button type="button" variant="secondary" onClick={onDone}>Cancelar</Button>
+        <Button
+          type="button"
+          variant="ghost"
+          className="ml-auto text-destructive"
+          onClick={() => {
+            const backup = series;
+            update((s) => ({ ...s, series: s.series.filter((x) => x.id !== series.id) }));
+            openDetail(null);
+            toast(`"${series.title}" eliminada`, { action: { label: "Deshacer", onClick: () => update((s) => ({ ...s, series: [...s.series, backup] })) } });
+          }}
+        >
+          <Trash2 /> Eliminar
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+export function DetailSheet({ date }: { date: string }) {
+  const { state, ctx, today, detailId, openDetail, patchSeries } = useStore();
+  const [editing, setEditing] = useState(false);
+  const s = state.series.find((x) => x.id === detailId);
+  useEffect(() => {
+    setEditing(false);
+  }, [detailId]);
+  if (!s) return null;
+  const live = liveOf(s, ctx);
+  const mal = malOf(s, ctx);
+  const hype = hypeOf(s, ctx);
+  const info = episodeFor(s, date, live);
+  const total = s.totalEpisodes ?? live?.episodes ?? null;
+  const week = weekStart(date);
+  const hasDelay = s.delays.includes(week);
+  const fromMal = (list: string[], kind: string): Theme[] => list.map((raw, i) => ({ kind: list.length > 1 ? `${kind} ${i + 1}` : kind, ...parseTheme(raw), season: null, tvUrl: null, fullUrl: null }));
+  const themes = s.themes.length ? s.themes : mal ? [...fromMal(mal.openings, "OP"), ...fromMal(mal.endings, "ED")] : [];
+  const links = streamLinks(s, live);
+  const seen = state.watched[s.id] ?? [];
+  const setStatus = (status: Status) => {
+    if (status === "plan") {
+      const placed = place(state, s, today, ctx);
+      patchSeries(s.id, { status: placed.status, days: placed.days, block: placed.block, premiere: placed.premiere });
+      toast(placed.status === "plan" ? `En calendario: ${placed.days.map((d) => DAY_NAMES[d]).join(", ")}` : "No hay cupo libre: quedó en la banca. Sube el cupo en Ajustes o edita sus días.");
+    } else {
+      patchSeries(s.id, { status });
+      toast(status === "banca" ? "Movida a la banca" : "Descartada");
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && openDetail(null)}>
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-xl">
+        <DialogHeader className="text-left">
+          <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 pr-6">
+            <Cover src={s.cover ?? live?.cover ?? null} title={s.title} className="h-32 w-24" />
+            <div className="min-w-0">
+              <Badge tone="warn">{s.platform}</Badge>
+              <DialogTitle className="mt-1 text-xl leading-snug">{s.title}</DialogTitle>
+              <DialogDescription>
+                {[s.category, s.premiere ? (s.kind === "finalizado" ? `la empiezo el ${shortDate(s.premiere)}` : `estrena ${shortDate(s.premiere)}`) : s.premiereNote].filter(Boolean).join(" · ")}
+              </DialogDescription>
+              <p className="mt-1 text-sm text-muted-foreground">{total ? `${total} episodios` : "Episodios por confirmar"} · {seen.length} vistos</p>
+            </div>
+          </div>
+        </DialogHeader>
+
+        {editing ? (
+          <EditForm series={s} onDone={() => setEditing(false)} />
+        ) : (
+          <div className="space-y-5">
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="secondary" onClick={() => setEditing(true)}><Pencil /> Editar</Button>
+              {s.status !== "plan" && <Button size="sm" onClick={() => setStatus("plan")}>Al calendario</Button>}
+              {s.status !== "banca" && <Button size="sm" variant="secondary" onClick={() => setStatus("banca")}>A la banca</Button>}
+              {s.status !== "descartado" && <Button size="sm" variant="ghost" onClick={() => setStatus("descartado")}>Descartar</Button>}
+            </div>
+
+            <section>
+              <h3 className="mb-2 font-bold">Emisión</h3>
+              <p className={cn("font-semibold", info?.delayed ? "text-warning" : "text-primary")}>
+                {!info
+                  ? s.status === "plan" ? "No toca en la fecha elegida (sin estrenar o terminada)" : "Fuera del calendario"
+                  : info.delayed
+                    ? `Retrasado esta semana${info.nextAir ? ` · vuelve el ${shortDate(info.nextAir)}` : ""}`
+                    : `Episodio ${info.ep}${info.partName ? ` · ${info.partName} ep. ${info.partEp}/${info.partTotal}` : ""} · ${info.estimated ? "previsto" : "confirmado por emisión"}`}
+              </p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {live?.schedule.length ? "Las fechas vienen de la emisión real y los retrasos se avisan solos." : "Sin emisión confirmada aún: el número se calcula desde el estreno."}
+              </p>
+              {s.kind !== "finalizado" && !live?.schedule.length && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  className="mt-2"
+                  onClick={() => patchSeries(s.id, { delays: hasDelay ? s.delays.filter((w) => w !== week) : [...s.delays, week] })}
+                >
+                  {hasDelay ? "Quitar retraso de esta semana" : "Anotar retraso esta semana"}
+                </Button>
+              )}
+            </section>
+
+            <section className="grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-4">
+              <Field label="Estudio">{s.studio || live?.studio || "Por confirmar"}</Field>
+              <Field label="Director">{s.director || "Por confirmar"}</Field>
+              <Field label="Días">{s.days.length ? s.days.map((d) => DAY_SHORT[d]).join(", ") : "Sin asignar"}</Field>
+              <Field label="Bloque">{BLOCK_LABEL[s.block]}</Field>
+              <Field label="Estado">{live?.status ? (STATUS_ES[live.status] ?? live.status) : KIND_ES[s.kind]}</Field>
+              <Field label="Obra original">{live?.source ? live.source.replace(/_/g, " ").toLowerCase() : "—"}</Field>
+              <Field label="Nota">{mal?.score ? `${mal.score} MAL` : live?.score ? `${live.score}/100 AniList` : "—"}</Field>
+              <Field label="Duración">{live?.duration ? `${live.duration} min` : "—"}</Field>
+            </section>
+
+            {live && live.genres.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">{live.genres.map((g) => <Badge key={g}>{g}</Badge>)}</div>
+            )}
+            {s.notes && <p className="text-sm text-muted-foreground">{s.notes}</p>}
+
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+              <span className="inline-flex items-center gap-1.5"><Users className="size-4" /> {fmt(hype.value)} seguidores {hype.source}</span>
+              {mal?.url && <a className="inline-flex items-center gap-1 font-semibold text-foreground underline" href={mal.url} target="_blank" rel="noreferrer">MyAnimeList <ExternalLink className="size-3.5" /></a>}
+              {live?.siteUrl && <a className="inline-flex items-center gap-1 font-semibold text-foreground underline" href={live.siteUrl} target="_blank" rel="noreferrer">AniList <ExternalLink className="size-3.5" /></a>}
+            </p>
+
+            {s.parts.length > 0 && (
+              <section className="border-t pt-4">
+                <h3 className="mb-2 font-bold">Temporadas</h3>
+                <ul className="space-y-1 text-sm">
+                  {s.parts.map((p) => (
+                    <li key={p.name} className="flex justify-between"><span>{p.name}</span><span className="text-muted-foreground">{p.episodes} ep.{p.score ? ` · ${p.score}` : ""}</span></li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
+            <section className="border-t pt-4">
+              <h3 className="mb-2 flex items-center gap-2 font-bold"><Music className="size-5" /> Opening / ending</h3>
+              {themes.length === 0 ? (
+                <p className="text-sm text-muted-foreground">Aún sin canciones anunciadas. Se completan solas cuando aparezcan en MyAnimeList.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {themes.map((t, i) => (
+                    <li key={`${t.kind}-${i}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl bg-secondary p-2.5">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold"><span className="text-primary">{t.kind}</span> · {t.title}</p>
+                        <p className="truncate text-xs text-muted-foreground">{[t.artist, t.season].filter(Boolean).join(" · ")}</p>
+                      </div>
+                      <div className="flex shrink-0 gap-1.5">
+                        <a aria-label={`${t.kind} ${t.title}: versión TV en YouTube`} className="flex min-h-10 items-center rounded-lg border px-2.5 text-xs font-bold" target="_blank" rel="noreferrer" href={t.tvUrl ?? youtubeSearch(`${s.title} ${t.kind} ${t.title} ${t.artist} TV size`)}>TV</a>
+                        <a aria-label={`${t.kind} ${t.title}: versión completa en YouTube`} className="flex min-h-10 items-center rounded-lg border px-2.5 text-xs font-bold" target="_blank" rel="noreferrer" href={t.fullUrl ?? youtubeSearch(`${t.title} ${t.artist} full`)}>Full</a>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+
+            <section className="border-t pt-4">
+              <h3 className="mb-2 font-bold">Streaming</h3>
+              <div className="flex flex-wrap gap-2">
+                {links.map((l) => (
+                  <a key={l.site} href={l.url} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">
+                    <Play className="size-4 fill-current" /> {l.direct ? "Abrir en" : "Buscar en"} {l.site}
+                  </a>
+                ))}
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">En el teléfono se abre la app de la plataforma si la tienes instalada.</p>
+            </section>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
