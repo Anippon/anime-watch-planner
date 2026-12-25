@@ -1,0 +1,134 @@
+import { useLocalSearchParams } from "expo-router";
+import { Linking, Pressable, ScrollView, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { Chip, Cover, fmt } from "@/components/app/parts";
+import { Button } from "@/components/ui/Button";
+import { Text } from "@/components/ui/Text";
+import { useToast } from "@/components/ui/Toast";
+import { useStore } from "@/lib/app-store";
+import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, shortDate, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
+import { place } from "@/lib/season";
+import { parseTheme } from "@/lib/sources";
+import type { Status, Theme } from "@/lib/types";
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <View className="w-1/2 pb-item pr-stack">
+      <Text className="text-[13px] text-muted-foreground">{label}</Text>
+      <Text className="text-[15px] font-semibold">{value}</Text>
+    </View>
+  );
+}
+
+export default function SeriesScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const insets = useSafeAreaInsets();
+  const toast = useToast();
+  const { state, ctx, today, patchSeries } = useStore();
+  const s = state?.series.find((x) => x.id === id);
+  if (!state || !s)
+    return (
+      <View className="flex-1 items-center justify-center bg-background px-margin">
+        <Text className="text-center text-muted-foreground">Esta serie ya no está en tu lista.</Text>
+      </View>
+    );
+  const live = liveOf(s, ctx);
+  const mal = malOf(s, ctx);
+  const hype = hypeOf(s, ctx);
+  const info = episodeFor(s, today, live);
+  const total = s.totalEpisodes ?? live?.episodes ?? null;
+  const week = weekStart(today);
+  const hasDelay = s.delays.includes(week);
+  const fromMal = (list: string[], kind: string): Theme[] => list.map((raw, i) => ({ kind: list.length > 1 ? `${kind} ${i + 1}` : kind, ...parseTheme(raw), season: null, tvUrl: null, fullUrl: null }));
+  const themes = s.themes.length ? s.themes : mal ? [...fromMal(mal.openings, "OP"), ...fromMal(mal.endings, "ED")] : [];
+  const setStatus = (status: Status) => {
+    const before = { status: s.status, days: s.days, block: s.block, premiere: s.premiere };
+    const undo = { label: "Deshacer", onPress: () => patchSeries(s.id, before) };
+    if (status === "plan") {
+      const p = place(state, s, today, ctx);
+      patchSeries(s.id, { status: p.status, days: p.days, block: p.block, premiere: p.premiere });
+      toast.show({ message: p.status === "plan" ? `En calendario: ${p.days.map((d) => DAY_NAMES[d]).join(", ")}` : "No hay cupo libre: quedó en la banca", action: undo });
+    } else {
+      patchSeries(s.id, { status });
+      toast.show({ message: status === "banca" ? "Movida a la banca" : "Descartada", action: undo });
+    }
+  };
+  const small = "min-h-[44px] items-center justify-center rounded-control bg-secondary px-3 active:opacity-70";
+
+  return (
+    <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 16 }}>
+      <View className="flex-row gap-item">
+        <Cover src={s.cover ?? live?.cover ?? null} title={s.title} className="h-[150px] w-[104px]" />
+        <View className="flex-1 gap-inline">
+          <Chip tone="warn">{s.platform}</Chip>
+          <Text className="text-[22px] font-extrabold leading-[28px]">{s.title}</Text>
+          <Text className="text-[15px] text-muted-foreground">{[s.category, s.premiere ? `estrena ${shortDate(s.premiere)}` : s.premiereNote].filter(Boolean).join(" · ")}</Text>
+          <Text className="text-[15px] text-muted-foreground">
+            {total ? `${total} episodios` : "Episodios por confirmar"} · {(state.watched[s.id] ?? []).length} vistos
+          </Text>
+        </View>
+      </View>
+
+      <View className="rounded-card bg-card p-inset">
+        <Text className={info?.delayed ? "text-[17px] font-bold text-amber-300 dark:text-amber-300" : "text-[17px] font-bold text-primary"}>
+          {!info ? (s.status === "plan" ? "Hoy no toca (sin estrenar o terminada)" : "Fuera del calendario") : info.delayed ? `Retrasado esta semana${info.nextAir ? ` · vuelve el ${shortDate(info.nextAir)}` : ""}` : `Episodio ${info.ep} · ${info.estimated ? "previsto" : "confirmado por emisión"}`}
+        </Text>
+        <Text className="mt-inline text-[13px] text-muted-foreground">{live?.schedule.length ? "Las fechas vienen de la emisión real; los retrasos se avisan solos." : "Sin emisión confirmada aún: el número se calcula desde el estreno."}</Text>
+        {s.kind !== "finalizado" && !live?.schedule.length ? (
+          <Button variant="tinted" className="mt-item" onPress={() => patchSeries(s.id, { delays: hasDelay ? s.delays.filter((w) => w !== week) : [...s.delays, week] })}>
+            {hasDelay ? "Quitar retraso de esta semana" : "Anotar retraso esta semana"}
+          </Button>
+        ) : null}
+      </View>
+
+      <View className="flex-row flex-wrap gap-stack">
+        {streamLinks(s, live).map((l) => (
+          <Pressable key={l.site} accessibilityRole="link" onPress={() => void Linking.openURL(l.url)} className="min-h-[48px] items-center justify-center rounded-control bg-primary px-4 active:opacity-80">
+            <Text className="text-[15px] font-bold text-primary-foreground">
+              {l.direct ? "Abrir en" : "Buscar en"} {l.site}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
+
+      <View className="flex-row flex-wrap">
+        <Fact label="Estudio" value={s.studio || live?.studio || "Por confirmar"} />
+        <Fact label="Director" value={s.director || "Por confirmar"} />
+        <Fact label="Días" value={s.days.length ? s.days.map((d) => DAY_SHORT[d]).join(", ") : "Sin asignar"} />
+        <Fact label="Bloque" value={BLOCK_LABEL[s.block]} />
+        <Fact label="Seguidores" value={`${fmt(hype.value)} ${hype.source}`} />
+        <Fact label="Nota" value={mal?.score ? `${mal.score} MAL` : live?.score ? `${live.score}/100` : "—"} />
+      </View>
+      {live?.genres.length ? <Text className="text-[15px] text-muted-foreground">{live.genres.join(" · ")}</Text> : null}
+      {s.notes ? <Text className="text-[15px] text-muted-foreground">{s.notes}</Text> : null}
+
+      <View className="gap-stack">
+        <Text className="text-[17px] font-bold">Opening / ending</Text>
+        {themes.length === 0 ? <Text className="text-[15px] text-muted-foreground">Aún sin canciones anunciadas. Se completan solas cuando aparezcan en MyAnimeList.</Text> : null}
+        {themes.map((t, i) => (
+          <View key={`${t.kind}-${i}`} className="flex-row items-center gap-stack rounded-control bg-card p-item">
+            <View className="flex-1">
+              <Text className="text-[15px] font-semibold">
+                <Text className="text-[15px] font-semibold text-primary">{t.kind}</Text> · {t.title}
+              </Text>
+              <Text className="text-[13px] text-muted-foreground">{[t.artist, t.season].filter(Boolean).join(" · ")}</Text>
+            </View>
+            <Pressable accessibilityRole="link" accessibilityLabel={`${t.kind} ${t.title}: versión TV en YouTube`} className={small} onPress={() => void Linking.openURL(t.tvUrl ?? youtubeSearch(`${s.title} ${t.kind} ${t.title} ${t.artist} TV size`))}>
+              <Text className="text-[13px] font-bold">TV</Text>
+            </Pressable>
+            <Pressable accessibilityRole="link" accessibilityLabel={`${t.kind} ${t.title}: versión completa en YouTube`} className={small} onPress={() => void Linking.openURL(t.fullUrl ?? youtubeSearch(`${t.title} ${t.artist} full`))}>
+              <Text className="text-[13px] font-bold">Full</Text>
+            </Pressable>
+          </View>
+        ))}
+      </View>
+
+      <View className="gap-stack">
+        {s.status !== "plan" ? <Button onPress={() => setStatus("plan")}>Poner en el calendario</Button> : null}
+        {s.status !== "banca" ? <Button variant="tinted" onPress={() => setStatus("banca")}>Mover a la banca</Button> : null}
+        {s.status !== "descartado" ? <Button variant="ghost" onPress={() => setStatus("descartado")}>Descartar</Button> : null}
+      </View>
+    </ScrollView>
+  );
+}

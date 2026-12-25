@@ -19,6 +19,8 @@ import { ExpandHost } from "../components/ui/ExpandCard";
 import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
 import { navigationThemes, useAppColorScheme } from "../lib/theme";
 import { ToastHost } from "../components/ui/Toast";
+import { LovableApiGate } from "../components/lovable-api-gate";
+import { StoreProvider } from "../lib/app-store";
 
 // Only Quick view has a document; the phone's type check has no DOM types.
 declare const document: {
@@ -85,14 +87,17 @@ export default function RootLayout() {
                 <ReduceMotionSync />
                 <OSBridge />
                 <StatusBar style="auto" />
-                <ExpandHost>
-                  <Stack
-                    screenOptions={{
-                      headerShown: false,
-                      ...platformStackOptions,
-                    }}
-                  />
-                </ExpandHost>
+                <StoreProvider>
+                  <LovableApiGate>
+                    <ExpandHost>
+                      <Stack screenOptions={{ headerShown: false, ...platformStackOptions }}>
+                        <Stack.Screen name="index" />
+                        <Stack.Screen name="serie/[id]" options={{ headerShown: true, title: "Ficha", headerBackTitle: "Calendario" }} />
+                        <Stack.Screen name="cuenta" options={{ headerShown: true, title: "Cuenta y ajustes", headerBackTitle: "Calendario" }} />
+                      </Stack>
+                    </ExpandHost>
+                  </LovableApiGate>
+                </StoreProvider>
                 <ToastHost />
               </ThemeProvider>
             </LovableSimulatorGuard>

@@ -11,6 +11,8 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
+import { Route as ApiPublicStarterRouteImport } from './routes/api/public/starter'
+import { Route as ApiPublicStateRouteImport } from './routes/api/public/state'
 import { Route as ApiPublicVersionRouteImport } from './routes/api/public/version'
 
 const IndexRoute = IndexRouteImport.update({
@@ -23,6 +25,16 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicStarterRoute = ApiPublicStarterRouteImport.update({
+  id: '/api/public/starter',
+  path: '/api/public/starter',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicStateRoute = ApiPublicStateRouteImport.update({
+  id: '/api/public/state',
+  path: '/api/public/state',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicVersionRoute = ApiPublicVersionRouteImport.update({
   id: '/api/public/version',
   path: '/api/public/version',
@@ -32,30 +44,54 @@ const ApiPublicVersionRoute = ApiPublicVersionRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/public/starter': typeof ApiPublicStarterRoute
+  '/api/public/state': typeof ApiPublicStateRoute
   '/api/public/version': typeof ApiPublicVersionRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/public/starter': typeof ApiPublicStarterRoute
+  '/api/public/state': typeof ApiPublicStateRoute
   '/api/public/version': typeof ApiPublicVersionRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/public/starter': typeof ApiPublicStarterRoute
+  '/api/public/state': typeof ApiPublicStateRoute
   '/api/public/version': typeof ApiPublicVersionRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/api/auth/$' | '/api/public/version'
+  fullPaths:
+    | '/'
+    | '/api/auth/$'
+    | '/api/public/starter'
+    | '/api/public/state'
+    | '/api/public/version'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/api/auth/$' | '/api/public/version'
-  id: '__root__' | '/' | '/api/auth/$' | '/api/public/version'
+  to:
+    | '/'
+    | '/api/auth/$'
+    | '/api/public/starter'
+    | '/api/public/state'
+    | '/api/public/version'
+  id:
+    | '__root__'
+    | '/'
+    | '/api/auth/$'
+    | '/api/public/starter'
+    | '/api/public/state'
+    | '/api/public/version'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiPublicStarterRoute: typeof ApiPublicStarterRoute
+  ApiPublicStateRoute: typeof ApiPublicStateRoute
   ApiPublicVersionRoute: typeof ApiPublicVersionRoute
 }
 
@@ -75,6 +111,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/starter': {
+      id: '/api/public/starter'
+      path: '/api/public/starter'
+      fullPath: '/api/public/starter'
+      preLoaderRoute: typeof ApiPublicStarterRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/state': {
+      id: '/api/public/state'
+      path: '/api/public/state'
+      fullPath: '/api/public/state'
+      preLoaderRoute: typeof ApiPublicStateRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/version': {
       id: '/api/public/version'
       path: '/api/public/version'
@@ -88,6 +138,8 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiPublicStarterRoute: ApiPublicStarterRoute,
+  ApiPublicStateRoute: ApiPublicStateRoute,
   ApiPublicVersionRoute: ApiPublicVersionRoute,
 }
 export const routeTree = rootRouteImport

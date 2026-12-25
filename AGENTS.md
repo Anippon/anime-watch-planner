@@ -28,3 +28,9 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+- Calendar rules live in pure modules under `src/lib/` (`schedule`, `season`, `sync`, `anilist`, `sources`, `types`) with tests in `src/test/`; UI never re-implements them. Why: web and phone must agree.
+- `expo/lib/{types,schedule,season,sync,anilist,sources}.ts` are copies of the `src/lib` files: edit `src/lib`, then re-copy. Why: Metro does not resolve files outside `expo/`.
+- A user's whole calendar is one JSON document in `user_states.data`; the web reads it with the Cloud client (RLS), the phone only through `/api/public/state`. Why: one shape for both apps and installed builds.
+- Live data (AniList, Jikan/MAL, TVmaze, iTunes) is fetched in the browser/phone and cached on the device, never stored as the source of truth. Why: public keyless APIs, no server cost.

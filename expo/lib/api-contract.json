@@ -1,0 +1,107 @@
+{
+  "apiVersion": 1,
+  "unknownEnumValue": "__unknown__",
+  "operations": [
+    {
+      "name": "getStarter",
+      "method": "GET",
+      "path": "/api/public/starter",
+      "file": "src/routes/api/public/starter.ts",
+      "public": true,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "getState",
+      "method": "GET",
+      "path": "/api/public/state",
+      "file": "src/routes/api/public/state.ts",
+      "public": false,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "state"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "saveState",
+      "method": "PUT",
+      "path": "/api/public/state",
+      "file": "src/routes/api/public/state.ts",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "object",
+            "propertyNames": {
+              "type": "string"
+            },
+            "additionalProperties": {}
+          }
+        },
+        "required": [
+          "state"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "sources": {
+    "expo/lib/lovable-api-version.ts": "sha256:bbc28bb4d07a1e7199dd69f190bbfaac8cdd318c897aebaf1647153f5536ce16",
+    "src/data/seed.ts": "sha256:4fa0c2a18b1aab8eb4f60609d8339fecb7a9f215d206958e66a882dcb6a04c0b",
+    "src/integrations/auth/setup.ts": "sha256:8c1ecff62a37f38631cc2e2a6e571e2d106c6408a867cb5b00f0759ae98fe3de",
+    "src/lib/api-auth.server.ts": "sha256:d021271dc0a50f3a082f494753c2dd8256bb6a0cfd2b501dc6c5830a55d4ea14",
+    "src/lib/api-route.ts": "sha256:329612f84a59df70d8ffd91640bb35d99fb8adaab52d1a785ce5b2f804d4ad9c",
+    "src/lib/initial.ts": "sha256:4fbffc24c51845cf74b0420c960a538ecee7ef6e9c40e60e19fc9ac1af8cfe9a",
+    "src/lib/lovable-auth-api.server.ts": "sha256:bd521db00ca8bf8fa889a4535dd45f6009f5f748d2a21471807f9218712070f8",
+    "src/lib/schedule.ts": "sha256:3e4187d471c45b99a919528d3381d06f7ee2255c928a89b2672f41647da43681",
+    "src/lib/season.ts": "sha256:6e4cf5705cb0464b2c6eda01fef27a576fa6d8853693929977bedf2e72a68638",
+    "src/lib/types.ts": "sha256:ee25887d059db474e3f0cb1f9a4bcf2276a47a71175d45a08d93ab68d62e43c7",
+    "src/routes/api/public/starter.ts": "sha256:18f5517346a7f81d1e1fc1e30941c0b5bf18ad3fc587fce9e4f674f4936b34f3",
+    "src/routes/api/public/state.ts": "sha256:36d725c32a557b546b779a232c515ed18b620698afbfa4a5e1d24a0d808dca09",
+    "src/routes/api/public/version.ts": "sha256:a0e9680baf0700f6716d068920d21c470034b70aa4461ab38f1d02f25bf5c49b"
+  }
+}

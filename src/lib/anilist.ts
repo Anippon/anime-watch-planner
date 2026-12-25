@@ -72,7 +72,7 @@ async function gql<T>(query: string, variables: Record<string, unknown> = {}, re
   if (res.status === 429 && retries > 0) {
     // Límite de consultas por minuto: se espera lo que pide el servicio y se reintenta.
     const wait = Math.min(Number(res.headers.get("retry-after") ?? 20) || 20, 65);
-    await new Promise((r) => setTimeout(r, (wait + 1) * 1000));
+    await new Promise<void>((r) => setTimeout(() => r(), (wait + 1) * 1000));
     return gql<T>(query, variables, retries - 1);
   }
   if (!res.ok) throw new Error(`AniList respondió ${res.status}`);

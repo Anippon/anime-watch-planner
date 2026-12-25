@@ -4,11 +4,10 @@ import { toast } from "sonner";
 
 import { supabase } from "@/integrations/supabase/client";
 
-import { fetchByIds, fetchSeason, searchMany } from "./anilist";
 import { initialState, normalizeState } from "./initial";
 import { toISO, type LiveCtx } from "./schedule";
-import { addSeason, pickMatch, targetSeason } from "./season";
-import { fetchMal } from "./sources";
+import { targetSeason } from "./season";
+import { applySync, needsLink, syncLive, syncMal } from "./sync";
 import type { Film, LiveInfo, MalInfo, Series, UserState } from "./types";
 
 interface Store {
@@ -37,7 +36,6 @@ export function useStore(): Store {
 const LIVE_KEY = "mi-anime:live:v1";
 const MAL_KEY = "mi-anime:mal:v1";
 const STALE = 6 * 3600 * 1000;
-const MAL_STALE = 3 * 86400 * 1000;
 
 function readCache<T>(key: string, fallback: T): T {
   try {
@@ -54,8 +52,6 @@ function writeCache(key: string, value: unknown) {
     // caché llena: se vuelve a pedir la próxima vez
   }
 }
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
-const stripSeason = (t: string) => t.replace(/\s*[:\-–]?\s*(Season \d+|Part \d+|\d+(st|nd|rd|th) Season|Cour \d+|S\d+)\b.*$/i, "").trim();
 
 export function StoreProvider({ userId, children }: { userId: string; children: ReactNode }) {
   const [state, setState] = useState<UserState | null>(null);
@@ -141,66 +137,23 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       running.current = true;
       setBusy(true);
       try {
-        // 1. Enlazar con AniList las series que aún no tienen ficha.
-        const need = stateRef.current.series.filter((s) => s.anilistId == null && !s.noMatch && !s.custom && s.kind !== "liveaction" && s.status !== "descartado");
-        for (let i = 0; i < need.length; i += 8) {
-          const chunk = need.slice(i, i + 8);
-          const first = await searchMany(chunk.map((s) => s.title));
-          const found = new Map<string, LiveInfo | null>();
-          chunk.forEach((s, j) => found.set(s.id, pickMatch(s, first[j] ?? [])));
-          const retry = chunk.filter((s) => !found.get(s.id) && stripSeason(s.title) !== s.title);
-          if (retry.length) {
-            const second = await searchMany(retry.map((s) => stripSeason(s.title)));
-            retry.forEach((s, j) => found.set(s.id, pickMatch({ ...s, title: stripSeason(s.title) }, second[j] ?? [])));
-          }
-          // Se guarda de a tandas para no perder lo avanzado si el servicio corta.
-          update((st) => ({
-            ...st,
-            series: st.series.map((s) => {
-              if (!found.has(s.id)) return s;
-              const m = found.get(s.id);
-              return m ? { ...s, anilistId: m.anilistId, malId: s.malId ?? m.malId, cover: s.cover ?? m.cover } : { ...s, noMatch: true };
-            }),
-          }));
-          await sleep(1500);
-        }
-        // 2. Emisión real, portadas y fichas.
-        const ids = [...new Set(stateRef.current.series.filter((s) => s.status !== "descartado").flatMap((s) => (s.anilistId != null ? [s.anilistId] : [])))];
-        const data: Record<number, LiveInfo> = {};
-        for (const l of await fetchByIds(ids)) data[l.anilistId] = l;
-        let nextLive = { at: Date.now(), data };
-        // 3. Temporada nueva: entran solos los estrenos que falten.
+        const base = stateRef.current;
+        const ctxNow = { live: liveRef.current.data, mal: malRef.current };
+        const r = await syncLive(base, today, ctxNow, {
+          ...(opts?.season ? { season: true } : {}),
+          onPatch: (patches) => update((st) => applySync(st, { patches, added: [], season: null })),
+        });
+        if (r.added.length || r.season) update((st) => applySync(st, { patches: {}, added: r.added, season: r.season }));
         const target = targetSeason(today);
-        if (opts?.season || stateRef.current.lastSeasonCheck !== target.label) {
-          const medias = await fetchSeason(target.season, target.year);
-          const out = addSeason(stateRef.current, medias, today, { live: data, mal: malRef.current });
-          for (const m of medias) if (out.state.series.some((s) => s.anilistId === m.anilistId)) data[m.anilistId] = m;
-          nextLive = { at: Date.now(), data };
-          update(() => ({ ...out.state, lastSeasonCheck: target.label }));
-          if (out.added) toast.success(`${target.label}: ${out.added} estrenos nuevos agregados`);
-          else if (opts?.season) toast(`${target.label}: no hay estrenos nuevos`);
-        }
+        if (r.added.length) toast.success(`${target.label}: ${r.added.length} estrenos nuevos agregados`);
+        else if (opts?.season) toast(`${target.label}: no hay estrenos nuevos`);
+        const nextLive = { at: Date.now(), data: r.live };
         setLive(nextLive);
         writeCache(LIVE_KEY, nextLive);
-        // 4. Seguidores y canciones de MAL, de a una para no saturar el servicio.
-        const wanted = stateRef.current.series
-          .filter((s) => s.status !== "descartado")
-          .flatMap((s) => {
-            const id = s.malId ?? (s.anilistId != null ? data[s.anilistId]?.malId : null) ?? null;
-            return id != null ? [id] : [];
-          })
-          .filter((id) => Date.now() - (malRef.current[id]?.at ?? 0) > MAL_STALE);
-        const acc = { ...malRef.current };
-        for (const id of [...new Set(wanted)]) {
-          try {
-            acc[id] = await fetchMal(id);
-            setMal({ ...acc });
-            writeCache(MAL_KEY, acc);
-          } catch {
-            // se reintenta en la próxima actualización
-          }
-          await sleep(700);
-        }
+        await syncMal(stateRef.current ?? base, r.live, malRef.current, (acc) => {
+          setMal(acc);
+          writeCache(MAL_KEY, acc);
+        });
       } catch (e) {
         toast.error(e instanceof Error ? `No se pudo actualizar: ${e.message}` : "No se pudo actualizar");
       } finally {
@@ -215,7 +168,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   useEffect(() => {
     if (!ready) return;
     const cached = readCache<{ at: number }>(LIVE_KEY, { at: 0 });
-    const unlinked = stateRef.current?.series.some((s) => s.anilistId == null && !s.noMatch && !s.custom && s.kind !== "liveaction" && s.status !== "descartado");
+    const unlinked = stateRef.current?.series.some(needsLink);
     if (Date.now() - cached.at > STALE || unlinked || stateRef.current?.lastSeasonCheck !== targetSeason(today).label) void refresh();
   }, [ready, refresh, today]);
 
