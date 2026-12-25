@@ -277,12 +277,12 @@ export function streamLinks(s: Series, live: LiveInfo | undefined): StreamLink[]
   const q = encodeURIComponent(s.title.replace(/\s*(Season \d+|Part \d+|S\d+)\b.*$/i, "").trim() || s.title);
   const out: StreamLink[] = [];
   sites.forEach((site, i) => {
-    if (i === 0 && s.streamUrl) return out.push({ site, url: s.streamUrl, direct: true });
     const key = (site.split(" ")[0] ?? site).toLowerCase();
     const found = live?.links.find((l) => l.site.toLowerCase().includes(key.replace("amazon", "prime")) || l.site.toLowerCase().includes(key));
-    if (found) return out.push({ site, url: found.url, direct: true });
     const build = SEARCH[site];
-    out.push({ site, url: build ? build(q) : `https://www.google.com/search?q=${q}+ver+anime+online`, direct: false });
+    if (i === 0 && s.streamUrl) out.push({ site, url: s.streamUrl, direct: true });
+    else if (found) out.push({ site, url: found.url, direct: true });
+    else out.push({ site, url: build ? build(q) : `https://www.google.com/search?q=${q}+ver+anime+online`, direct: false });
   });
   return out;
 }
