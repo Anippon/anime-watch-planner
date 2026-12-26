@@ -1,3 +1,4 @@
+import { displayTracks } from "@/lib/credits";
 import { ExternalLink, Music, Pencil, Play, Trash2, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -9,9 +10,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, PLATFORMS, shortDate, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
 import { place } from "@/lib/season";
-import { savedTracks } from "@/lib/sources";
+import { fetchTracks, savedTracks } from "@/lib/sources";
 import { useStore } from "@/lib/store";
-import type { Block, Series, Status } from "@/lib/types";
+import type { Block, MalInfo, Series, Status } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import { Badge, Cover, fmt } from "./parts";
@@ -172,6 +173,33 @@ export function DetailSheet({ date }: { date: string }) {
   useEffect(() => {
     setEditing(false);
   }, [detailId]);
+  const ani = s?.anilistId ?? null;
+  const mid = s?.malId ?? (ani ? ctx.live[ani]?.malId : null) ?? null;
+  const key = mid ?? -(ani ?? 0);
+  const cached = ctx.mal[key];
+  const [detail, setDetail] = useState<{ key: number; data: MalInfo }>();
+  const [attempt, retry] = useState(0);
+  const [loading, setLoading] = useState(false);
+  const recent = detail?.key === key ? detail.data : undefined;
+  const songs = (recent?.checkedAt ?? 0) > (cached?.checkedAt ?? 0) ? recent : cached;
+  const checked = songs?.checkedAt ?? 0;
+  const ttl = songs?.failed?.length ? 60000 : savedTracks(songs).length ? 86400000 : 900000;
+  useEffect(() => {
+    if (!key || (Date.now() - checked < ttl && attempt === 0)) {
+      setLoading(false);
+      return;
+    }
+    let active = true;
+    setLoading(true);
+    void fetchTracks(mid, ani, songs).then(data => {
+      if (active) {
+        setDetail({ key, data });
+        setLoading(false);
+        retry(0);
+      }
+    });
+    return () => { active = false; };
+  }, [key, checked, ttl, attempt, mid, ani, songs]);
   if (!s) return null;
   const live = liveOf(s, ctx);
   const mal = malOf(s, ctx);
@@ -180,7 +208,7 @@ export function DetailSheet({ date }: { date: string }) {
   const total = s.totalEpisodes ?? live?.episodes ?? null;
   const week = weekStart(date);
   const hasDelay = s.delays.includes(week);
-  const themes = s.themes.length ? s.themes : savedTracks(mal);
+  const themes = displayTracks(s, savedTracks(songs));
   const links = streamLinks(s, live);
   const seen = state.watched[s.id] ?? [];
   const setStatus = (status: Status) => {
@@ -281,8 +309,12 @@ export function DetailSheet({ date }: { date: string }) {
 
             <section className="border-t pt-4">
               <h3 className="mb-2 flex items-center gap-2 font-bold"><Music className="size-5" /> Opening / ending</h3>
+              {key !== 0 && <Button variant="outline" disabled={loading} onClick={() => retry(n => n + 1)}>
+                {loading ? "Cargando canciones…" : "Actualizar canciones"}
+              </Button>}
+              {songs?.failed?.length ? <p>No se pudo consultar {songs.failed.join(" y ")}.</p> : null}
               {themes.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{mal?.failed?.length ? "No se pudo consultar " + mal.failed.join(" y ") : mal?.checkedAt ? "Sin canciones anunciadas todavía." : "Sin datos de canciones por ahora."}</p>
+                <p className="text-sm text-muted-foreground">{!key ? "Falta vincular esta serie con MAL o AniList." : loading ? "" : "Sin resultados en las fuentes consultadas."}</p>
               ) : (
                 <ul className="space-y-2">
                   {themes.map((t, i) => (

@@ -1,3 +1,4 @@
+import { displayTracks } from "@/lib/credits";
 import { useEffect, useState } from "react";
 import { useLocalSearchParams } from "expo-router";
 import { Linking, Pressable, ScrollView, View } from "react-native";
@@ -37,8 +38,8 @@ export default function SeriesScreen() {
     setRetrying(true);
     try { await loadTracks(malId, ani); } finally { setRetrying(false); }
   };
-  const needsSongs = !!s && !s.themes.length && !!key && s.kind !== "liveaction";
-  const stale = Date.now() - (songs?.checkedAt ?? 0) > (songs?.failed?.length ? 60000 : 86400000);
+  const needsSongs = !!s && !!key && s.kind !== "liveaction";
+  const stale = Date.now() - (songs?.checkedAt ?? 0) > (songs?.failed?.length ? 60000 : savedTracks(songs).length ? 86400000 : 900000);
   useEffect(() => {
     if (needsSongs && stale) void loadTracks(malId, ani);
   }, [needsSongs, stale, loadTracks, malId, ani]);
@@ -55,7 +56,7 @@ export default function SeriesScreen() {
   const total = s.totalEpisodes ?? live?.episodes ?? null;
   const week = weekStart(today);
   const hasDelay = s.delays.includes(week);
-  const themes = s.themes.length ? s.themes : savedTracks(songs);
+  const themes = displayTracks(s, savedTracks(songs));
   const setStatus = (status: Status) => {
     const before = { status: s.status, days: s.days, block: s.block, premiere: s.premiere };
     const undo = { label: "Deshacer", onPress: () => patchSeries(s.id, before) };
@@ -132,7 +133,12 @@ export default function SeriesScreen() {
             <Text>No se pudo consultar {songs.failed.join(" y ")}. Reintentar</Text>
           </Pressable>
         ) : !themes.length ? (
-          <Text>{needsSongs ? "Sin canciones anunciadas todavía." : "Sin datos de canciones para esta ficha."}</Text>
+          <Text>{needsSongs ? "Las fuentes consultadas no devolvieron canciones." : "Falta vincular esta serie con MAL o AniList."}</Text>
+        ) : null}
+        {needsSongs && !stale && !retrying && !songs?.failed?.length ? (
+          <Pressable accessibilityRole="button" className="p-item" onPress={() => void retrySongs()}>
+            <Text className="text-primary">Actualizar canciones</Text>
+          </Pressable>
         ) : null}
         {themes.map((t, i) => (
           <View key={`${t.kind}-${i}`} className="flex-row items-center gap-stack rounded-control bg-card p-item">

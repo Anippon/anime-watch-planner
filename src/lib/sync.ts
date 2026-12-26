@@ -81,7 +81,7 @@ export async function syncMal(state: UserState, live: Record<number, LiveInfo>, 
       const id = s.malId ?? (s.anilistId != null ? live[s.anilistId]?.malId : null) ?? null;
       return id != null ? [id] : [];
     })
-    .filter((id) => Date.now() - (cache[id]?.at ?? 0) > MAL_STALE);
+    .filter((id) => Date.now() - (cache[id]?.checkedAt ?? 0) > (cache[id]?.failed?.length ? 60000 : cache[id]?.tracks?.length ? MAL_STALE : 900000));
   let failures = 0;
   const acc = { ...cache };
   for (const id of [...new Set(wanted)]) {
