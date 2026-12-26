@@ -82,7 +82,7 @@ export async function malDetails(ids: number[]): Promise<{ items: MalItemData[];
 }
 
 const RANKINGS = ["all", "airing", "upcoming", "tv", "ova", "movie", "special", "bypopularity", "favorite"];
-export async function malList(q: { kind: string; q?: string; ranking?: string; year?: number; season?: string; sort?: string; offset?: number }): Promise<{ items: MalItemData[]; more: boolean }> {
+export async function malList(q: { kind: string; q?: string | undefined; ranking?: string | undefined; year?: number | undefined; season?: string | undefined; sort?: string | undefined; offset?: number | undefined }): Promise<{ items: MalItemData[]; more: boolean }> {
   const page = `limit=20&offset=${q.offset ?? 0}&nsfw=false&fields=${LIST_FIELDS}`;
   let path: string;
   if (q.kind === "search") {
