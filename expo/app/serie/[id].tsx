@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Chip, Cover, fmt } from "@/components/app/parts";
 import { Button } from "@/components/ui/Button";
+import { RatingInput } from "@/components/ui/RatingInput";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { useStore } from "@/lib/app-store";
@@ -22,6 +23,7 @@ import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, s
 import { place } from "@/lib/season";
 import { savedTracks } from "@/lib/sources";
 import type { Status } from "@/lib/types";
+import { readRating, scoreColor } from "@/lib/ratings";
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
@@ -183,6 +185,11 @@ export default function SeriesScreen() {
                 <Text className="text-[15px] font-semibold text-primary">{t.kind}</Text> · {t.title}
               </Text>
               <Text className="text-[13px] text-muted-foreground">{[t.artist, t.season, Object.keys(t.sources ?? {}).join(" + ")].filter(Boolean).join(" · ")}</Text>
+              <View className="flex-row items-center gap-stack">
+                <Text className="text-[12px] text-muted-foreground">Mi nota</Text>
+                <RatingInput value={readRating(state, "song", `${s.id}:${t.kind}:${t.title}`) ?? 0} max={10} half accessibilityLabel={"Nota de " + t.title} onChange={(score) => rate("song", `${s.id}:${t.kind}:${t.title}`, score)} size={18} gap={2} />
+                <Text style={{ color: scoreColor(readRating(state, "song", `${s.id}:${t.kind}:${t.title}`)) }}>{readRating(state, "song", `${s.id}:${t.kind}:${t.title}`) ?? "—"}</Text>
+              </View>
             </View>
             <Pressable accessibilityRole="link" accessibilityLabel={`${t.kind} ${t.title}: versión TV`} className={small} onPress={() => void Linking.openURL(t.tvUrl ?? youtubeSearch(`${s.title} ${t.kind} ${t.title} ${t.artist} TV size`))}>
               <Text className="text-[13px] font-bold">{t.tvUrl?"TV":"Buscar TV"}</Text>
