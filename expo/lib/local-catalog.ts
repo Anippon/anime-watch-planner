@@ -23,6 +23,7 @@ async function sqlPage(q:Query, info?:DownloadInfo):Promise<StoredPage|undefined
     const db=await cacheDatabase();if(!db)return;
     const {criteria,params}=catalogWhere(q);
     if(info){criteria.unshift("revision=?");params.unshift(info.revision);}
+    if(q.year&&/^\d{4}$/.test(q.year)){criteria.push("COALESCE(json_extract(payload,'$.year'),substr(json_extract(payload,'$.startDate'),1,4))=?");params.push(Number(q.year)); criteria[criteria.length-1]="CAST("+criteria[criteria.length-1].split("=?")[0]+" AS INTEGER)=?";}
     const rows=await db.getAllAsync<{payload:string}>(`SELECT payload FROM ${info?"offline_catalog":"catalog_seen"} ${criteria.length?"WHERE "+criteria.join(" AND "):""} ORDER BY title,key LIMIT ? OFFSET ?`,...params,SIZE+1,(q.page-1)*SIZE);
     if(!info&&!rows.length)return;
     const parsed=rows.slice(0,SIZE).map(r=>JSON.parse(r.payload) as Work);rememberRows(parsed);
