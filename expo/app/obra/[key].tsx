@@ -70,7 +70,7 @@ export default function WorkScreen(){
   const needsRelease=isFilm&&work.status!=="FINISHED"&&!work.startDate;
   return <ScrollView className="flex-1 bg-background" contentContainerStyle={{padding:16,paddingBottom:insets.bottom+24,gap:16}}>
     <View className="flex-row gap-item">
-      <Cover src={work.cover} title={work.title} className="h-[150px] w-[104px]"/>
+      <Cover expandable src={work.cover} title={work.title} className="h-[150px] w-[104px]"/>
       <View className="flex-1 gap-inline">
         <Text className="text-[22px] font-extrabold">{work.romaji??work.title}</Text>
         {work.romaji&&work.title!==work.romaji?<Text>{work.title}</Text>:null}
