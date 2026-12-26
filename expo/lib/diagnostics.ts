@@ -13,6 +13,7 @@ export function diagnose(state: UserState | null, ctx: LiveCtx): DiagnosticIssue
   if (!state) return [{ id: "state", severity: "error", title: "Calendario no cargado", detail: "No hay un estado local disponible.", fix: "Vuelve a abrir la app o reintenta la sincronización." }];
   const issues: DiagnosticIssue[] = [];
   const push = (issue: DiagnosticIssue) => issues.push(issue);
+  if (!Object.keys(ctx.live).length) push({ id: "live-empty", severity: "warning", title: "Datos en vivo aún no cargados", detail: "El catálogo local puede abrir sin red, pero faltan emisión y portadas enriquecidas.", fix: "Pulsa «Actualizar ahora» con conexión." });
   for (const s of state.series) {
     const live = s.anilistId ? ctx.live[s.anilistId] : undefined;
     if (!s.cover && !live?.cover) push({ id: "cover:" + s.id, severity: "warning", title: "Imagen ausente", detail: s.title, fix: "Actualizar datos en vivo o consultar la ficha." });
