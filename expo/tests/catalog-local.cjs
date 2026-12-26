@@ -61,3 +61,16 @@ console.log('PASS: 10 assertions + 31,000 synthetic entries; query '+Math.round(
  assert.deepEqual(parsed.genres,['action','comedy']);assert.deepEqual(parsed.studios,['bones']);
  console.log('PASS genre/studio');
 }
+// «En mi lista», «Por descubrir» y «Solo sin nota» se aplican en SQL antes de paginar.
+{
+ const scored={malId:901,anilistId:9901,year:2012,title:'Library Scored',format:'TV',status:'FINISHED',cover:null,startDate:null,score:8.4,votes:1000,popularity:5000,source:'MyAnimeList'};
+ const blank={malId:902,anilistId:9902,year:2012,title:'Library Unscored',format:'TV',status:'NOT_YET_RELEASED',cover:null,startDate:null,source:'Anime Offline Database'};
+ put.run('rev','mal-901',901,9901,'library scored','library scored','TV','FINISHED',JSON.stringify(scored));
+ put.run('rev','mal-902',902,9902,'library unscored','library unscored','TV','NOT_YET_RELEASED',JSON.stringify(blank));
+ assert.deepEqual(query({q:'library',library:'in',libraryMal:[901],libraryAni:[]}).map(x=>x.malId),[901]);
+ assert.deepEqual(query({q:'library',library:'in',libraryMal:[],libraryAni:[9902]}).map(x=>x.malId),[902]);
+ assert.deepEqual(query({q:'library',library:'out',libraryMal:[901],libraryAni:[]}).map(x=>x.malId),[902]);
+ assert.deepEqual(query({q:'library',library:'in',libraryMal:[],libraryAni:[]}),[]);
+ assert.deepEqual(query({q:'library',unscored:true}).map(x=>x.malId),[902]);
+ console.log('PASS library/unscored');
+}

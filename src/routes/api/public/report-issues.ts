@@ -78,7 +78,7 @@ export const Route = createFileRoute("/api/public/report-issues")({
             let length=0;
             for(const c of cases){
               const url=coverUrl(c.url);
-              const line = `- ${plain(c.title??"Incidencia técnica")}${c.format?" · "+plain(c.format):""}${c.malId?" · MAL "+c.malId:""}${c.anilistId?" · AniList "+c.anilistId:""}: ${plain(c.reason)}${url?" · Portada: "+url:""}${c.at?" · Fecha: "+plain(c.at):""}${c.attempts?.length?" · Intentos: "+c.attempts.map(plain).join("; "):""}${c.result?" · Resultado: "+plain(c.result):""}`;
+              const line = `- ${plain(c.title??"Incidencia técnica")}${c.format?" · "+plain(c.format):""}${c.season?" · "+plain(c.season):""}${c.malId?" · MAL "+c.malId:""}${c.anilistId?" · AniList "+c.anilistId:""}: ${plain(c.reason)}${c.screen?" · Pantalla: "+plain(c.screen):""}${c.source?" · Fuente: "+plain(c.source):""}${c.state?" · Estado: "+plain(c.state):""}${c.first?" · Primera detección: "+plain(c.first):""}${c.last?" · Última detección: "+plain(c.last):""}${url?" · Portada: "+url:""}${c.at?" · Fecha: "+plain(c.at):""}${c.attempts?.length?" · Intentos: "+c.attempts.map(plain).join("; "):""}${c.result?" · Resultado: "+plain(c.result):""}`;
               if(length+line.length>55000)break;
               lines.push(line);length+=line.length+1;
             }

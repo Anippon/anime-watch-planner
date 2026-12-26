@@ -4,6 +4,7 @@ import type { Series } from "./types";
 import { names } from "./names";
 import { aniQuery, JIKAN, publicJson, positiveId } from "./public-api";
 import { crossIds, formatMal, statusMal, type MalAnime } from "./catalog";
+import { malShape, officialAnime } from "./mal-source";
 
 type Person = { id: number; name: { full: string; native?: string }; image?: { medium?: string; large?: string }; siteUrl?: string; description?: string };
 type Staff = { role: string; node: Person };
@@ -77,6 +78,8 @@ function asMedia(m:MalAnime):Media {
 async function malProfile(id:number,s:Series,cast:number,crew:number,section:Section):Promise<Media> {
   const minimal:Media={id:s.anilistId??0,idMal:id,provider:"MyAnimeList · Jikan",title:{romaji:s.title},status:s.kind==="finalizado"?"FINISHED":undefined};
   const loadInfo=async()=>{
+    const official=await officialAnime(id);
+    if(official)return {...asMedia(malShape(official)),provider:"MyAnimeList · API oficial"};
     const r=await request<{data:MalAnime}>(JIKAN+"/anime/"+id+"/full").catch(()=>request<{data:MalAnime}>(JIKAN+"/anime/"+id));
     if(r.data?.mal_id!==id)throw new Error("Ficha MAL incorrecta");
     return asMedia(r.data);
@@ -161,8 +164,8 @@ export function details(s: Series, m?: Media) {
   const alias = m?.synonyms?.filter(t => t.length > 1 && t.length <= 14 && t.length < s.title.length / 2 && !t.includes("Season")).sort((a,b)=>a.length-b.length)[0];
   return [
     ["Título original", m?.title.native || jp],
-    ["Rōmaji", m?.title.romaji],
-    ["En inglés", m?.title.english],
+    ["Rōmaji · de la fuente, no generado", m?.title.romaji],
+    ["En inglés · oficial", m?.title.english],
     ["Español · distribuidora", official || "Sin confirmar", url],
     ["Español · traducción libre", es],
     ["Nombre corto / alias", short || alias],

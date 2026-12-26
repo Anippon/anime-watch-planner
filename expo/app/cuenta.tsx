@@ -19,8 +19,10 @@ import { connectivityAvailable, useConnectivity } from "@/lib/connectivity";
 import { backgroundTaskAvailable, backgroundTaskStatus, type BackgroundTaskStatus } from "@/lib/background-sync";
 import { providerHealth, loadProviderHealth } from "@/lib/public-api";
 import { useRouter } from "expo-router";
-import { diagnose, deepDiagnose, detailedIssueReport, issueReport, lastAutoDiagnosis, recordIssues, repairIssues, sendIssueReport, type AutoDiagnosis, type DiagnosticIssue } from "@/lib/diagnostics";
+import { diagnose, deepDiagnose, detailedIssueReport, issueReport, issueStates, lastAutoDiagnosis, recordIssues, repairIssues, sendIssueReport, type AutoDiagnosis, type DiagnosticIssue, type IssueState } from "@/lib/diagnostics";
 import { parseBackup, serializeBackup } from "@/lib/backup";
+import { DAILY_CHARS, TRANSLATION_PROVIDER, setTranslationSettings, translationQuota, translationSettings } from "@/lib/translate";
+import { malOfficialReady } from "@/lib/mal-source";
 import { askNotificationPermission, useNotificationPermission } from "@/lib/anime-notifications";
 
 const ISSUER = (process.env.EXPO_PUBLIC_LOVABLE_AUTH_ISSUER ?? "").replace(/\/+$/, "");
@@ -48,6 +50,11 @@ export default function AccountScreen() {
   const [checkLabel,setCheckLabel]=useState("");
   const [outcome,setOutcome]=useState("");
   const [showAll,setShowAll]=useState(false);
+  const [autoTranslate,setAutoTranslate]=useState(true),[translated,setTranslated]=useState(0);
+  useEffect(()=>{void translationSettings().then(s=>setAutoTranslate(s.auto));void translationQuota().then(q=>setTranslated(q.used));},[]);
+  const [states,setStates]=useState<Record<string,IssueState>>({});
+  // El estado de cada incidencia (no comprobada, reparable, persistente…) se recalcula con cada análisis o reparación.
+  useEffect(()=>{let on=true;void issueStates(diagnostic).then(s=>{if(on)setStates(s);});return()=>{on=false;};},[diagnostic]);
   const cancelCheck=useRef(false);
   const ctxRef=useRef(ctx);ctxRef.current=ctx;
   const runtime={today,pending,syncError,diskError,offline,window:{width:win.width,height:win.height,fontScale:win.fontScale}};
@@ -207,6 +214,14 @@ export default function AccountScreen() {
       </View>
 
       <View className="gap-item rounded-card bg-card p-inset">
+        <Text className="text-[17px] font-bold">Idioma</Text>
+        <Text className="text-[13px] text-muted-foreground">Las sinopsis y descripciones se muestran en español. Si la fuente no tiene texto en español, se traducen una sola vez con {TRANSLATION_PROVIDER} (gratuito) y quedan guardadas para leerlas sin conexión. Los nombres propios no se traducen.</Text>
+        <Button variant={autoTranslate?"tinted":"ghost"} onPress={()=>{const next=!autoTranslate;setAutoTranslate(next);void setTranslationSettings({auto:next}).catch(()=>setAutoTranslate(!next));}}>{autoTranslate?"Traducción automática: activada":"Traducción automática: desactivada"}</Button>
+        <Text className="text-[13px] text-muted-foreground">Traducido hoy: {translated.toLocaleString("es-CL")} de {DAILY_CHARS.toLocaleString("es-CL")} caracteres. Al llegar al límite continúa al día siguiente.</Text>
+        <Text className="text-[13px] text-muted-foreground">MyAnimeList: {malOfficialReady()?"API oficial (notas, votantes y seguidores originales)":"fuente de respaldo; la API oficial se usa con sesión iniciada y la credencial configurada"}.</Text>
+      </View>
+
+      <View className="gap-item rounded-card bg-card p-inset">
         <Text className="text-[17px] font-bold">Respaldo local</Text>
         <Text className="text-[13px] text-muted-foreground">Incluye calendario, progreso, banca, colección, valoraciones y preferencias. No incluye credenciales.</Text>
         <Button variant="tinted" disabled={!state} onPress={() => void exportBackup()}>Compartir / guardar respaldo</Button>
@@ -240,7 +255,10 @@ export default function AccountScreen() {
                 <Text>{item.detail}</Text>
               </View>
             </Pressable>
+            {states[item.id]?<Text className="text-[13px] font-semibold">{states[item.id]!.label}{states[item.id]!.result?` · ${states[item.id]!.result}`:""}</Text>:null}
+            {states[item.id]?.attempts?.length?<Text className="text-[12px] text-muted-foreground">Intentos ({states[item.id]!.at?new Date(states[item.id]!.at!).toLocaleString("es-CL"):"sin fecha"}): {states[item.id]!.attempts!.join(" → ")}</Text>:null}
             {item.fix?<Text className="text-[13px] text-muted-foreground">{item.repair?"Reparación automática: ":"Revisión manual: "}{item.fix}</Text>:null}
+            {/^(cover|id|film-cover):/.test(item.id)&&item.repair?<Button variant="tinted" disabled={offline} onPress={()=>router.push({pathname:"/vincular",params:{id:item.id.slice(item.id.indexOf(":")+1),film:item.id.startsWith("film-cover:")?"1":"0"}})}>Elegir la ficha a mano</Button>:null}
             {item.seriesId&&state?.series.some(x=>x.id===item.seriesId)?<Button variant="tinted" onPress={()=>router.push({pathname:"/serie/[id]",params:{id:item.seriesId!}})}>Abrir ficha</Button>:null}
           </View>;
         })}

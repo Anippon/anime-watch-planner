@@ -52,6 +52,13 @@ export function localCatalogQuery(q:LocalQuery, revision?:string, size=20) {
   const genre=genreOf(q.genre);
   if(genre){criteria.push(`EXISTS (SELECT 1 FROM json_each(payload,'$.genres') WHERE lower(value) IN (${genre.tags.map(()=>"?").join(",")}))`);params.push(...genre.tags);}
   if(q.studio?.trim()){criteria.push(`instr(lower(COALESCE(json_extract(payload,'$.studios'),'')),?)>0`);params.push(q.studio.trim().toLowerCase());}
+  if(q.unscored)criteria.push(`COALESCE(CAST(${metric("score")} AS REAL),0)<=0`);
+  if(q.library){
+    // Identificadores exactos de la biblioteca; se filtra antes de paginar.
+    const mal=(q.libraryMal??[]).filter(n=>Number.isSafeInteger(n)&&n>0).slice(0,400),ani=(q.libraryAni??[]).filter(n=>Number.isSafeInteger(n)&&n>0).slice(0,400);
+    const inside=`(${mal.length?`mal IN (${mal.join(",")})`:"0"} OR ${ani.length?`ani IN (${ani.join(",")})`:"0"})`;
+    criteria.push(q.library==="in"?inside:"NOT "+inside);
+  }
   if(q.provider){criteria.push(metric("source")+"=?");params.push(q.provider);}
   const order=q.order==="score"?`CAST(${metric("score")} AS REAL) DESC,`:q.order==="popularity"?`CAST(${metric("votes")} AS INTEGER) DESC,`:q.order==="followers"?`CAST(${metric("popularity")} AS INTEGER) DESC,`:q.order==="date"?`${year} DESC,${metric("startDate")} DESC,`:"";
   return {sql:`${cte} SELECT payload FROM ${revision?"seen":"records"} ${criteria.length?"WHERE "+criteria.join(" AND "):""} ORDER BY ${order} title,key LIMIT ? OFFSET ?`,params:[...prefix,...params,size+1,(q.page-1)*size]};

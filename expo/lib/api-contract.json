@@ -53,6 +53,649 @@
       }
     },
     {
+      "name": "malAnime",
+      "method": "GET",
+      "path": "/api/public/mal",
+      "file": "src/routes/api/public/mal.ts",
+      "summary": "Fichas públicas de MyAnimeList por identificador (API oficial).",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "ids": {
+            "minItems": 1,
+            "maxItems": 20,
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "exclusiveMinimum": 0,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "required": [
+          "ids"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "title": {
+                  "type": "string"
+                },
+                "en": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ja": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "synonyms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "picture": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "pictures": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "mediaType": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "episodes": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "year": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "season": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "synopsis": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mean": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "rank": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "popularityRank": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "members": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "votes": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "genres": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "studios": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "durationMin": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "openings": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "endings": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "related": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "relation": {
+                        "type": "string"
+                      },
+                      "mediaType": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "relation",
+                      "mediaType"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "en",
+                "ja",
+                "synonyms",
+                "picture",
+                "pictures",
+                "mediaType",
+                "status",
+                "episodes",
+                "startDate",
+                "endDate",
+                "year",
+                "season",
+                "synopsis",
+                "mean",
+                "rank",
+                "popularityRank",
+                "members",
+                "votes",
+                "genres",
+                "studios",
+                "source",
+                "durationMin",
+                "openings",
+                "endings",
+                "related"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "missing": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": -9007199254740991,
+              "maximum": 9007199254740991
+            }
+          }
+        },
+        "required": [
+          "configured",
+          "items",
+          "missing"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "malList",
+      "method": "GET",
+      "path": "/api/public/mal-list",
+      "file": "src/routes/api/public/mal-list.ts",
+      "summary": "Búsqueda, rankings y temporadas de MyAnimeList (API oficial).",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "maxLength": 12
+          },
+          "q": {
+            "type": "string",
+            "maxLength": 100
+          },
+          "ranking": {
+            "type": "string",
+            "maxLength": 16
+          },
+          "year": {
+            "type": "integer",
+            "minimum": 1917,
+            "maximum": 2100
+          },
+          "season": {
+            "type": "string",
+            "maxLength": 8
+          },
+          "sort": {
+            "type": "string",
+            "maxLength": 12
+          },
+          "offset": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 5000
+          }
+        },
+        "required": [
+          "kind"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "title": {
+                  "type": "string"
+                },
+                "en": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "ja": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "synonyms": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "picture": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "pictures": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "mediaType": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "status": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "episodes": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "startDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endDate": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "year": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "season": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "synopsis": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "mean": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "rank": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "popularityRank": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "members": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "votes": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "genres": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "studios": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "source": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "durationMin": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "openings": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "endings": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "related": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "id": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "title": {
+                        "type": "string"
+                      },
+                      "relation": {
+                        "type": "string"
+                      },
+                      "mediaType": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    },
+                    "required": [
+                      "id",
+                      "title",
+                      "relation",
+                      "mediaType"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "title",
+                "en",
+                "ja",
+                "synonyms",
+                "picture",
+                "pictures",
+                "mediaType",
+                "status",
+                "episodes",
+                "startDate",
+                "endDate",
+                "year",
+                "season",
+                "synopsis",
+                "mean",
+                "rank",
+                "popularityRank",
+                "members",
+                "votes",
+                "genres",
+                "studios",
+                "source",
+                "durationMin",
+                "openings",
+                "endings",
+                "related"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "more": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "configured",
+          "items",
+          "more"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "reportIssues",
       "method": "POST",
       "path": "/api/public/report-issues",
@@ -121,6 +764,84 @@
                 "evidence": {
                   "type": "string",
                   "maxLength": 300
+                },
+                "cases": {
+                  "maxItems": 100,
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "maxLength": 180
+                      },
+                      "malId": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "anilistId": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "format": {
+                        "type": "string",
+                        "maxLength": 24
+                      },
+                      "url": {
+                        "type": "string",
+                        "maxLength": 350
+                      },
+                      "reason": {
+                        "type": "string",
+                        "maxLength": 400
+                      },
+                      "at": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "season": {
+                        "type": "string",
+                        "maxLength": 40
+                      },
+                      "screen": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "source": {
+                        "type": "string",
+                        "maxLength": 120
+                      },
+                      "first": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "last": {
+                        "type": "string",
+                        "maxLength": 20
+                      },
+                      "state": {
+                        "type": "string",
+                        "maxLength": 80
+                      },
+                      "attempts": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "maxLength": 160
+                        }
+                      },
+                      "result": {
+                        "type": "string",
+                        "maxLength": 180
+                      }
+                    },
+                    "required": [
+                      "reason"
+                    ]
+                  }
                 }
               },
               "required": [
@@ -225,7 +946,8 @@
     "src/integrations/auth/setup.ts": "sha256:8c1ecff62a37f38631cc2e2a6e571e2d106c6408a867cb5b00f0759ae98fe3de",
     "src/lib/api-auth.server.ts": "sha256:d021271dc0a50f3a082f494753c2dd8256bb6a0cfd2b501dc6c5830a55d4ea14",
     "src/lib/api-route.ts": "sha256:329612f84a59df70d8ffd91640bb35d99fb8adaab52d1a785ce5b2f804d4ad9c",
-    "src/lib/api-schemas/issue-report.ts": "sha256:d1e66f851892d83d1e36497ba29b7934d2a1189db3637fd70bb39df069e1b1d5",
+    "src/lib/api-schemas/issue-report.ts": "sha256:1c50f2ffab54673d20e3caa3b2bf7d0726ef337a2ae4f81dabf4761067bdf9d7",
+    "src/lib/api-schemas/mal.ts": "sha256:0117e84905d4fd27e314c6022de575f88b0270b64d9863bf14b3874df147774d",
     "src/lib/artwork.ts": "sha256:0f86d3eabb79fd66e884f058d3cd3db19aae2fa1dc23534c3baa059343888be2",
     "src/lib/catalog.ts": "sha256:bae675588896674a0dc6a8feccc6fde4b8feea215a6015c17731da8bf984d637",
     "src/lib/catchup.ts": "sha256:ff93acbcbb23db79c0ae6778855e608251ec4292f268f7f9a4f9533354b27007",
@@ -233,13 +955,16 @@
     "src/lib/franchise.ts": "sha256:6ada06cc3e8e9143f3a0b50bb4c2c06d21b00105a8724457f4c16f5ca960d25f",
     "src/lib/initial.ts": "sha256:50a353cba76295eb8dce9771906bd42219b88016025726dc642a5d15a3165bc6",
     "src/lib/lovable-auth-api.server.ts": "sha256:bd521db00ca8bf8fa889a4535dd45f6009f5f748d2a21471807f9218712070f8",
+    "src/lib/mal-official.server.ts": "sha256:06b696b0b1619cb2b7044da58e0e3ddf8dbbb52c4bac8f00bb4f293e3da5ed9b",
     "src/lib/profile-cache.ts": "sha256:6212ffb15e379dbdbf365ac01ca16bc4bc55dfc6b5a6bc4f2f9c36b78fde7f49",
     "src/lib/public-api.ts": "sha256:8a4071795259b24c496b3f7576b97b237e60eddd78cba13ecd5fbf45870ede03",
     "src/lib/schedule.ts": "sha256:fe06b83ff9eca8c7e6f2123d9ed44404b4af5cbf168efeb8f8be88f1541dc70f",
     "src/lib/season.ts": "sha256:dbebc161f506f03a3e68fdb35adabf3276f615a08f7a96a90f6fdc2bcaea4d2a",
     "src/lib/sources.ts": "sha256:6126b00fe5ec0f3425b4353669c0dba2323d0e06a0c848eb1e63703a7115e959",
-    "src/lib/types.ts": "sha256:03c6e6b29df891d9e487529da6a707bc13edc4cf44215b569aae93e634909e44",
-    "src/routes/api/public/report-issues.ts": "sha256:2ec3ce6dbef69bea82a287a1b26f20608d9dd20aba760dbb3322f3458e199d37",
+    "src/lib/types.ts": "sha256:bc4d6bdf363632b1c304fd93a1863a2859fd8a328c0309dbae7b8fc8b6533d17",
+    "src/routes/api/public/mal-list.ts": "sha256:b8c90f170de6a59178a96fa12a3e3a98136b1ec6ca562779a2ed428ee98ec3e6",
+    "src/routes/api/public/mal.ts": "sha256:393eb3a600c5d95c4c2d7869199faf63aad24c893c62db116227bdab426d59ab",
+    "src/routes/api/public/report-issues.ts": "sha256:7c43f6f1a111fd6b707ae78b66f04bdf36bf1d9f7c3afa38cc340842fc643641",
     "src/routes/api/public/starter.ts": "sha256:18f5517346a7f81d1e1fc1e30941c0b5bf18ad3fc587fce9e4f674f4936b34f3",
     "src/routes/api/public/state.ts": "sha256:36d725c32a557b546b779a232c515ed18b620698afbfa4a5e1d24a0d808dca09",
     "src/routes/api/public/version.ts": "sha256:a0e9680baf0700f6716d068920d21c470034b70aa4461ab38f1d02f25bf5c49b"

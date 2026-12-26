@@ -7,7 +7,7 @@ import { activeExtras, pruneCatchUp } from "./catchup";
 import { posterStatus, repairPoster, savedPoster } from "./disk";
 import { layoutIssues } from "./layout-audit";
 import { downloadInfo } from "./local-catalog";
-import { providerHealth } from "./public-api";
+import { FALLBACK_HOSTS, providerHealth } from "./public-api";
 import { addDays, dayPlan, isValidISO, type LiveCtx } from "./schedule";
 import { place } from "./season";
 import type { UserState } from "./types";
@@ -17,7 +17,7 @@ import type { RepairTrace } from "./diagnostic-repair";
 export type DiagnosticSeverity = "error" | "warning" | "info";
 /** Qué puede hacer la app por sí sola con una incidencia. */
 export type RepairKind = "image" | "cover" | "refresh" | "relink" | "place" | "plan";
-export type ReportCase = { title?: string; malId?: number; anilistId?: number; format?: string; url?: string; reason: string; at?: string; attempts?: string[]; result?: string };
+export type ReportCase = { title?: string; malId?: number; anilistId?: number; format?: string; url?: string; reason: string; at?: string; attempts?: string[]; result?: string; season?: string; screen?: string; source?: string; first?: string; last?: string; state?: string };
 const TRACE_KEY = "diag-repairs-v2";
 export interface DiagnosticIssue {
   id: string;
@@ -68,7 +68,10 @@ export function diagnose(state: UserState | null, ctx: LiveCtx, runtime: Diagnos
     const w = film ? state.films.find(x=>x.id===id) : issue.seriesId ? state.series.find(x=>x.id===issue.seriesId) : undefined;
     if (w) {
       const t=targetFor(w);
-      issue.case={title:w.title.slice(0,180), malId:t.malId??undefined, anilistId:t.anilistId??undefined, format:t.format, url:publicCover((w.anilistId ? ctx.live[w.anilistId]?.cover : null) || w.cover), reason:issue.title};
+      issue.case={title:w.title.slice(0,180), malId:t.malId??undefined, anilistId:t.anilistId??undefined, format:t.format, url:publicCover((w.anilistId ? ctx.live[w.anilistId]?.cover : null) || w.cover), reason:issue.title,
+        season:"kind" in w ? (w.premiere ? "estreno "+w.premiere : w.kind==="finalizado" ? "finalizada" : undefined) : w.releaseDate ? "estreno "+w.releaseDate : undefined,
+        screen:film ? "Viernes de película" : "Ficha de serie y calendario",
+        source:t.anilistId||t.malId ? [t.anilistId?"AniList":"",t.malId?"MyAnimeList":""].filter(Boolean).join(" + ") : "Sin fuente vinculada"};
     }
     issues.push(issue);
   };
@@ -109,7 +112,10 @@ export function diagnose(state: UserState | null, ctx: LiveCtx, runtime: Diagnos
   if (orphans) push({ id: "orphan-progress", severity: "info", title: "Progreso de obras que ya no están en la lista", detail: `${orphans} obra${orphans === 1 ? "" : "s"}. Se conserva por si vuelves a agregarlas.` });
   if (runtime.diskError) push({ id: "disk", severity: "error", title: "No se pudo escribir en el teléfono", detail: "La copia local no se guardó.", fix: "Liberar espacio en el teléfono." });
   if (runtime.pending && runtime.syncError) push({ id: "sync", severity: "warning", title: "Cambios sin subir a tu cuenta", detail: runtime.offline ? "El teléfono está sin conexión." : "La cuenta no respondió.", fix: "Reintentar la sincronización con conexión.", repair: "refresh" });
-  for (const h of providerHealth()) if ((h.blockedUntil ?? 0) > Date.now()) push({ id: "provider:" + h.host, severity: "warning", title: "Fuente externa en pausa", detail: `${h.host} · ${h.error ?? "sin respuesta"}`, fix: "Se reintenta sola al terminar la pausa.", evidence: `${h.host} · fallos consecutivos ${h.failures}`, case: { reason: `${h.host}: ${h.error ?? "sin respuesta"}; fallos ${h.failures}; última respuesta ${h.lastSuccess ? new Date(h.lastSuccess).toISOString() : "no registrada"}; pausa hasta ${new Date(h.blockedUntil!).toISOString()}`, at: h.lastAttempt ? new Date(h.lastAttempt).toISOString() : undefined } });
+  const healthy = providerHealth();
+  // Una fuente de respaldo en pausa solo es un aviso si la principal tampoco ha respondido.
+  const mainOk = healthy.some((h) => !FALLBACK_HOSTS.includes(h.host) && h.lastSuccess && Date.now() - h.lastSuccess < 86400000 && (h.blockedUntil ?? 0) <= Date.now());
+  for (const h of healthy) if ((h.blockedUntil ?? 0) > Date.now()) push({ id: "provider:" + h.host, severity: FALLBACK_HOSTS.includes(h.host) && mainOk ? "info" : "warning", title: FALLBACK_HOSTS.includes(h.host) && mainOk ? "Fuente de respaldo en pausa (sin efecto)" : "Fuente externa en pausa", detail: `${h.host} · ${h.error ?? "sin respuesta"}`, fix: "Se reintenta sola al terminar la pausa.", evidence: `${h.host} · fallos consecutivos ${h.failures}`, case: { reason: `${h.host}: ${h.error ?? "sin respuesta"}; fallos ${h.failures}; última respuesta ${h.lastSuccess ? new Date(h.lastSuccess).toISOString() : "no registrada"}; pausa hasta ${new Date(h.blockedUntil!).toISOString()}`, at: h.lastAttempt ? new Date(h.lastAttempt).toISOString() : undefined } });
   if (runtime.window) for (const l of layoutIssues(runtime.window)) {
     push({ id: l.id, severity: l.kind === "toque" ? "warning" : "error", title: l.kind === "solapamiento" ? "Elementos superpuestos" : l.kind === "recorte" ? "Elemento recortado" : l.kind === "invisible" ? "Elemento sin tamaño visible" : "Botón difícil de tocar", detail: `${l.component} en ${l.route}`, fix: "Se reporta para corregirlo en una próxima versión.", evidence: `${l.component} · ${l.route} · ${l.evidence}` });
   }
@@ -262,6 +268,30 @@ export async function repairKnownImages(state: UserState, ctx: LiveCtx, ids: str
   return { repaired, attempted, total: images.length };
 }
 
+/** Estado de cada incidencia: distingue lo no comprobado, lo no disponible, lo reparable y lo que persiste tras intentarlo. */
+export type IssueState = { kind: "unchecked" | "unavailable" | "manual" | "repairable" | "persistent"; label: string; attempts?: string[]; result?: string; at?: string; days?: number };
+const UNCHECKED = ["sqlite-unavailable", "sqlite-check-failed", "catalog-unchecked", "cancelled", "live-empty"];
+export function classifyIssue(i: DiagnosticIssue, trace?: RepairTrace, days = 0): IssueState {
+  const extra = trace ? { attempts: trace.attempts, result: trace.result, at: trace.at } : {};
+  if (UNCHECKED.includes(i.id.split(":")[0]!) || /^No comprobado/.test(trace?.result ?? "")) return { kind: "unchecked", label: "No comprobado", days, ...extra };
+  if (/no disponible/i.test(trace?.result ?? "")) return { kind: "unavailable", label: "No disponible en las fuentes", days, ...extra };
+  if (trace) return { kind: "persistent", label: "Persiste tras el intento de reparación", days, ...extra };
+  if (days >= 3) return { kind: "persistent", label: `Persistente · ${days} días`, days };
+  if (!i.repair) return { kind: "manual", label: "Revisión manual", days };
+  return { kind: "repairable", label: "Reparable", days };
+}
+export async function issueStates(issues: DiagnosticIssue[]): Promise<Record<string, IssueState>> {
+  const traces = (await getCache<Record<string, RepairTrace>>(TRACE_KEY)) ?? {};
+  const history = (await getCache<Record<string, { days: number }>>("diag-history-v1")) ?? {};
+  return Object.fromEntries(issues.filter((i) => i.severity !== "info").map((i) => [i.id, classifyIssue(i, traces[i.id], history[i.id]?.days ?? 0)]));
+}
+/** Tras elegir una ficha a mano, la incidencia deja de arrastrar el resultado del intento automático. */
+export async function clearRepairTrace(ids: string[]) {
+  const traces = (await getCache<Record<string, RepairTrace>>(TRACE_KEY)) ?? {};
+  for (const id of ids) delete traces[id];
+  await putCache(TRACE_KEY, traces);
+}
+
 // ---- Historial, incidencias persistentes y reporte ----
 const HISTORY_KEY = "diag-history-v1", AUTO_KEY = "diag-auto-v1";
 type History = Record<string, { first: string; last: string; days: number }>;
@@ -292,7 +322,7 @@ export function issueReport(issues: DiagnosticIssue[]): ReportItem[] {
     const g = groups.get(type);
     const c=i.case;
     const validId=(n?:number)=>typeof n==="number"&&Number.isSafeInteger(n)&&n>0?n:undefined;
-    const entry:ReportCase = {...c,title:c?.title?.slice(0,180),malId:validId(c?.malId),anilistId:validId(c?.anilistId),reason:(c?.reason??i.evidence??i.title).slice(0,400),attempts:c?.attempts?.slice(0,10).map(a=>a.slice(0,160)),result:c?.result?.slice(0,180)};
+    const entry:ReportCase = {...c,season:c?.season?.slice(0,40),screen:c?.screen?.slice(0,80),source:c?.source?.slice(0,120),title:c?.title?.slice(0,180),malId:validId(c?.malId),anilistId:validId(c?.anilistId),reason:(c?.reason??i.evidence??i.title).slice(0,400),attempts:c?.attempts?.slice(0,10).map(a=>a.slice(0,160)),result:c?.result?.slice(0,180)};
     if (!g) groups.set(type, { type, severity: i.severity, title: i.title, count: 1, evidence: i.evidence?.slice(0, 300), cases: [entry] });
     else groups.set(type, { ...g, count: g.count + 1, cases: [...(g.cases??[]),entry].slice(0,100), severity: rank[i.severity] > rank[g.severity] ? i.severity : g.severity });
   }
@@ -300,7 +330,12 @@ export function issueReport(issues: DiagnosticIssue[]): ReportItem[] {
 }
 export async function detailedIssueReport(issues: DiagnosticIssue[]) {
   const traces=(await getCache<Record<string,RepairTrace>>(TRACE_KEY))??{};
-  return issueReport(issues.map(i=>({...i,case:{...i.case,reason:i.case?.reason??i.evidence??i.title,...(traces[i.id]??{}),at:traces[i.id]?.at??i.case?.at??new Date().toISOString()}})));
+  const history=(await getCache<History>(HISTORY_KEY))??{};
+  return issueReport(issues.map(i=>{
+    const h=history[i.id];
+    return {...i,case:{...i.case,reason:i.case?.reason??i.evidence??i.title,...(traces[i.id]??{}),at:traces[i.id]?.at??i.case?.at??new Date().toISOString(),
+      first:h?.first,last:h?.last,state:classifyIssue(i,traces[i.id],h?.days??0).label.slice(0,80)}};
+  }));
 }
 export async function sendIssueReport(issues: DiagnosticIssue[], persistent = false) {
   const list = await detailedIssueReport(issues);

@@ -18,7 +18,7 @@ export default function CatalogScreen(){
   const library=useMemo(()=>libraryWorks(state,ctx.live),[state,ctx.live]);
   const libraryRef=useRef(library);libraryRef.current=library;
   const [input,setInput]=useState(""),[query,setQuery]=useState("");
-  const [yearFilter,setYearFilter]=useState(""),[seasonFilter,setSeasonFilter]=useState("all"),[scoreFilter,setScoreFilter]=useState(""),[votesFilter,setVotesFilter]=useState(""),[genreFilter,setGenreFilter]=useState(""),[studioFilter,setStudioFilter]=useState(""),[sort,setSort]=useState<"popularity"|"followers"|"score"|"date"|"alpha">("popularity");
+  const [yearFilter,setYearFilter]=useState(""),[seasonFilter,setSeasonFilter]=useState("all"),[scoreFilter,setScoreFilter]=useState(""),[votesFilter,setVotesFilter]=useState(""),[genreFilter,setGenreFilter]=useState(""),[studioFilter,setStudioFilter]=useState(""),[unscored,setUnscored]=useState(false),[libraryFilter,setLibraryFilter]=useState<""|"in"|"out">(""),[sort,setSort]=useState<"popularity"|"followers"|"score"|"date"|"alpha">("popularity");
   const [status,setStatus]=useState<CatalogStatus>("all"),[format,setFormat]=useState<CatalogFormat>("ALL");
   const [online,setOnline]=useState(false),[download,setDownload]=useState<DownloadInfo>(),[progress,setProgress]=useState<Progress>(),[downloadError,setDownloadError]=useState("");
   const [policy,setPolicy]=useState(getNetworkMode);
@@ -39,8 +39,10 @@ export default function CatalogScreen(){
       && (!votesFilter || (w.votes ?? -1) >= Number(votesFilter))
       // Género y estudio: si la fuente no los entrega para una obra, no se descarta por suposición.
       && (!genreFilter || !w.genres || GENRES.find(g=>g.key===genreFilter)?.tags.some(t=>w.genres!.includes(t)) === true)
-      && (!studioFilter.trim() || !w.studios || w.studios.some(x=>x.toLowerCase().includes(studioFilter.trim().toLowerCase())));
-  }),[rows,yearFilter,seasonFilter,scoreFilter,votesFilter,sort,genreFilter,studioFilter]);
+      && (!studioFilter.trim() || !w.studios || w.studios.some(x=>x.toLowerCase().includes(studioFilter.trim().toLowerCase())))
+      && (!unscored || !(w.score && w.score>0))
+      && (!libraryFilter || (libraryFilter==="in") === library.some(l=>!!(l.malId&&l.malId===w.malId || l.anilistId&&l.anilistId===w.anilistId)));
+  }),[rows,yearFilter,seasonFilter,scoreFilter,votesFilter,sort,genreFilter,studioFilter,unscored,libraryFilter,library]);
   const [showFilters,setShowFilters]=useState(false),[showStorage,setShowStorage]=useState(false);
   const forceRef=useRef(false);
   const importingRef=useRef(false);
@@ -53,7 +55,8 @@ export default function CatalogScreen(){
   useEffect(()=>{
     if(yearFilter&&!/^\d{4}$/.test(yearFilter)){setBusy(false);return;}
     let active=true;
-    const args:Query={q:query,page,format,status,provider:page>1?providerRef.current:undefined,online:online&&policy!=="offline",year:yearFilter,season:seasonFilter,minScore:scoreFilter.replace(",","."),minVotes:votesFilter,order:sort,genre:genreFilter||undefined,studio:studioFilter.trim()||undefined};
+    const args:Query={q:query,page,format,status,provider:page>1?providerRef.current:undefined,online:online&&policy!=="offline",year:yearFilter,season:seasonFilter,minScore:scoreFilter.replace(",","."),minVotes:votesFilter,order:sort,genre:genreFilter||undefined,studio:studioFilter.trim()||undefined,unscored:unscored||undefined,library:libraryFilter||undefined,
+      libraryMal:libraryFilter?libraryRef.current.flatMap(l=>l.malId?[l.malId]:[]):undefined,libraryAni:libraryFilter?libraryRef.current.flatMap(l=>l.anilistId?[l.anilistId]:[]):undefined};
     const force=forceRef.current;forceRef.current=false;
     setBusy(true);setError("");
     const apply=(p:StoredPage)=>{
@@ -75,7 +78,7 @@ export default function CatalogScreen(){
       catch{if(active)setError("Las fuentes no respondieron. "+(local?"Se conservan los datos guardados.":"Puedes reintentar o descargar el catálogo."));}
     })().catch(()=>{if(active)setError("No fue posible consultar el catálogo.");}).finally(()=>{if(active)setBusy(false);});},250);
     return()=>{active=false;clearTimeout(timer);};
-  },[query,page,format,status,retry,online,download?.revision,yearFilter,seasonFilter,scoreFilter,votesFilter,sort,policy,genreFilter,studioFilter]);
+  },[query,page,format,status,retry,online,download?.revision,yearFilter,seasonFilter,scoreFilter,votesFilter,sort,policy,genreFilter,studioFilter,unscored,libraryFilter]);
   const reset=(q:string,f:CatalogFormat)=>{setQuery(q);setFormat(f);setPage(1);providerRef.current=undefined;setRetry(n=>n+1);};
   const retryOnline=()=>{forceRef.current=true;setOnline(true);setPage(1);setRetry(n=>n+1);};
   const importCatalog=async()=>{
@@ -86,10 +89,18 @@ export default function CatalogScreen(){
     catch(e){setDownloadError(e instanceof Error?e.message:"No se pudo descargar el catálogo.");}
     finally{importingRef.current=false;setProgress(undefined);}
   };
+  // Un identificador o enlace de MAL/AniList abre la ficha exacta sin buscar por texto.
+  const submit=()=>{
+    const text=input.trim();
+    const m=/^(?:mal|myanimelist)[\s:#-]*(\d+)$/i.exec(text)??/myanimelist\.net\/anime\/(\d+)/i.exec(text);
+    const a=/^(?:al|anilist)[\s:#-]*(\d+)$/i.exec(text)??/anilist\.co\/anime\/(\d+)/i.exec(text);
+    if(m||a){router.push({pathname:"/obra/[key]",params:{key:m?"mal-"+m[1]:"al-"+a![1]}});return;}
+    reset(text,format);
+  };
   const header=<View className="gap-stack p-margin">
       <TextInput className="rounded-control bg-card text-foreground p-item" accessibilityLabel="Buscar anime por título" value={input} onChangeText={setInput}
-        placeholder="Título original, romanizado o inglés" returnKeyType="search" onSubmitEditing={()=>reset(input.trim(),format)}/>
-      <Button onPress={()=>reset(input.trim(),format)}>Buscar en el catálogo</Button>
+        placeholder="Título en japonés, rōmaji, inglés o ID (MAL 38680)" returnKeyType="search" onSubmitEditing={()=>submit()}/>
+      <Button onPress={()=>submit()}>Buscar en el catálogo</Button>
       <View className="flex-row gap-stack"><Button variant="tinted" onPress={()=>setShowFilters(v=>!v)}>{showFilters?"Ocultar filtros":"Filtros · "+([yearFilter,GENRES.find(g=>g.key===genreFilter)?.label,studioFilter.trim()].filter(Boolean).join(" · ")||"Sin filtros")}</Button><Button variant="ghost" onPress={()=>router.push("/mejor")}>Lo mejor</Button></View>
       {showFilters?<View className="gap-stack">
       <View className="flex-row flex-wrap gap-stack">
@@ -107,6 +118,11 @@ export default function CatalogScreen(){
         {[{key:"",label:"Todos"},...GENRES].map(g=><Pressable key={g.key||"all"} accessibilityRole="button" accessibilityState={{selected:genreFilter===g.key}} onPress={()=>{setPage(1);setGenreFilter(g.key);}} className={genreFilter===g.key?"min-h-[44px] justify-center rounded-control bg-primary px-3":"min-h-[44px] justify-center rounded-control bg-secondary px-3"}><Text className={genreFilter===g.key?"text-primary-foreground font-bold":"font-semibold"}>{g.label}</Text></Pressable>)}
       </View>
       <TextInput className="rounded-control bg-card text-foreground p-item" accessibilityLabel="Filtrar por estudio" value={studioFilter} onChangeText={v=>{setPage(1);setStudioFilter(v);}} placeholder="Estudio (ej. Madhouse)" autoCapitalize="none" />
+      <Text className="text-[13px] text-muted-foreground">Mi lista y nota</Text>
+      <View className="flex-row flex-wrap gap-stack">
+        {([["","Todas"],["in","En mi lista"],["out","Por descubrir"]] as const).map(([value,label])=><Pressable key={value||"all"} accessibilityRole="button" accessibilityState={{selected:libraryFilter===value}} onPress={()=>{setPage(1);setLibraryFilter(value);}} className={libraryFilter===value?"min-h-[44px] justify-center rounded-control bg-primary px-3":"min-h-[44px] justify-center rounded-control bg-secondary px-3"}><Text className={libraryFilter===value?"text-primary-foreground font-bold":"font-semibold"}>{label}</Text></Pressable>)}
+        <Pressable accessibilityRole="button" accessibilityState={{selected:unscored}} onPress={()=>{setPage(1);setUnscored(v=>!v);}} className={unscored?"min-h-[44px] justify-center rounded-control bg-primary px-3":"min-h-[44px] justify-center rounded-control bg-secondary px-3"}><Text className={unscored?"text-primary-foreground font-bold":"font-semibold"}>Solo sin nota</Text></Pressable>
+      </View>
       <Text className="text-[13px] text-muted-foreground">Ordenar por</Text>
       <View className="flex-row flex-wrap gap-stack">
         {([["popularity","Votantes"],["followers","Seguidores"],["score","Nota"],["date","Fecha"],["alpha","A–Z"]] as const).map(([value,label])=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:sort===value}} onPress={()=>{setPage(1);setSort(value);}} className={sort===value?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}><Text className={sort===value?"text-primary-foreground":"text-foreground"}>{label}</Text></Pressable>)}

@@ -6,6 +6,7 @@ import { availableDeviceBytes, storePoster, savedPoster } from "./disk";
 import { getNetworkMode, heavyDownloadsAllowed, networkReady } from "./network-policy";
 import { episodes, profile, relatedWorks } from "./profile";
 import { seasons } from "./artwork";
+import { translateQuietly } from "./translate";
 import type { LiveInfo, Series, UserState } from "./types";
 
 const STATUS_KEY = "background-download-status-v1";
@@ -85,7 +86,8 @@ async function preloadDetails(state: UserState, live: Record<number, LiveInfo>, 
     if (!heavyDownloadsAllowed() || failures >= 6 || Date.now() - started > 10 * 60000) break;
     const finished = s.kind === "finalizado";
     const jobs: (() => Promise<unknown>)[] = [
-      () => profile(s, 1, 1, undefined, "info"),
+      // La sinopsis queda traducida por adelantado: abrir la ficha no vuelve a consultar al traductor.
+      () => profile(s, 1, 1, undefined, "info").then(async (m) => { await translateQuietly(m.description, [s.title, m.title?.romaji ?? "", m.title?.english ?? ""]); const l = s.anilistId ? live[s.anilistId] : undefined; if (l?.synopsis) await translateQuietly(l.synopsis, [s.title, l.title ?? ""]); }),
       () => profile(s, 1, 1, undefined, "cast").then(async (m) => {
         // Retratos originales del reparto principal, para verlos sin conexión.
         for (const edge of (m.characters?.edges ?? []).slice(0, 6)) {

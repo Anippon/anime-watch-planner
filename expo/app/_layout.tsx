@@ -105,6 +105,7 @@ export default function RootLayout() {
                         <Stack.Screen name="banca" options={{ headerShown:true,title:"Banca",headerBackVisible:false }} />
                         <Stack.Screen name="pendientes" options={{ headerShown:true,title:"Pendientes",headerBackVisible:false }} />
                         <Stack.Screen name="coleccion" options={{ headerShown:true,title:"Colección",headerBackVisible:false }} />
+                        <Stack.Screen name="vincular" options={{ headerShown: true, title: "Elegir ficha" }} />
                         <Stack.Screen name="obra/[key]" options={{ headerShown: true, title: "Ficha de anime" }} />
                         <Stack.Screen name="cuenta" options={{ headerShown: true, title: "Cuenta y ajustes", headerBackTitle: "Calendario",headerBackVisible:false }} />
                       </Stack>

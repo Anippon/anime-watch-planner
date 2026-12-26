@@ -92,6 +92,28 @@ async function requestJson<T>(url: string, options: RequestInit = {}, ms = 10000
     throw error;
   } finally { if (timer) clearTimeout(timer); options.signal?.removeEventListener("abort",abort); }
 }
+/** Salud, pausa y recuperación para un proveedor que no pasa por `publicJson` (por ejemplo, la API oficial de MAL vía servidor). */
+export async function providerCall<T>(host: string, run: () => Promise<T>, ignore: (error: unknown) => boolean = () => false): Promise<T> {
+  await requireNetwork();
+  await loadProviderHealth();
+  if ((blocked.get(host) ?? 0) > Date.now()) throw new Error(host + ": límite temporal de consultas");
+  lastAttempt.set(host, Date.now());
+  try {
+    const value = await run();
+    failures.delete(host); lastError.delete(host); blocked.delete(host); lastSuccess.set(host, Date.now()); persistHealth();
+    return value;
+  } catch (error) {
+    // No es una caída del proveedor (sin sesión, sin configurar): no cuenta como fallo ni como éxito.
+    if (ignore(error)) throw error;
+    const count = (failures.get(host) ?? 0) + 1; failures.set(host, count);
+    if (count >= 2) blocked.set(host, Date.now() + Math.min(300000, 15000 * 2 ** Math.min(count - 2, 5)));
+    const status = (error as { status?: unknown } | null)?.status;
+    lastError.set(host, typeof status === "number" ? "HTTP " + status : "Consulta no completada"); persistHealth();
+    throw error;
+  }
+}
+/** Fuentes de respaldo: su caída no es un problema mientras la fuente principal responda. */
+export const FALLBACK_HOSTS = ["api.jikan.moe"];
 export async function aniQuery<T>(query: string, variables: Record<string, unknown> = {}) {
   const r = await publicJson<{data?:T; errors?:{message?:string}[]}>("https://graphql.anilist.co", {
     method:"POST", headers:{"Content-Type":"application/json",Accept:"application/json"},

@@ -10,7 +10,10 @@ export const ISSUE_TYPES = [
 const IssueCase = z.object({
   title: z.string().max(180).optional(), malId: z.number().int().positive().optional(), anilistId: z.number().int().positive().optional(),
   format: z.string().max(24).optional(), url: z.string().max(350).optional(), reason: z.string().max(400),
-  at: z.string().max(40).optional(), attempts: z.array(z.string().max(160)).max(10).optional(), result: z.string().max(180).optional(),
+  at: z.string().max(40).optional(),
+  // Añadidos después: temporada, pantalla, fuente consultada, primera/última detección y estado de resolución. Opcionales para los APK anteriores.
+  season: z.string().max(40).optional(), screen: z.string().max(80).optional(), source: z.string().max(120).optional(),
+  first: z.string().max(20).optional(), last: z.string().max(20).optional(), state: z.string().max(80).optional(), attempts: z.array(z.string().max(160)).max(10).optional(), result: z.string().max(180).optional(),
 });
 
 export const IssueReport = z.object({

@@ -1,6 +1,7 @@
 import { catalogPage, fetchAniWork, fetchMalWork, type Work } from "./catalog";
 import { savedWork, storedPage, rememberWorks } from "./local-catalog";
-import { safeMatch, type RepairTarget } from "./diagnostic-metadata";
+import { rankCandidates, safeMatch, titleKey, type RepairTarget } from "./diagnostic-metadata";
+import { malOfficialReady } from "./mal-source";
 
 export type RepairTrace = { at: string; attempts: string[]; result: string };
 export async function resolveMetadata(target: RepairTarget, needCover: boolean, cancelled: () => boolean): Promise<{ work?: Work; trace: RepairTrace }> {
@@ -14,12 +15,13 @@ export async function resolveMetadata(target: RepairTarget, needCover: boolean, 
     return !!hit && (!needCover || !!hit.cover);
   };
   const error = (e: unknown) => /HTTP \d{3}/.exec(String(e))?.[0] ?? (/límite temporal/.test(String(e)) ? "fuente en pausa" : /tiempo|timeout/i.test(String(e)) ? "tiempo agotado" : "consulta no completada");
+  const label = (provider: "AniList" | "MyAnimeList") => provider === "AniList" ? provider : malOfficialReady() ? "MyAnimeList (API oficial)" : "Jikan/MAL (respaldo)";
   const ids = !!(target.malId || target.anilistId);
   const search = async (provider: "AniList" | "MyAnimeList") => {
     const page = await catalogPage(target.title, 1, target.format, provider);
-    // A truncated search cannot prove uniqueness.
-    if (page.more) {trace.attempts.push(provider + ": búsqueda con más resultados; revisar manualmente"); return false;}
-    return accept(page.rows, provider);
+    // Una búsqueda truncada no prueba unicidad por sí sola: solo vale si además el año acota la obra.
+    if (page.more && !target.year) {trace.attempts.push(label(provider) + ": búsqueda con más resultados y sin año para acotar; elegir a mano"); return false;}
+    return accept(page.rows, label(provider));
   };
   const finish = async () => {
     if (cancelled()) {trace.result = "Cancelado"; return {trace};}
@@ -47,8 +49,24 @@ export async function resolveMetadata(target: RepairTarget, needCover: boolean, 
   // Never guess a MAL record from a known AniList-only ID. Search MAL only for an unlinked work.
   const mal = target.malId ?? best?.malId;
   try {
-    if (mal) accept([await fetchMalWork(mal)],"Jikan/MAL (respaldo)");
+    if (mal) accept([await fetchMalWork(mal)],label("MyAnimeList"));
     else if (!ids && !best) await search("MyAnimeList");
-  } catch (e) { trace.attempts.push("Jikan/MAL (respaldo): " + error(e)); }
+  } catch (e) { trace.attempts.push(label("MyAnimeList") + ": " + error(e)); }
+  if (!best) trace.result = trace.attempts.some((a) => /HTTP|pausa|agotado|no completada|no comprobado/.test(a)) ? "No comprobado: una fuente no respondió; se reintentará" : "Sin coincidencia única: elige la ficha correcta a mano";
   return finish();
+}
+
+/** Fichas candidatas para que el usuario elija cuando la coincidencia automática es ambigua. Cada fuente que falla se anota y no bloquea a las demás. */
+export async function linkCandidates(target: RepairTarget): Promise<{ rows: Work[]; failed: string[] }> {
+  const rows: Work[] = [], failed: string[] = [];
+  const base = target.title.replace(/\b(season|part|cour)\s*\d+\b|\b\d+(st|nd|rd|th)\s+season\b/gi, " ").replace(/\s+/g, " ").trim();
+  const queries = [...new Set([target.title, base].filter((q) => q.length >= 3))];
+  const run = async (name: string, load: () => Promise<Work[]>) => { try { rows.push(...await load()); } catch { failed.push(name); } };
+  for (const q of queries) {
+    await run("Catálogo local", async () => (await storedPage({ q, page: 1, format: "ALL", status: "all" }))?.rows ?? []);
+    await run("AniList", async () => (await catalogPage(q, 1, "ALL", "AniList")).rows);
+    await run("MyAnimeList", async () => (await catalogPage(q, 1, "ALL", "MyAnimeList")).rows);
+  }
+  void titleKey;
+  return { rows: rankCandidates(target, rows), failed: [...new Set(failed)] };
 }

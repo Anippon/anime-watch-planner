@@ -24,6 +24,108 @@ export function getState(): Promise<GetStateOutput> {
   return api.get<GetStateOutput>(`/api/public/state`);
 }
 
+export interface MalAnimeInput {
+  /**
+   * @minItems 1
+   * @maxItems 20
+   */
+  ids: number[];
+}
+export interface MalAnimeOutput {
+  configured: boolean;
+  items: {
+    id: number;
+    title: string;
+    en: string | null;
+    ja: string | null;
+    synonyms: string[];
+    picture: string | null;
+    pictures: string[];
+    mediaType: string | null;
+    status: string | null;
+    episodes: number | null;
+    startDate: string | null;
+    endDate: string | null;
+    year: number | null;
+    season: string | null;
+    synopsis: string | null;
+    mean: number | null;
+    rank: number | null;
+    popularityRank: number | null;
+    members: number | null;
+    votes: number | null;
+    genres: string[];
+    studios: string[];
+    source: string | null;
+    durationMin: number | null;
+    openings: string[];
+    endings: string[];
+    related: {
+      id: number;
+      title: string;
+      relation: string;
+      mediaType: string | null;
+    }[];
+  }[];
+  missing: number[];
+}
+/** Fichas públicas de MyAnimeList por identificador (API oficial). */
+export function malAnime(input: MalAnimeInput): Promise<MalAnimeOutput> {
+  return api.get<MalAnimeOutput>(`/api/public/mal` + "?input=" + encodeURIComponent(JSON.stringify(input)));
+}
+
+export interface MalListInput {
+  kind: string;
+  q?: string;
+  ranking?: string;
+  year?: number;
+  season?: string;
+  sort?: string;
+  offset?: number;
+}
+export interface MalListOutput {
+  configured: boolean;
+  items: {
+    id: number;
+    title: string;
+    en: string | null;
+    ja: string | null;
+    synonyms: string[];
+    picture: string | null;
+    pictures: string[];
+    mediaType: string | null;
+    status: string | null;
+    episodes: number | null;
+    startDate: string | null;
+    endDate: string | null;
+    year: number | null;
+    season: string | null;
+    synopsis: string | null;
+    mean: number | null;
+    rank: number | null;
+    popularityRank: number | null;
+    members: number | null;
+    votes: number | null;
+    genres: string[];
+    studios: string[];
+    source: string | null;
+    durationMin: number | null;
+    openings: string[];
+    endings: string[];
+    related: {
+      id: number;
+      title: string;
+      relation: string;
+      mediaType: string | null;
+    }[];
+  }[];
+  more: boolean;
+}
+/** Búsqueda, rankings y temporadas de MyAnimeList (API oficial). */
+export function malList(input: MalListInput): Promise<MalListOutput> {
+  return api.get<MalListOutput>(`/api/public/mal-list` + "?input=" + encodeURIComponent(JSON.stringify(input)));
+}
+
 export interface ReportIssuesInput {
   /**
    * @minItems 1
@@ -61,6 +163,29 @@ export interface ReportIssuesInput {
     title: string;
     count: number;
     evidence?: string;
+    /**
+     * @maxItems 100
+     */
+    cases?: {
+      title?: string;
+      malId?: number;
+      anilistId?: number;
+      format?: string;
+      url?: string;
+      reason: string;
+      at?: string;
+      season?: string;
+      screen?: string;
+      source?: string;
+      first?: string;
+      last?: string;
+      state?: string;
+      /**
+       * @maxItems 10
+       */
+      attempts?: string[];
+      result?: string;
+    }[];
   }[];
   appVersion: string;
   platform: string;

@@ -1,5 +1,6 @@
 import { beforeEach, expect, mock, test } from "bun:test";
 
+import { publicApiMock } from "./helpers/public-api-mock";
 import type { LiveCtx } from "../lib/schedule";
 import type { UserState } from "../lib/types";
 
@@ -12,7 +13,7 @@ mock.module("react-native", () => ({ Platform: { OS: "android" } }));
 mock.module("../lib/cache-db", () => ({ getCache: async (k: string) => cache.get(k), putCache: async (k: string, v: unknown) => { cache.set(k, JSON.parse(JSON.stringify(v))); return true; } }));
 mock.module("../lib/disk", () => ({ savedPoster: (u: string) => u, posterStatus: async () => "unchecked", repairPoster: async () => false }));
 mock.module("../lib/local-catalog", () => ({ downloadInfo: async () => undefined }));
-mock.module("../lib/public-api", () => ({ providerHealth: () => [] }));
+mock.module("../lib/public-api", publicApiMock);
 mock.module("../lib/api.gen", () => ({
   reportIssues: async (input: (typeof sent)[number]) => {
     if (failSend) throw new Error("sin red");

@@ -11,7 +11,7 @@ Module._load=function(id,parent,...rest){
  if(id==='./cache-db')return {getCache:async k=>cache.get(k),putCache:async(k,v)=>{cache.set(k,structuredClone(v));return true;}};
  if(id==='./disk')return {posterStatus:async()=>'present',savedPoster:u=>'file://cached',repairPoster:async()=>true};
  if(id==='./layout-audit')return {layoutIssues:()=>[]};
- if(id==='./public-api')return {providerHealth:()=>[],positiveId:n=>Number.isSafeInteger(n)&&n>0,aniQuery:async()=>{calls.push('real-AniList');return {Page:{media:[],pageInfo:{hasNextPage:false}}};},JIKAN:'https://api.jikan.moe/v4',publicJson:async()=>{calls.push('real-Jikan');return {data:[]};}};
+ if(id==='./public-api')return {FALLBACK_HOSTS:['api.jikan.moe'],providerCall:async(h,run)=>run(),providerHealth:()=>[],positiveId:n=>Number.isSafeInteger(n)&&n>0,aniQuery:async()=>{calls.push('real-AniList');return {Page:{media:[],pageInfo:{hasNextPage:false}}};},JIKAN:'https://api.jikan.moe/v4',publicJson:async()=>{calls.push('real-Jikan');return {data:[]};}};
  if(id==='./api.gen')return {reportIssues:async input=>{sent.push(input);return {configured:true,created:0,updated:1,url:null};}};
  if(id==='./local-catalog')return {downloadInfo:async()=>undefined,savedWork:async()=>saved,storedPage:async()=>local?{rows:[local],more}:undefined,rememberWorks:async()=>{}};
  if(id==='./catalog'&&parent.filename.endsWith('diagnostic-repair.ts'))return tm;
@@ -39,7 +39,9 @@ Module._load=function(id,parent,...rest){
  assert.equal((await resolveMetadata(t,true,()=>false)).work.anilistId,55);assert.deepEqual(calls,['AniList']);
  ani=undefined;mal=w({anilistId:null});calls.length=0;
  const fallback=await resolveMetadata({...t,malId:42},true,()=>false);assert.equal(fallback.work.malId,42);assert.deepEqual(calls,['AniList','Jikan']);
- more=true;ani=w();mal=undefined;assert.equal((await resolveMetadata(t,true,()=>false)).work,undefined);more=false;
+ // Búsqueda truncada: solo se acepta si el año acota la obra; sin año queda para elegir a mano.
+ more=true;ani=w();mal=undefined;assert.equal((await resolveMetadata(t,true,()=>false)).work.anilistId,55);
+ assert.equal((await resolveMetadata({...t,year:undefined},true,()=>false)).work,undefined);more=false;
  let state={series:[series],films:[film],watched:{s1:[1,2]},settings:{},ratings:{s1:10}};
  const ctx={live:{1:{}},mal:{}};
  const issues=diagnose(state,ctx);

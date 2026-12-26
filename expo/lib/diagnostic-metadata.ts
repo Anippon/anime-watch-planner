@@ -19,7 +19,52 @@ export const publicCover = (url?: string | null): string | undefined => {
     return (u.origin + u.pathname).slice(0, 350);
   } catch { return; }
 };
+const ROMAN: Record<string, number> = { ii: 2, iii: 3, iv: 4, v: 5, vi: 6 };
+/** Separa «Título Season 3 Part 2» en obra, temporada y parte, para que «3rd Season» y «Season 3» sean la misma temporada y nunca otra. */
+export function titleKey(raw: string): { base: string; season: number; part: number } {
+  let s = " " + normalizeTitle(raw).replace(/[^\p{L}\p{N}]+/gu, " ").trim() + " ";
+  let season = 1, part = 0;
+  const take = (re: RegExp, set: (n: number) => void) => { const m = re.exec(s); if (m) { set(Number(m[1] ?? m[2])); s = s.replace(m[0], " "); } };
+  take(/ (?:part|cour|parte) (\d{1,2}) /, (n) => { part = n; });
+  take(/ (?:season|temporada) (\d{1,2}) | (\d{1,2})(?:st|nd|rd|th) season /, (n) => { season = n; });
+  take(/ s(\d{1,2}) $/, (n) => { season = n; });
+  const roman = / (ii|iii|iv|v|vi) $/.exec(s);
+  if (roman && season === 1) { season = ROMAN[roman[1]!]!; s = s.slice(0, roman.index) + " "; }
+  const trailing = / ([2-9]) $/.exec(s);
+  if (trailing && season === 1) { season = Number(trailing[1]); s = s.slice(0, trailing.index) + " "; }
+  return { base: s.replace(/\s+/g, ""), season, part };
+}
+const sameWork = (a: string, b: string) => {
+  if (normalizeTitle(a) === normalizeTitle(b)) return true;
+  const x = titleKey(a), y = titleKey(b);
+  return !!x.base && x.base === y.base && x.season === y.season && x.part === y.part;
+};
+/** Vincula a mano la obra elegida por el usuario. No toca días, cupos, progreso ni valoraciones; rechaza un identificador ya usado por otra obra. */
+export function linkWork<T extends { series: Series[]; films: Film[] }>(state: T, id: string, film: boolean, work: Work): { state: T; error?: string } {
+  const all = [...state.series, ...state.films];
+  if (all.some((o) => o.id !== id && (work.malId && o.malId === work.malId || work.anilistId && o.anilistId === work.anilistId))) return { state, error: "Esa ficha ya está vinculada a otra obra de tu lista." };
+  const patch = <W extends Series | Film>(x: W): W => x.id !== id ? x : { ...x, malId: work.malId ?? x.malId ?? null, anilistId: work.anilistId ?? x.anilistId ?? null, cover: x.cover ?? work.cover, ...("kind" in x ? { noMatch: false, retryLinkAt: 0 } : {}) };
+  return { state: film ? { ...state, films: state.films.map(patch) } : { ...state, series: state.series.map(patch) } };
+}
 const formats = (t: RepairTarget, w: Work) => t.format === w.format || t.format === "TV" && w.format === "TV_SHORT" || t.format === "SPECIAL" && w.format === "TV_SPECIAL";
+/** Candidatas ordenadas para elegir a mano: primero misma obra y temporada, luego mismo año. Nunca vincula sola. */
+export function rankCandidates(target: RepairTarget, rows: Work[]): Work[] {
+  const seen = new Map<string, Work>();
+  for (const w of rows) {
+    if (!(w.malId || w.anilistId)) continue;
+    const key = w.anilistId ? "al" + w.anilistId : "mal" + w.malId;
+    const twin = [...seen.values()].find((o) => w.malId && o.malId === w.malId || w.anilistId && o.anilistId === w.anilistId);
+    if (twin) { Object.assign(twin, { malId: twin.malId ?? w.malId, anilistId: twin.anilistId ?? w.anilistId, cover: twin.cover ?? w.cover }); continue; }
+    seen.set(key, { ...w });
+  }
+  const base = titleKey(target.title).base;
+  const score = (w: Work) => {
+    const names = [w.title, w.romaji, ...(w.aliases ?? [])].filter((x): x is string => !!x);
+    const year = w.year ?? (w.startDate ? Number(w.startDate.slice(0, 4)) : undefined);
+    return (names.some((n) => sameWork(n, target.title)) ? 8 : names.some((n) => titleKey(n).base === base) ? 4 : 0) + (target.year && year === target.year ? 2 : 0) + (formats(target, w) ? 1 : 0);
+  };
+  return [...seen.values()].sort((a, b) => score(b) - score(a)).slice(0, 8);
+}
 export function safeMatch(target: RepairTarget, rows: Work[]): Work | undefined {
   if (!target.supported) return;
   const exact = rows.filter(w => {
@@ -28,7 +73,7 @@ export function safeMatch(target: RepairTarget, rows: Work[]): Work | undefined 
     if (!(w.malId || w.anilistId) || !formats(target,w)) return false;
     const year = w.year ?? (w.startDate ? Number(w.startDate.slice(0,4)) : undefined);
     if (target.year && year !== target.year) return false;
-    return [w.title, w.romaji, ...(w.aliases ?? [])].some(s => s && normalizeTitle(s) === normalizeTitle(target.title));
+    return [w.title, w.romaji, ...(w.aliases ?? [])].some(s => s && sameWork(s, target.title));
   });
   // Ambiguous matches (seasons/remakes or contradictory identifiers) need review.
   const first = exact[0];

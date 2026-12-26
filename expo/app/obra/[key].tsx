@@ -1,5 +1,6 @@
 import { useEffect,useMemo,useState } from "react";
 import { Linking,Pressable,ScrollView,View } from "react-native";
+import { TranslatedText } from "@/components/app/TranslatedText";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { ArtworkGallery } from "@/components/app/ArtworkGallery";
 import { RatingPanel } from "@/components/app/RatingPanel";
@@ -7,6 +8,7 @@ import { useLocalSearchParams,useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { catalogWork, cachedAiringWork, catalogRelations, crossIds, fromWorkKey, workKey, editorialSynopsis, relationLabel, findCatalogWork, addCatalogWork, type Work, type WorkRelation } from "@/lib/catalog";
 import { savedWork,rememberWorks } from "@/lib/local-catalog";
+import { officialAnime } from "@/lib/mal-source";
 import { blankSeries, place } from "@/lib/season";
 import { useToast } from "@/components/ui/Toast";
 import { DAY_NAMES } from "@/lib/schedule";
@@ -26,6 +28,10 @@ export default function WorkScreen(){
   const [relations,setRelations]=useState<WorkRelation[]>([]),[relState,setRelState]=useState<"idle"|"loading"|"ready"|"error">("idle");
   const [musicBusy,setMusicBusy]=useState(false),[musicError,setMusicError]=useState(false);
   const [lastAiringCheck,setLastAiringCheck]=useState<number>();
+  // Imágenes de la ficha oficial de MyAnimeList (portadas y key visuals de esa misma obra y temporada).
+  const [pictures,setPictures]=useState<string[]>([]);
+  const malForPictures=work?.malId;
+  useEffect(()=>{let on=true;setPictures([]);if(malForPictures)void officialAnime(malForPictures).then(o=>{if(on&&o)setPictures(o.pictures);});return()=>{on=false;};},[malForPictures]);
   useEffect(()=>{
     let active=true;
     setWork(undefined);setError("");setRelations([]);setRelState("idle");setLastAiringCheck(undefined);
@@ -96,7 +102,7 @@ export default function WorkScreen(){
     </View>
     {error?<View className="gap-stack"><Text className="text-muted-foreground">{error}</Text><Button variant="tinted" onPress={()=>setAttempt(n=>n+1)}>Reintentar</Button></View>:null}
     {work.nextAiring?<AiringCountdown {...work.nextAiring}/>:work.status!=="FINISHED"?<Text className="text-muted-foreground">Próxima emisión sin horario confirmado.</Text>:null}
-    <ArtworkGallery uris={work.cover ? [work.cover] : []} title={work.title} />
+    <ArtworkGallery uris={[work.cover ?? "", ...pictures]} title={work.title} />
     {work.status!=="FINISHED"?<Button variant="tinted" onPress={()=>setAttempt(n=>n+1)}>{lastAiringCheck?"Actualizar ficha y emisión":"Consultar de nuevo la emisión"}</Button>:null}
     {existing?<Button onPress={()=>router.push({pathname:"/serie/[id]",params:{id:existing.id}})}>Abrir mi ficha</Button>:
       state?needsRelease?<Text className="text-muted-foreground">Confirma la fecha de estreno antes de añadir esta obra a los viernes.</Text>:<View className="gap-stack">
@@ -105,8 +111,8 @@ export default function WorkScreen(){
       </View>:null}
     {state ? <RatingPanel state={state} target="series" id={workKey(work)} onRate={(category, score) => rate("series", workKey(work), score, category)} /> : null}
     {editorialSynopsis(work.malId)||work.synopsis?<View className="gap-inline">
-      <Text className="font-bold">Sinopsis{editorialSynopsis(work.malId)?" · resumen en español":" · texto original de "+work.source}</Text>
-      <Text>{editorialSynopsis(work.malId)??work.synopsis}</Text>
+      <Text className="font-bold">Sinopsis</Text>
+      <TranslatedText text={work.synopsis} spanish={editorialSynopsis(work.malId)} source={work.source} names={[work.title, work.romaji ?? "", ...(work.aliases ?? [])]} />
     </View>:null}
     <View className="gap-stack rounded-control bg-card p-item">
       <Text className="font-bold">Obras relacionadas</Text>

@@ -22,6 +22,7 @@ async function onDemand<T>(key:string,ttl:(v:T)=>number,load:()=>Promise<T>,forc
 }
 const day=86400000;
 import { genreOf } from "./catalog-genres";
+import { malShape, officialAnime, officialList, type MalListQuery } from "./mal-source";
 export { GENRES, genreOf } from "./catalog-genres";
 export type Provider = "MyAnimeList" | "AniList";
 export type CatalogStatus = "all" | "airing" | "upcoming";
@@ -35,7 +36,10 @@ export type Work = WorkIds & {
 };
 export type WorkRelation = { relation:string; work:Work };
 type Page = { rows:Work[]; page:number; more:boolean; provider:Provider };
-export interface CatalogFilters { year?: string; season?: string; minScore?: string; minVotes?: string; genre?: string; studio?: string; order?: "score" | "popularity" | "followers" | "date" | "alpha"; }
+export interface CatalogFilters { year?: string; season?: string; minScore?: string; minVotes?: string; genre?: string; studio?: string;
+  /** Solo obras sin nota (aún sin votos suficientes). */ unscored?: boolean;
+  /** Dentro o fuera de la biblioteca personal, por identificador exacto. */ library?: "in" | "out"; libraryMal?: number[]; libraryAni?: number[];
+  order?: "score" | "popularity" | "followers" | "date" | "alpha"; }
 export interface MalAnime {
   mal_id:number; title:string; title_english?:string|null; title_japanese?:string|null;
   titles?:{type:string;title:string}[]; title_synonyms?:string[]; type?:string|null; episodes?:number|null;
@@ -96,7 +100,34 @@ export function addCatalogWork(state:UserState,w:Work):UserState {
     episodes:w.episodes,releaseDate:w.startDate,watched:false,date:null,url:null,afterId:null}]};
 }
 
+/** Qué consulta de la API oficial equivale a estos filtros; `null` si no hay equivalente exacto (se usa el catálogo local o el respaldo). */
+export function officialQuery(q:string,page:number,format:CatalogFormat,status:CatalogStatus,filters:CatalogFilters={}):MalListQuery|null {
+  const offset=(page-1)*20;
+  if(filters.genre||filters.studio?.trim()||Number(filters.minScore)>0||Number(filters.minVotes)>0||filters.order==="date"||filters.order==="alpha"||filters.order==="popularity")return null;
+  const year=filters.year&&/^\d{4}$/.test(filters.year)?Number(filters.year):undefined;
+  const season=filters.season&&filters.season!=="all"?filters.season.toLowerCase():undefined;
+  if(q.trim()){
+    // La búsqueda oficial no admite filtros: solo se usa cuando no hay ninguno que pueda dejar la página incompleta.
+    if(q.trim().length<3||year||season||status!=="all"||filters.order)return null;
+    return {kind:"search",q:q.trim(),offset};
+  }
+  if(year||season){
+    if(!year||!season||status!=="all")return null;
+    return {kind:"season",year,season,sort:filters.order==="score"?"score":"members",offset};
+  }
+  if(status!=="all")return format==="ALL"&&!filters.order?{kind:"ranking",ranking:status==="airing"?"airing":"upcoming",offset}:null;
+  if(filters.order==="score")return {kind:"ranking",ranking:format==="ALL"?"all":format.toLowerCase(),offset};
+  return format==="ALL"?{kind:"ranking",ranking:"bypopularity",offset}:null;
+}
+const sameFormat=(format:CatalogFormat,f:string|null)=>format==="ALL"||f===format||format==="TV"&&f==="TV_SHORT"||format==="SPECIAL"&&f==="TV_SPECIAL";
 async function malPage(q:string,page:number,format:CatalogFormat,status:CatalogStatus,filters:CatalogFilters={}):Promise<Page> {
+  const query=officialQuery(q,page,format,status,filters);
+  const official=query?await officialList(query):null;
+  if(official){
+    const rows=official.items.map(malShape).filter(m=>positiveId(m.mal_id)&&allowedFormat(formatMal(m.type))).map(malWork);
+    return {rows:query!.kind==="ranking"?rows:rows.filter(w=>sameFormat(format,w.format)),page,more:official.more,provider:"MyAnimeList"};
+  }
+  // Respaldo: Jikan, solo si la API oficial no está disponible o no tiene una consulta equivalente.
   const p=new URLSearchParams({page:String(page),limit:"20",sfw:"true"});
   if(q) p.set("q",q);
   if(filters.order||!q){p.set("order_by",filters.order==="score"?"score":filters.order==="popularity"?"scored_by":filters.order==="date"?"start_date":filters.order==="alpha"?"title":"members");p.set("sort",filters.order==="alpha"?"asc":"desc");}
@@ -173,6 +204,8 @@ export function cachedAiringWork(ids:WorkIds,force=false):Promise<Work>{
   return onDemand("catalog-airing:"+workKey(ids),()=>15*60000,()=>fetchAniWork(ids),force);
 }
 export async function fetchMalWork(id:number):Promise<Work>{
+  const official=await officialAnime(id);
+  if(official)return malWork(malShape(official));
   const r=await publicJson<{data:MalAnime}>(JIKAN+"/anime/"+id);
   if(r.data?.mal_id!==id)throw new Error("MAL no coincide");
   return malWork(r.data);
@@ -194,6 +227,9 @@ async function loadCatalogRelations(ids:WorkIds):Promise<WorkRelation[]>{
   return r.Media.relations.edges.filter(e=>e.node.type==="ANIME"&&!e.node.isAdult&&allowedFormat(e.node.format)).map(e=>({relation:e.relationType,work:aniWork(e.node)}));
   } catch(e) {
     if(!ids.malId)throw e;
+      const official=await officialAnime(ids.malId);
+      if(official?.related.length)return official.related.filter(n=>positiveId(n.id)&&n.id!==ids.malId&&allowedFormat(n.mediaType?.toUpperCase())).map(n=>({relation:n.relation,
+        work:{malId:n.id,anilistId:null,title:n.title,cover:null,format:n.mediaType?formatMal(n.mediaType==="tv"?"TV":n.mediaType):null,episodes:null,startDate:null,status:"",source:"MyAnimeList" as const}}));
       const r=await publicJson<{data:{relation:string;entry:{mal_id:number;type:string;name:string}[]}[]}>(JIKAN+"/anime/"+ids.malId+"/relations");
       if(!Array.isArray(r.data))throw new Error("Relaciones incompletas");
       return r.data.flatMap(e=>e.entry.filter(n=>n.type==="anime"&&positiveId(n.mal_id)&&n.mal_id!==ids.malId).map(n=>({relation:e.relation,

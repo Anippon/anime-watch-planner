@@ -1,3 +1,4 @@
+import { TranslatedText } from "@/components/app/TranslatedText";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { editorialSynopsis } from "@/lib/catalog";
 import { asSeries } from "@/lib/franchise";
@@ -154,7 +155,7 @@ export default function SeriesScreen() {
       {synopsisEs || live?.synopsis ? (
         <View className="gap-item">
           <Text className="text-lg font-bold">Sinopsis</Text>
-          <Text className="text-[12px] text-muted-foreground">{synopsisEs?"Resumen en español":"Texto original de la fuente"}</Text><Text className="text-[15px] leading-6">{synopsisEs??live?.synopsis}</Text>
+          <TranslatedText text={live?.synopsis} spanish={synopsisEs} source="AniList" names={[s.title, live?.title ?? "", ...(live?.aliases ?? [])]} />
         </View>
       ) : null}
       {live?.genres.length ? <Text className="text-[15px] text-muted-foreground">{live.genres.join(" · ")}</Text> : null}

@@ -2,6 +2,7 @@
 import type { MalInfo, Theme } from "./types";
 import { publicJson, JIKAN } from "./public-api";
 import { crossIds, fetchAniWork } from "./catalog";
+import { officialAnime } from "./mal-source";
 
 const DAY_INDEX: Record<string, number> = { Monday: 0, Tuesday: 1, Wednesday: 2, Thursday: 3, Friday: 4, Saturday: 5, Sunday: 6 };
 const CHANNEL: Record<string, string> = {
@@ -108,6 +109,8 @@ export async function searchMovies(q: string): Promise<MovieHit[]> {
 
 /** Seguidores, nota y canciones desde MyAnimeList (Jikan). */
 export async function fetchMal(malId: number): Promise<MalInfo> {
+  const o=await officialAnime(malId);
+  if(o)return {members:o.members,score:o.mean,votes:o.votes,rank:o.rank,via:"API oficial de MyAnimeList",openings:o.openings,endings:o.endings,url:"https://myanimelist.net/anime/"+malId,at:Date.now()};
   const {data}=await publicJson<{data:{members?:number|null;score?:number|null;url?:string|null;theme?:{openings?:string[];endings?:string[]}}}>(JIKAN+"/anime/"+malId+"/full");
   if(!data)throw new Error("MAL devolvió datos incompletos");
   return {
@@ -201,6 +204,9 @@ export function fetchTracks(mal: number | null, ani: number | null, old?: MalInf
         if(!resolvedMal)try{resolvedMal=(await fetchAniWork({malId:null,anilistId:ani})).malId;}catch{/* no MAL ID */}
       }
       if(!resolvedMal)return null;
+      const o=await officialAnime(resolvedMal);
+      // Las canciones vienen con la ficha oficial; Jikan solo se consulta si la oficial no las trae.
+      if(o&&(o.openings.length||o.endings.length))return {...(old??{url:"https://myanimelist.net/anime/"+resolvedMal,at:0}),members:o.members??old?.members??null,score:o.mean??old?.score??null,votes:o.votes,rank:o.rank,via:"API oficial de MyAnimeList",openings:o.openings,endings:o.endings};
       try {
         const r=await publicJson<{data:{openings:string[];endings:string[]}}>(JIKAN+"/anime/"+resolvedMal+"/themes");
         if(!r.data)throw new Error("Temas MAL incompletos");
@@ -224,6 +230,9 @@ export function fetchTracks(mal: number | null, ani: number | null, old?: MalInf
 
 /** El endpoint básico no solicita la ficha ampliada de canciones. */
 export async function refreshRanking(id:number, old?:MalInfo):Promise<MalInfo> {
+  const o=await officialAnime(id,true);
+  if(o)return { openings:[], endings:[], ...old, members:o.members ?? old?.members ?? null, score:o.mean ?? old?.score ?? null,
+    votes:o.votes, rank:o.rank, via:"API oficial de MyAnimeList", url:old?.url ?? "https://myanimelist.net/anime/"+id, at:Date.now() };
   const {data}=await publicJson<{data:Pick<MalInfo,"members"|"score"|"url">}>(JIKAN+"/anime/"+id);
   if(!data)throw new Error("Ranking MAL incompleto");
   return { openings:[], endings:[], ...old, members:data.members ?? old?.members ?? null,

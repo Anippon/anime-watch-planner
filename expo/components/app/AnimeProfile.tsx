@@ -1,4 +1,6 @@
 import { ImageViewer } from "./ImageViewer";
+import { TranslatedText } from "./TranslatedText";
+import { copyText } from "@/lib/clipboard";
 import { SourceReferences } from "./SourceReferences";
 import { seasons } from "@/lib/artwork";
 import { persistLoadedImage,savedPoster } from "@/lib/disk";
@@ -12,6 +14,8 @@ import { details, episodeDetail, episodes, episodeStaff, networks, profile, soci
 import type { Series, UserState } from "@/lib/types";
 type Child = {children: ReactNode};
 type Action = {label:string;tap:()=>void;active?:boolean};
+// Variantes del nombre: cada una se copia por separado.
+const NAME_ROWS=["Título original","Rōmaji · de la fuente, no generado","En inglés · oficial","Español · traducción libre","Nombre corto / alias","Otros nombres"];
 const Stack=({children}:Child)=><View style={{gap:7}}>{children}</View>;
 const Card=({children,style}:Child & {style?:StyleProp<ViewStyle>})=><View className="rounded-control bg-card p-item" style={[{gap:12},style]}>{children}</View>;
 const Pair=({children}:Child)=><View style={{flexDirection:"row",gap:12}}>{Children.map(children,c=><View style={{flex:1}}>{c}</View>)}</View>;
@@ -102,7 +106,7 @@ function Aired({ id, staff, more, done, workId, ratings, onRate }: { done:boolea
       {!detail && !error ? <Copy>Cargando sinopsis…</Copy> : null}
       {detail ? <Card>
         {detail.title_japanese ? <Label>{detail.title_japanese}</Label> : null}
-        <Copy>{detail.synopsis || "MAL aún no incluye una sinopsis de este episodio."}</Copy>
+        {detail.synopsis ? <TranslatedText text={detail.synopsis} source="MyAnimeList" /> : <Copy>MAL aún no incluye una sinopsis de este episodio.</Copy>}
       </Card> : null}
       <Title>Producción del episodio</Title>
       {id===38680 && ep===1 ? <Card>
@@ -217,12 +221,14 @@ function ProfileContent({ s, fallbackMal, hasSynopsis, episodeRatings, onEpisode
     {error ? <Card><Copy>{error}</Copy><Pill label="Reintentar sección" tap={()=>retry(n=>n+1)} /></Card> : null}
     {tab==="Ficha" ? <>
       <Card>{details(s,m).map(([label,value,url])=><Stack key={label}>
-        <Label>{label}</Label>{url ? <Link url={url} label={value}/> : <Copy>{value}</Copy>}
+        <Label>{label}</Label>{url ? <Link url={url} label={value}/> : NAME_ROWS.includes(label)
+          ? <Pressable accessibilityRole="button" accessibilityLabel={"Copiar "+label+": "+value} onPress={()=>void copyText(value)} className="min-h-[44px] flex-row items-center gap-stack active:opacity-70"><Text selectable className="flex-1 text-[15px] leading-6">{value}</Text><Text className="text-[13px] font-semibold text-primary">Copiar</Text></Pressable>
+          : <Copy>{value}</Copy>}
       </Stack>)}</Card>
       {links.length ? <Row>{links.map(l=><Link key={l.url} label={l.site} url={l.url}/>)}</Row> : null}
       <SourceReferences malId={id??null} anilistId={s.anilistId || m?.id || null} official={links}/>
       {m?.provider?<Label>Ficha: {m.provider}</Label>:null}
-      {!hasSynopsis && m?.description ? <Card><Title>Sinopsis · idioma de origen de la fuente</Title><Copy>{m.description.replace(/<[^>]+>/g,"").replace(/&amp;/g,"&")}</Copy></Card> : null}
+      {!hasSynopsis && m?.description ? <Card><Title>Sinopsis</Title><TranslatedText text={m.description} source={m.provider} names={[s.title, m.title.romaji ?? "", m.title.english ?? ""]} /></Card> : null}
     </> : tab==="Seiyūs" ? <>
       {!cast.length && !busy ? <Copy>Sin reparto japonés en esta fuente.</Copy> : null}
       {cast.map(({node,voiceActors,role})=><Card key={node.id}>

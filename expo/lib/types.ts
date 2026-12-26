@@ -195,6 +195,12 @@ export interface MalInfo {
   animeThemesAt?: number | undefined;
   members: number | null;
   score: number | null;
+  /** Votantes reales de la nota MAL (no seguidores). */
+  votes?: number | null | undefined;
+  /** Puesto en el ranking MAL por nota. */
+  rank?: number | null | undefined;
+  /** Fuente de las cifras MAL: API oficial o Jikan (respaldo). */
+  via?: string | undefined;
   openings: string[];
   endings: string[];
   url: string | null;

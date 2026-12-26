@@ -7,6 +7,7 @@ import { fetchTracks } from "./sources";
 import { getNetworkMode, networkReady, subscribeNetworkMode } from "./network-policy";
 import { startBackgroundDownload } from "./background-download";
 import { LAST_KEY_POINTER, registerBackgroundSync } from "./background-sync";
+import { enableMalOfficial } from "./mal-transport";
 import { deviceOffline, subscribeConnectivity, useConnectivity } from "./connectivity";
 import { Alert, AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -120,6 +121,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const mode: Store["mode"] = session.status === "signedIn" ? "account" : session.status === "signedOut" && guest ? "local" : null;
   const account = session.status === "signedIn" ? session.user.id : null;
+  // MyAnimeList por su API oficial solo con sesión (la credencial vive en el servidor); sin sesión quedan las fuentes de respaldo.
+  useEffect(() => { enableMalOfficial(mode === "account"); }, [mode]);
   const storageKey = account ? "mi-anime:account:v2:" + account : K.local;
   const generation = useRef(0);
   const record = useRef<Snapshot | null>(null);
