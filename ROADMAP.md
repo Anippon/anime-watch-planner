@@ -3,11 +3,11 @@ Actualizado: 2026-12-26 (intervención Lovable, commits e68f3cc y 28c0114). Proy
 
 ## Panel visual de avance — 2026-12-26
 
-Estimaciones recuperadas del análisis anterior, no mediciones de cobertura ni certificación Android. Promedio simple orientativo: **36,3 %** (antes 32,2 %); no pondera complejidad. Historial de estimaciones: Fase 1 73 % → 85 %, Fase 2 55 % → 68 % tras la intervención Lovable del 26 dic (código y pruebas locales; sin validación en teléfono).
+Estimaciones recuperadas del análisis anterior, no mediciones de cobertura ni certificación Android. Promedio simple orientativo: **36,5 %** (antes 36,3 % y 32,2 %); no pondera complejidad. Historial de estimaciones: Fase 1 73 % → 85 % → 86 % (GitHub Issues validado con envíos reales el 26 dic), Fase 2 55 % → 68 % tras la intervención Lovable del 26 dic (código y pruebas locales; sin validación en teléfono).
 
 | Fase | Progreso estimado | Avance | Pendientes principales |
 |---|---|---|---|
-| 1 — Infraestructura | `█████████████████░░░` **85%** | SQLite, coordinador, red real, precarga de fichas, diagnóstico integral con reparación masiva, respaldo, tarea Android en segundo plano (todo en código y pruebas locales) | Compilar APK nuevo y validar en Android; activar token de GitHub Issues; medir rendimiento; pruebas UI nativas |
+| 1 — Infraestructura | `█████████████████░░░` **86%** | SQLite, coordinador, red real, precarga de fichas, diagnóstico integral con reparación masiva, respaldo, tarea Android en segundo plano (todo en código y pruebas locales) | Compilar APK nuevo y validar en Android (incluido el envío a GitHub desde el teléfono); medir rendimiento; pruebas UI nativas |
 | 2 — Catálogo y fichas | `██████████████░░░░░░` **68%** | «Ponerme al día» temporal corregido, filtros género/estudio, cuadrícula pública por episodio, estrellas de canciones, añadir al calendario desde el teléfono | Validación Android, fichas completas auditadas, galería histórica (sin fuente autorizada), widget (bloqueado), imágenes por temporada |
 | 3 — Idioma e identificación | `████░░░░░░░░░░░░░░░░` **20%** | Avance estimado previo; cobertura no auditada | Traducción persistente, romaji y variantes oficiales |
 | 4 — Multimedia | `██████░░░░░░░░░░░░░░` **30%** | Enlaces y canciones parcialmente disponibles | Versiones exactas TV/Full, reproducción y enlaces verificados |
@@ -31,7 +31,7 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 | Respaldo y restauración | 🟡 Código; validar Android |
 | Diagnóstico automático diario + análisis profundo + reparación masiva verificada | 🟡 Código y prueba en Quick view (e68f3cc); validar Android |
 | Diagnóstico visual (solapamientos, recortes, toques < 44 px) | 🟡 Código y 3 pruebas; solo componentes instrumentados |
-| GitHub Issues seguro | 🟡 Código de servidor y app; **inactivo hasta guardar el secreto `GITHUB_ISSUES_TOKEN`** |
+| GitHub Issues seguro | 🟢 Servidor **activo y verificado con envíos reales** (26 dic): crear, deduplicar, autorreparar duplicados y cerrar. 🟡 Falta el envío desde un teléfono Android |
 | Trabajo en segundo plano Android (WorkManager) | 🟡 Código; no ejecutable en Quick view; validar en APK |
 | Compilación y validación Android | ⚪ Pendiente (APK nuevo obligatorio: 3 módulos nativos nuevos) |
 
@@ -311,7 +311,7 @@ Leyenda: **[C]** código implementado · **[P]** prueba local superada · **[Q]*
 - `bun run lint` de la web reporta miles de avisos de formato (prettier) heredados; no afectan la compilación y no se tocaron para no ensuciar el historial.
 
 ### Próximas tareas prioritarias
-1. Guardar el secreto `GITHUB_ISSUES_TOKEN` y probar un envío real.
+1. ~~Guardar el secreto `GITHUB_ISSUES_TOKEN` y probar un envío real.~~ Hecho el 26 dic (ver «Validación de GitHub Issues»). Pendiente solo repetir el envío desde el teléfono con el APK nuevo.
 2. Generar APK nuevo (Install → Try on Android) y validar en el teléfono: «Ponerme al día», estrellas, diagnóstico con reparación, aviso sin conexión, precarga de fichas, reimportación del catálogo y tarea en segundo plano. Registrar aquí cada resultado con [A].
 3. Probar en el navegador el grupo temporal de la web con un plan creado desde el teléfono.
 4. Instrumentar más componentes para el diagnóstico visual (chips de días, filtros del catálogo, fichas).
@@ -320,3 +320,26 @@ Leyenda: **[C]** código implementado · **[P]** prueba local superada · **[Q]*
 
 ### Revisión independiente de código (26 dic)
 - Hallazgo alto corregido: `reportIssues` permitía repetir un mismo tipo en una petición y comentar sin límite. Ahora el servidor agrupa por tipo, recuerda las incidencias creadas en la misma petición y añade como mucho un comentario al día por incidencia (límite leído de GitHub, no del teléfono). Riesgo residual documentado: dos peticiones simultáneas con un tipo aún inexistente podrían crear dos incidencias; el total sigue acotado por la lista cerrada de tipos.
+
+## Validación de GitHub Issues — 2026-12-26 (Lovable)
+
+Alcance: solo la integración de reportes. Leyenda: [C] código, [P] prueba automática local, [Q] vista rápida, [R] envío real a GitHub, [A] Android (ninguno todavía).
+
+### Resultados
+- **Secreto [R]:** `GITHUB_ISSUES_TOKEN` figura en los secretos del proyecto y el servidor lo usa (respuestas `configured: true`). Nunca se imprimió ni se devuelve a la app. Sin sesión iniciada la operación responde 401.
+- **Envío real [R]:** incidencias de prueba creadas en `Anippon/anime-watch-planner` con la etiqueta `app-diagnostico` (#1–#10). Tipo fuera de la lista cerrada → 400. Un título con mención, HTML y saltos de línea llegó limpio (sin mención ni formato).
+- **Fallo encontrado y corregido [C][R]:** la deduplicación **no funcionaba** con envíos seguidos: el primer intento creó 4 incidencias del mismo tipo. Causa: la lista de incidencias de GitHub tarda varios segundos en incluir lo recién creado (o recién cerrado), con y sin filtro de etiqueta. Corrección en `src/routes/api/public/report-issues.ts`: se listan las abiertas por prefijo de título `[app:tipo]` y, en cada envío, se conserva la más antigua de cada tipo y **se cierran solas las repetidas**.
+- **Deduplicación tras la corrección [R]:** mismo tipo 30 s después → `created 0, updated 0`, misma URL (#8). Mismo tipo repetido dentro de una petición → una sola incidencia. Dos envíos simultáneos de un tipo nuevo → se crearon #9 y #10 (límite conocido de GitHub) y el siguiente envío cerró #10 solo y devolvió #9.
+- **Envío automático de persistentes [P][R]:** nueva prueba `expo/tests/auto-report.test.ts` (5 casos): solo se reporta tras 3 días distintos, con `persistent: true`; no se repite antes de 7 días; sin conexión o sin cuenta no envía y lo hace al volver; si el envío falla se reintenta otro día. El servidor recibió envíos reales con `persistent: true` y los marcó «incidencia persistente (3 o más días)» (#6, #9).
+- **Diagnóstico sin conexión [P][Q]:** en vista rápida con la red cortada, «Diagnóstico rápido» y «Análisis profundo» terminaron y listaron las incidencias; «Enviar a GitHub» queda deshabilitado. La prueba automática confirma que el diagnóstico rápido no usa la red y que el informe no incluye títulos de la biblioteca.
+- **Cierre [R]:** las 10 incidencias de prueba quedaron cerradas (#6, #8 y #9 con comentario de validación). Incidencias abiertas en el repositorio: 0.
+
+### Pruebas ejecutadas
+- `bun test` en `expo/`: 15/15 (4 archivos). `bunx vitest run`: 45/45. Compilación de la plataforma: OK.
+
+### No verificado y límites
+- Envío desde un teléfono Android real (botón «Enviar a GitHub» y envío automático tras 3 días): requiere el APK nuevo. [A] pendiente.
+- Comentario diario sobre una incidencia ya abierta (`updated`): no se ejerció, porque exige que la incidencia tenga más de 24 h sin cambios.
+- Dos envíos del mismo tipo en menos de ~10 s pueden duplicar la incidencia; se corrige sola en el siguiente envío. Evitarlo del todo exigiría guardar el número de incidencia por tipo en la base de datos (no implementado).
+- La app publicada recibe el secreto al publicar; hoy la app no está publicada y el teléfono usa el servidor de vista previa.
+

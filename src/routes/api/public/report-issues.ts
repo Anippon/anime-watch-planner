@@ -33,7 +33,24 @@ export const Route = createFileRoute("/api/public/report-issues")({
             }
             return res.json() as Promise<unknown>;
           };
-          const open = ((await gh(`/issues?state=open&labels=${LABEL}&per_page=100`)) as GitHubIssue[]).filter((i) => !i.pull_request);
+                    const listOpen = async () => {
+            const all: GitHubIssue[] = [];
+            for (let page = 1; page <= 3; page++) {
+              const batch = (await gh(`/issues?state=open&sort=created&direction=desc&per_page=100&page=${page}`)) as GitHubIssue[];
+              all.push(...batch);
+              if (batch.length < 100) break;
+            }
+            return all.filter((i) => !i.pull_request && i.title.startsWith("[app:"));
+          };
+          const listed = (await listOpen()).sort((x, y) => x.number - y.number);
+          // La lista de GitHub se actualiza con unos segundos de retraso, así que dos envíos muy seguidos pueden crear la misma incidencia.
+          // Se repara sola: en cada envío se conserva la más antigua de cada tipo y se cierran las repetidas.
+          const open: GitHubIssue[] = [];
+          for (const i of listed) {
+            const tag = /^\[app:[\w-]+\]/.exec(i.title)?.[0];
+            if (tag && open.some((o) => o.title.startsWith(tag))) await gh(`/issues/${i.number}`, { method: "PATCH", body: JSON.stringify({ state: "closed", state_reason: "not_planned" }) });
+            else open.push(i);
+          }
           const context = `Versión ${plain(input.appVersion) || "?"} · ${plain(input.platform) || "?"}${input.persistent ? " · incidencia persistente (3 o más días)" : ""}`;
           let created = 0, updated = 0, url: string | null = null;
           // Una entrada por tipo: la lista cerrada de tipos limita cuántas incidencias pueden existir.
