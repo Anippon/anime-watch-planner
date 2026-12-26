@@ -38,7 +38,7 @@ export default function CatalogScreen(){
     if(sort==="score") return (b.score??-1)-(a.score??-1) || (b.votes??-1)-(a.votes??-1);
     if(sort==="date") return String(b.startDate??"").localeCompare(String(a.startDate??""));
     if(sort==="alpha") return String(a.romaji??a.title).localeCompare(String(b.romaji??b.title),"es");
-    return (b.votes??-1)-(a.votes??-1);
+    return (b.popularity??-1)-(a.popularity??-1);
   }),[rows,yearFilter,seasonFilter,scoreFilter,votesFilter,sort]);
   const [showFilters,setShowFilters]=useState(false),[showStorage,setShowStorage]=useState(false);
   const forceRef=useRef(false);
@@ -50,8 +50,9 @@ export default function CatalogScreen(){
     return()=>{active=false;};
   },[]);
   useEffect(()=>{
+    if(yearFilter&&!/^\d{4}$/.test(yearFilter)){setBusy(false);return;}
     let active=true;
-    const args:Query={q:query,page,format,status,provider:page>1?providerRef.current:undefined,online,year:yearFilter,season:seasonFilter,minScore:scoreFilter,minVotes:votesFilter};
+    const args:Query={q:query,page,format,status,provider:page>1?providerRef.current:undefined,online,year:yearFilter,season:seasonFilter,minScore:scoreFilter,minVotes:votesFilter,order:sort==="score"||sort==="popularity"?sort:undefined};
     const force=forceRef.current;forceRef.current=false;
     setBusy(true);setError("");
     const apply=(p:StoredPage)=>{
@@ -72,7 +73,7 @@ export default function CatalogScreen(){
       catch{if(active)setError("Las fuentes no respondieron. "+(local?"Se conservan los datos guardados.":"Puedes reintentar o descargar el catálogo."));}
     })().catch(()=>{if(active)setError("No fue posible consultar el catálogo.");}).finally(()=>{if(active)setBusy(false);});
     return()=>{active=false;};
-  },[query,page,format,status,retry,online,download?.revision,yearFilter,seasonFilter,scoreFilter,votesFilter]);
+  },[query,page,format,status,retry,online,download?.revision,yearFilter,seasonFilter,scoreFilter,votesFilter,sort]);
   const reset=(q:string,f:CatalogFormat)=>{setQuery(q);setFormat(f);setPage(1);providerRef.current=undefined;setRetry(n=>n+1);};
   const retryOnline=()=>{forceRef.current=true;setOnline(true);setPage(1);setRetry(n=>n+1);};
   const importCatalog=async()=>{
@@ -95,12 +96,12 @@ export default function CatalogScreen(){
         </Pressable>)}
       </View>
       <View className="flex-row flex-wrap gap-stack">
-        <TextInput className="min-w-[100px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Filtrar por año" value={yearFilter} onChangeText={v=>{setPage(1);setYearFilter(v);}} placeholder="Año" keyboardType="number-pad" />
+        <TextInput className="min-w-[100px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Filtrar por año" value={yearFilter} onChangeText={v=>{setPage(1);setYearFilter(v);}} placeholder="Año" maxLength={4} keyboardType="number-pad" />
         <TextInput className="min-w-[100px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Nota mínima" value={scoreFilter} onChangeText={v=>{setPage(1);setScoreFilter(v);}} placeholder="Nota mínima" keyboardType="decimal-pad" />
         <TextInput className="min-w-[110px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Votos mínimos" value={votesFilter} onChangeText={v=>{setPage(1);setVotesFilter(v);}} placeholder="Votos mínimos" keyboardType="number-pad" />
       </View>
       <View className="flex-row flex-wrap gap-stack">
-        {([["popularity","Popularidad"],["score","Nota"],["date","Fecha"],["alpha","A–Z"]] as const).map(([value,label])=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:sort===value}} onPress={()=>setSort(value)} className={sort===value?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}><Text className={sort===value?"text-primary-foreground":"text-foreground"}>{label}</Text></Pressable>)}
+        {([["popularity","Popularidad"],["score","Nota"],["date","Fecha"],["alpha","A–Z"]] as const).map(([value,label])=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:sort===value}} onPress={()=>{setPage(1);setSort(value);}} className={sort===value?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}><Text className={sort===value?"text-primary-foreground":"text-foreground"}>{label}</Text></Pressable>)}
       </View>
       <View className="flex-row flex-wrap gap-stack">
         {[["all","Todas"],["WINTER","Invierno"],["SPRING","Primavera"],["SUMMER","Verano"],["FALL","Otoño"]].map(([value,label])=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:seasonFilter===value}} onPress={()=>{setPage(1);setSeasonFilter(value);}} className={seasonFilter===value?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}><Text className={seasonFilter===value?"text-primary-foreground":"text-foreground"}>{label}</Text></Pressable>)}
@@ -112,6 +113,7 @@ export default function CatalogScreen(){
             onPress={()=>{setStatus(f.value);setOnline(f.value!=="all");setPage(1);providerRef.current=undefined;setRetry(n=>n+1);}}><Text className={status===f.value?"text-primary-foreground":"text-foreground"}>{f.label}</Text></Pressable>)}
       </View>
       </View>:null}
+      <Text className="text-muted-foreground text-xs">{origin==="offline"?"Datos locales · las notas pueden faltar":origin==="saved"?"Datos guardados":provider??"Mi biblioteca"}</Text>
       <Button variant="ghost" onPress={()=>setShowStorage(v=>!v)}>{showStorage?"Ocultar fuentes":"Fuentes y almacenamiento"}</Button>
       {showStorage?<View className="gap-inline">
         {sqlite?<Button variant="tinted" disabled={!!progress} onPress={()=>void importCatalog()}>{progress?(progress.stage==="checking"?"Comprobando edición…":progress.stage==="downloading"?"Descargando catálogo…":`Importando ${progress.count??0} · ${progress.percent??0}%`):download?`Actualizar catálogo local (${download.count.toLocaleString("es-CL")} obras)`:"Descargar catálogo histórico (~62 MB)"}</Button>:null}
@@ -131,7 +133,7 @@ export default function CatalogScreen(){
         <View className="flex-1 justify-center gap-inline">
           <Text className="font-bold text-[16px]">{w.romaji??w.title} ›</Text>
           {w.romaji&&w.title!==w.romaji?<Text>{w.title}</Text>:null}
-          <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4)??w.year,w.episodes&&w.episodes+" ep.",w.score!=null&&"★ "+w.score,w.votes!=null&&w.votes.toLocaleString("es-CL")+" votos"].filter(Boolean).join(" · ")}</Text>
+          <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4)??w.year,w.episodes&&w.episodes+" ep.",w.score!=null&&"★ "+w.score,w.votes!=null&&w.votes.toLocaleString("es-CL")+" votos",w.popularity!=null&&w.popularity.toLocaleString("es-CL")+" seguidores"].filter(Boolean).join(" · ")}</Text>
           {w.nextAiring?<AiringCountdown {...w.nextAiring} compact/>:null}
         </View>
       </Pressable>}
