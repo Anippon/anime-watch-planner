@@ -19,17 +19,21 @@ export function ImageViewer({uri,label,open,onClose}:{uri:string;label:string;op
     setFailed(false);
     setAttempt(0);
   },[uri,open,pinchScale]);
-  useEffect(()=>{pinchScale.value=zoom;},[zoom,pinchScale]);
   const pinch=Gesture.Pinch()
     .onStart(()=>{pinchStart.value=pinchScale.value;})
-    .onUpdate(event=>{pinchScale.value=Math.min(4,Math.max(1,pinchStart.value*event.scale));})
+    .onUpdate(event=>{pinchScale.value=Math.min(4,Math.max(0.25,pinchStart.value*event.scale));})
     .onEnd(()=>{
-      const snapped=Math.min(4,Math.max(1,Math.round(pinchScale.value*2)/2));
-      pinchScale.value=withSpring(snapped);
+      const absolute=Math.min(4,Math.max(1,zoom*pinchScale.value));
+      const snapped=Math.min(4,Math.max(1,Math.round(absolute*2)/2));
+      pinchScale.value=withSpring(1);
       runOnJS(setZoom)(snapped);
     });
   const pinchStyle=useAnimatedStyle(()=>({transform:[{scale:pinchScale.value}]}));
-  const close=()=>{setZoom(1);pinchScale.value=1;setFailed(false);onClose();};
+  const setZoomLevel=(value:number)=>{
+    setZoom(Math.min(4,Math.max(1,value)));
+    pinchScale.value=1;
+  };
+  const close=()=>{setZoomLevel(1);setFailed(false);onClose();};
   const control=(name:string,action:()=>void,disabled=false)=><Pressable accessibilityRole="button" accessibilityLabel={name==="+"?"Acercar":name==="−"?"Alejar":name.endsWith("%")?"Restablecer zoom":name} accessibilityState={{disabled}} disabled={disabled} onPress={action} style={{padding:12,opacity:disabled?0.4:1}}><Text style={{color:"#fff",fontSize:16}}>{name}</Text></Pressable>;
   const imageWidth=Math.max(1,width*zoom);
   const imageHeight=Math.max(1,(height-180)*zoom);
@@ -37,9 +41,9 @@ export function ImageViewer({uri,label,open,onClose}:{uri:string;label:string;op
     <SafeAreaView style={{flex:1,backgroundColor:"#000"}}>
       <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
         {control("Cerrar ✕",close)}
-        {control("−",()=>setZoom(v=>Math.max(1,v-0.5)),zoom===1)}
-        {control(Math.round(zoom*100)+"%",()=>setZoom(1))}
-        {control("+",()=>setZoom(v=>Math.min(4,v+0.5)),zoom===4)}
+        {control("−",()=>setZoomLevel(zoom-0.5),zoom===1)}
+        {control(Math.round(zoom*100)+"%",()=>setZoomLevel(1))}
+        {control("+",()=>setZoomLevel(zoom+0.5),zoom===4)}
       </View>
       {failed?<View style={{flex:1,justifyContent:"center",alignItems:"center"}}><Text style={{color:"#fff"}}>No se pudo cargar la imagen.</Text>{control("Reintentar",()=>{setFailed(false);setAttempt(v=>v+1);})}</View>:
       <ScrollView style={{flex:1}} horizontal scrollEnabled={zoom>1}>
