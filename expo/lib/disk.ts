@@ -1,5 +1,7 @@
 import { File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
+import { getCache, putCache } from "./cache-db";
+import { Image } from "expo-image";
 
 function filename(value: string) {
   let a = 17, b = 31;
@@ -11,22 +13,28 @@ function filename(value: string) {
 }
 
 export async function readDisk<T>(key: string): Promise<T | undefined> {
+  const cached=await getCache<T>(key);
+  if(cached!==undefined)return cached;
   if (Platform.OS === "web") return;
   try {
     const file = new File(Paths.document, filename(key)+".json");
     if (file.exists) {
       const entry = JSON.parse(await file.text()) as {key:string;value:T};
-      if (entry.key === key) return entry.value;
+      if (entry.key === key) { await putCache(key,entry.value); return entry.value; }
     }
   } catch { /* Se puede reconstruir desde la fuente. */ }
 }
 
-export function writeDisk(key:string, value:unknown) {
-  if (Platform.OS === "web") return;
+export function writeDisk(key:string,value:unknown) { void writePublicDisk(key,value); }
+export async function writePublicDisk(key:string, value:unknown):Promise<boolean> {
+  if(await putCache(key,value))return true;
+  if (Platform.OS === "web") return false;
   try {
     const file = new File(Paths.document, filename(key)+".json");
+    if(!file.exists)file.create({intermediates:true});
     file.write(JSON.stringify({key,value}));
-  } catch { /* La caché de datos públicos es independiente del registro de vistos. */ }
+    return true;
+  } catch { return false; }
 }
 
 const downloading = new Map<string,Promise<string>>();
@@ -66,4 +74,17 @@ export function storePoster(url:string) {
   const job = obtain(url).catch(()=>url).finally(()=>downloading.delete(url));
   downloading.set(url,job);
   return job;
+}
+
+
+// Reuse the image already downloaded by expo-image; never fetch every poster at startup.
+export async function persistLoadedImage(url:string) {
+  if(Platform.OS==="web"||!url.startsWith("https://")||savedPoster(url)!==url)return;
+  try {
+    const path=await Image.getCachePathAsync(url);
+    if(!path)return;
+    const src=new File(path.startsWith("/")?"file://"+path:path);
+    const dest=new File(Paths.document,filename(url)+".img");
+    if(src.exists&&src.size>0&&!dest.exists)src.copy(dest);
+  }catch{/* The regular image disk cache still works. */}
 }

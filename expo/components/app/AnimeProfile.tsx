@@ -1,5 +1,6 @@
 import { SourceReferences } from "./SourceReferences";
 import { seasons } from "@/lib/artwork";
+import { persistLoadedImage,savedPoster } from "@/lib/disk";
 import { Image } from "expo-image";
 import { Alert, Linking, Pressable, View } from "react-native";
 import { Text } from "@/components/ui/Text";
@@ -17,14 +18,14 @@ const Label=({children}:Child)=><Text className="text-[13px] text-muted-foregrou
 const Copy=({children}:Child)=><Text className="text-[15px] leading-6">{children}</Text>;
 const Pill=({label,tap,active}:Action)=><Pressable accessibilityRole="button" accessibilityState={{selected:!!active}} onPress={tap} className={active?"rounded-control bg-primary px-3 py-3":"rounded-control bg-secondary px-3 py-3"}><Text className={active?"text-[13px] font-bold text-primary-foreground":"text-[13px] font-bold"}>{label}</Text></Pressable>;
 const Link=({label,url}:{label:string;url:string})=>/^https?:\/\//i.test(url)?<Pressable accessibilityRole="link" onPress={()=>void Linking.openURL(url).catch(()=>Alert.alert("No se pudo abrir el enlace"))}><Text className="text-[14px] font-semibold text-primary">{label} ↗</Text></Pressable>:null;
-const Portrait=({label,src}:{label:string;src?:string})=>src?<Image cachePolicy="memory-disk" style={{width:"100%",aspectRatio:0.8,borderRadius:12}} contentFit="cover" contentPosition="top" accessibilityLabel={label} source={{uri:src}}/>:<Copy>Sin foto</Copy>;
+const Portrait=({label,src}:{label:string;src?:string})=>src?<Image cachePolicy="memory-disk" style={{width:"100%",aspectRatio:0.8,borderRadius:12}} contentFit="cover" contentPosition="top" accessibilityLabel={label} source={{uri:savedPoster(src)}} onLoad={()=>void persistLoadedImage(src)}/>:<Copy>Sin foto</Copy>;
 type Media = Awaited<ReturnType<typeof profile>>;
 type Member = NonNullable<Media["staff"]>["edges"][number]["node"];
 type Credit = NonNullable<Media["staff"]>["edges"][number];
 
 function PersonCard({ p, role }: { p: Member; role: string }) {
   return <Stack>
-    <Portrait src={p.image?.medium} label={p.name.full} />
+    <Portrait src={p.image?.large??p.image?.medium} label={p.name.full} />
     <Label>{role}</Label>
     <Title>{p.name.full}</Title>
     {p.name.native && p.name.native !== p.name.full ? <Copy>{p.name.native}</Copy> : null}
@@ -190,4 +191,5 @@ function ProfileContent({ s, fallbackMal, hasSynopsis }: { s: Series; fallbackMa
     </> : id ? <Aired done={m?.status==="FINISHED" || s.kind==="finalizado"} key={id} id={id} staff={staff} more={more}/> : <Copy>Falta el identificador de MyAnimeList para consultar los episodios.</Copy>}
   </Stack>;
 }
+
 

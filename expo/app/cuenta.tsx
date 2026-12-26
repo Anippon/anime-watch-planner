@@ -1,7 +1,6 @@
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
 import { ScrollView, View } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { authMessage } from "@/components/app/Welcome";
 import { Stepper } from "@/components/native";
@@ -13,7 +12,6 @@ import { signIn, signOut, useLovableSession } from "@/lib/lovable-auth-phone";
 const ISSUER = (process.env.EXPO_PUBLIC_LOVABLE_AUTH_ISSUER ?? "").replace(/\/+$/, "");
 
 export default function AccountScreen() {
-  const insets = useSafeAreaInsets();
   const session = useLovableSession();
   const { state, update, refresh, busy, syncError, pending, diskError } = useStore();
   const [working, setWorking] = useState(false);
@@ -38,7 +36,7 @@ export default function AccountScreen() {
   const set = (patch: Partial<NonNullable<typeof st>>) => update((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
 
   return (
-    <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 32 }}>
+    <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 32 }}>
       <View className="gap-item rounded-card bg-card p-inset">
         {session.status === "signedIn" ? (
           <>
@@ -82,8 +80,9 @@ export default function AccountScreen() {
         <Button variant="tinted" disabled={busy || !state} onPress={() => void refresh()}>
           {busy ? "Actualizando…" : "Actualizar ahora"}
         </Button>
-        <Text className="text-[13px] text-muted-foreground">Para agregar series, películas o cambiar los días de una serie, usa el calendario en la web con la misma cuenta.</Text>
+        <Text className="text-[13px] text-muted-foreground">Las fichas consultadas se guardan en el teléfono. Puedes descargar el catálogo histórico desde Catálogo.</Text>
       </View>
     </ScrollView>
   );
 }
+

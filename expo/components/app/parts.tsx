@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { savedPoster } from "@/lib/disk";
+import { persistLoadedImage, savedPoster } from "@/lib/disk";
 import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
 import { Pressable, View } from "react-native";
@@ -15,7 +15,7 @@ export function Cover({ src, title, className }: { src: string | null; title: st
   const uri = useMemo(()=>src ? savedPoster(src) : null,[src]);
   return uri ? (
     <View className={cn("overflow-hidden rounded-control bg-secondary", className)}>
-      <Image cachePolicy="memory-disk" source={{ uri }} contentFit="cover" transition={200} accessible={false} style={{ width: "100%", height: "100%" }} />
+      <Image cachePolicy="memory-disk" source={{ uri }} onLoad={()=>{if(src && uri===src)void persistLoadedImage(src);}} contentFit="cover" transition={200} accessible={false} style={{ width: "100%", height: "100%" }} />
     </View>
   ) : (
     <View className={cn("items-center justify-center rounded-control bg-secondary", className)}>
@@ -50,3 +50,4 @@ export function Check({ checked, disabled, label, onToggle }: { checked: boolean
     </Pressable>
   );
 }
+

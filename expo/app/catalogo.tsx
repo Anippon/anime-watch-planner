@@ -1,37 +1,71 @@
-import { useEffect,useState } from "react";
-import { FlatList,Pressable,TextInput,View } from "react-native";
+import { useEffect,useMemo,useRef,useState } from "react";
+import { FlatList,Linking,Pressable,TextInput,View } from "react-native";
 import { useRouter } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useStore } from "@/lib/app-store";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { Cover } from "@/components/app/parts";
 import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
-import { catalogPage,workKey,type CatalogFormat,type CatalogStatus,type Provider,type Work } from "@/lib/catalog";
+import { workKey,type CatalogFormat,type CatalogStatus,type Provider,type Work } from "@/lib/catalog";
+import { downloadInfo,freshPage,libraryPage,libraryWorks,onlinePage,storedPage,type DownloadInfo,type Query,type StoredPage } from "@/lib/local-catalog";
+import { downloadOfflineCatalog,OFFLINE_SOURCE,type Progress } from "@/lib/offline-download";
+import { cacheDatabase } from "@/lib/cache-db";
 
 const filters:{label:string;value:CatalogFormat}[]=[{label:"Todas",value:"ALL"},{label:"Series",value:"TV"},{label:"Películas",value:"MOVIE"},{label:"OVA",value:"OVA"},{label:"ONA",value:"ONA"},{label:"Especiales",value:"SPECIAL"}];
 export default function CatalogScreen(){
-  const router=useRouter(),insets=useSafeAreaInsets();
+  const router=useRouter(),{state,ctx}=useStore();
+  const library=useMemo(()=>libraryWorks(state,ctx.live),[state,ctx.live]);
+  const libraryRef=useRef(library);libraryRef.current=library;
   const [input,setInput]=useState(""),[query,setQuery]=useState("");
-  const [status,setStatus]=useState<CatalogStatus>("all");
-  const [format,setFormat]=useState<CatalogFormat>("ALL");
-  const [rows,setRows]=useState<Work[]>([]),[page,setPage]=useState(1),[more,setMore]=useState(false);
-  const [provider,setProvider]=useState<Provider>();
-  const [busy,setBusy]=useState(true),[error,setError]=useState(""),[retry,setRetry]=useState(0);
+  const [status,setStatus]=useState<CatalogStatus>("all"),[format,setFormat]=useState<CatalogFormat>("ALL");
+  const [online,setOnline]=useState(false),[download,setDownload]=useState<DownloadInfo>(),[progress,setProgress]=useState<Progress>(),[downloadError,setDownloadError]=useState("");
+  const [sqlite,setSqlite]=useState<boolean>();
+  const [page,setPage]=useState(1),[retry,setRetry]=useState(0);
+  const [rows,setRows]=useState<Work[]>(()=>libraryPage(library,{q:"",page:1,format:"ALL",status:"all"}).rows);
+  const [origin,setOrigin]=useState<StoredPage["origin"]>("library"),[more,setMore]=useState(false),[provider,setProvider]=useState<Provider>();
+  const providerRef=useRef<Provider|undefined>(undefined);
+  const [busy,setBusy]=useState(true),[error,setError]=useState("");
+  const forceRef=useRef(false);
   useEffect(()=>{
     let active=true;
+    void cacheDatabase().then(db=>{if(active)setSqlite(!!db);});
+    void downloadInfo().then(info=>{if(active)setDownload(info);});
+    return()=>{active=false;};
+  },[]);
+  useEffect(()=>{
+    let active=true;
+    const args:Query={q:query,page,format,status,provider:page>1?providerRef.current:undefined,online};
+    const force=forceRef.current;forceRef.current=false;
     setBusy(true);setError("");
-    if(page===1){setRows([]);setMore(false);}
-    void catalogPage(query,page,format,page===1?undefined:provider,status).then(result=>{
+    const apply=(p:StoredPage)=>{
       if(!active)return;
-      setProvider(result.provider);setMore(result.more);
-      setRows(old=>[...new Map([...(page===1?[]:old),...result.rows].map(w=>[workKey(w),w])).values()]);
-    },()=>{if(active)setError("No se pudo consultar el catálogo. Comprueba la conexión y reintenta.");})
-      .finally(()=>{if(active)setBusy(false);});
-    return ()=>{active=false;};
-  },[query,page,format,status,retry]);
-  const reset=(q:string,f:CatalogFormat)=>{setQuery(q);setFormat(f);setPage(1);setProvider(undefined);setRetry(n=>n+1);};
-  return <View className="flex-1 bg-background" style={{paddingBottom:insets.bottom}}>
-    <View className="gap-stack p-margin">
+      setOrigin(p.origin);setMore(p.more);providerRef.current=p.provider;setProvider(p.provider);
+      setRows(old=>[...new Map([...(page===1?[]:old),...p.rows].map(w=>[workKey(w),w])).values()]);
+    };
+    if(page===1){
+      const seed=libraryPage(libraryRef.current,args);
+      apply(seed);
+    }
+    void (async()=>{
+      const local=await storedPage(args);
+      if(!active)return;
+      if(local)apply(local);
+      if(local?.origin==="offline"&&!online||local?.origin==="saved"&&freshPage(local,args)&&!force)return;
+      try{apply(await onlinePage(args));}
+      catch{if(active)setError("Las fuentes no respondieron. "+(local?"Se conservan los datos guardados.":"Puedes reintentar o descargar el catálogo."));}
+    })().catch(()=>{if(active)setError("No fue posible consultar el catálogo.");}).finally(()=>{if(active)setBusy(false);});
+    return()=>{active=false;};
+  },[query,page,format,status,retry,online,download?.revision]);
+  const reset=(q:string,f:CatalogFormat)=>{setQuery(q);setFormat(f);setPage(1);providerRef.current=undefined;setRetry(n=>n+1);};
+  const retryOnline=()=>{forceRef.current=true;setOnline(true);setPage(1);setRetry(n=>n+1);};
+  const importCatalog=async()=>{
+    if(progress)return;
+    setDownloadError("");
+    try{const info=await downloadOfflineCatalog(setProgress);setDownload(info);setOnline(false);setPage(1);setRetry(n=>n+1);}
+    catch(e){setDownloadError(e instanceof Error?e.message:"No se pudo descargar el catálogo.");}
+    finally{setProgress(undefined);}
+  };
+  const header=<View className="gap-stack p-margin">
       <TextInput className="rounded-control bg-card text-foreground p-item" accessibilityLabel="Buscar anime por título" value={input} onChangeText={setInput}
         placeholder="Título original, romanizado o inglés" returnKeyType="search" onSubmitEditing={()=>reset(input.trim(),format)}/>
       <Button onPress={()=>reset(input.trim(),format)}>Buscar en el catálogo</Button>
@@ -43,24 +77,33 @@ export default function CatalogScreen(){
       <View className="flex-row flex-wrap gap-stack">
         {([{value:"all",label:"Histórico y actual"},{value:"airing",label:"En emisión"},{value:"upcoming",label:"Próximos"}] as const).map(f=>
           <Pressable key={f.value} accessibilityRole="button" accessibilityState={{selected:status===f.value}} className={status===f.value?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}
-            onPress={()=>{setStatus(f.value);setPage(1);setProvider(undefined);setRetry(n=>n+1);}}><Text className={status===f.value?"text-primary-foreground":"text-foreground"}>{f.label}</Text></Pressable>)}
+            onPress={()=>{setStatus(f.value);setOnline(f.value!=="all");setPage(1);providerRef.current=undefined;setRetry(n=>n+1);}}><Text className={status===f.value?"text-primary-foreground":"text-foreground"}>{f.label}</Text></Pressable>)}
       </View>
-      <Text className="text-muted-foreground text-[13px]">{provider??"Catálogo"} · Explorar no añade nada a tu calendario.</Text>
-    </View>
-    <FlatList data={rows} keyExtractor={workKey} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:16,paddingBottom:20,gap:10}}
+      <View className="gap-inline">
+        {sqlite?<Button variant="tinted" disabled={!!progress} onPress={()=>void importCatalog()}>{progress?(progress.stage==="checking"?"Comprobando edición…":progress.stage==="downloading"?"Descargando catálogo…":`Importando ${progress.count??0} · ${progress.percent??0}%`):download?`Actualizar catálogo local (${download.count.toLocaleString("es-CL")} obras)`:"Descargar catálogo histórico (~62 MB)"}</Button>:null}
+        {sqlite===false?<Text className="text-muted-foreground text-xs">Para descargar el catálogo se necesita la compilación móvil con SQLite.</Text>:null}
+        {downloadError?<Text className="text-destructive">{downloadError}</Text>:null}
+        {download?<Button variant="ghost" onPress={()=>{setOnline(v=>!v);setPage(1);setRetry(n=>n+1);}}>{online?"Usar catálogo del teléfono":"Consultar catálogo en línea"}</Button>:null}
+        {origin==="offline"||download?<Pressable accessibilityRole="link" onPress={()=>void Linking.openURL(OFFLINE_SOURCE)}><Text className="text-muted-foreground text-xs">Anime Offline Database · cedya77 / manami-project · ODbL 1.0 / DbCL 1.0</Text></Pressable>:null}
+        <Text className="text-muted-foreground text-[13px]">{origin==="offline"?"Catálogo descargado · edición "+download?.revision.split("-").slice(0,2).join("-"):origin==="library"?"Mi biblioteca · resultados parciales":origin==="saved"?"Datos guardados"+(provider?" · "+provider:""):provider??"Catálogo en línea"}{busy&&rows.length?" · actualizando…":""}</Text>
+      </View>
+    </View>;
+  return <View className="flex-1 bg-background">
+    <FlatList data={rows} ListHeaderComponent={header} keyExtractor={workKey} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:16,paddingBottom:20,gap:10}}
       renderItem={({item:w})=><Pressable accessibilityRole="button" className="flex-row gap-stack rounded-card bg-card p-item" onPress={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(w),title:w.title}})}>
         <Cover src={w.cover} title={w.title} className="h-[96px] w-[64px]"/>
         <View className="flex-1 justify-center gap-inline">
           <Text className="font-bold text-[16px]">{w.romaji??w.title} ›</Text>
           {w.romaji&&w.title!==w.romaji?<Text>{w.title}</Text>:null}
-          <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4),w.episodes&&w.episodes+" ep."].filter(Boolean).join(" · ")}</Text>
+          <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4)??w.year,w.episodes&&w.episodes+" ep."].filter(Boolean).join(" · ")}</Text>
           {w.nextAiring?<AiringCountdown {...w.nextAiring} compact/>:null}
         </View>
       </Pressable>}
       ListFooterComponent={<View className="gap-stack py-item">
-        {busy?<Text>Consultando catálogo…</Text>:error?<><Text>{error}</Text><Button variant="tinted" onPress={()=>setRetry(n=>n+1)}>Reintentar</Button></>:
-        more?<Button variant="tinted" onPress={()=>setPage(n=>n+1)}>Cargar más obras</Button>:!rows.length?<Text>Sin coincidencias. Prueba otro título.</Text>:<Text className="text-muted-foreground">Fin de resultados</Text>}
+        {busy?<Text>{rows.length?"Actualizando resultados…":"Consultando catálogo…"}</Text>:error?<><Text>{error}</Text><Button variant="tinted" onPress={retryOnline}>Reintentar en línea</Button></>:
+        more?<Button variant="tinted" onPress={()=>setPage(n=>n+1)}>Cargar más obras</Button>:!rows.length?<Text>Sin coincidencias en esta fuente. Prueba otro título{download&&!online?" o la consulta en línea":""}.</Text>:<Text className="text-muted-foreground">Fin de resultados</Text>}
       </View>}
     />
   </View>;
 }
+

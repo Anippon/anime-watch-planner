@@ -28,7 +28,7 @@ export type WorkIds = { malId: number | null; anilistId: number | null };
 export type Work = WorkIds & {
   title: string; romaji?: string; cover: string | null; format: string | null;
   episodes: number | null; status: string; startDate: string | null;
-  synopsis?: string; nextAiring?: {episode:number; at:number}; source:Provider;
+  year?: number; aliases?: string[]; synopsis?: string; nextAiring?: {episode:number; at:number}; source:Provider | "Anime Offline Database" | "Mi biblioteca";
 };
 export type WorkRelation = { relation:string; work:Work };
 type Page = { rows:Work[]; page:number; more:boolean; provider:Provider };
@@ -55,13 +55,13 @@ const iso = (s?:string|null) => s && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0,10
 export function malWork(m:MalAnime):Work {
   return { malId:m.mal_id, anilistId:null, title:m.title_english || m.title,romaji:m.title,
     cover:m.images?.jpg?.large_image_url ?? m.images?.jpg?.image_url ?? null,format:formatMal(m.type),
-    episodes:m.episodes ?? null,status:statusMal(m.status),startDate:iso(m.aired?.from),
+    episodes:m.episodes ?? null,status:statusMal(m.status),startDate:iso(m.aired?.from),year:m.year??undefined,aliases:[m.title_japanese??"",...(m.title_synonyms??[]),...(m.titles??[]).map(t=>t.title)].filter(Boolean),
     synopsis:plain(m.synopsis),source:"MyAnimeList" };
 }
 export function aniWork(m:AniAnime):Work {
   const d=m.startDate;
   return {malId:positiveId(m.idMal)?m.idMal:null,anilistId:m.id,title:m.title.english || m.title.romaji || m.title.native || "Sin título",
-    romaji:m.title.romaji,cover:m.coverImage?.large ?? null,format:m.format ?? null,episodes:m.episodes ?? null,
+    romaji:m.title.romaji,aliases:[m.title.native??""].filter(Boolean),year:d?.year,cover:m.coverImage?.large ?? null,format:m.format ?? null,episodes:m.episodes ?? null,
     status:m.status ?? "",startDate:d?.year && d.month && d.day ? [d.year,String(d.month).padStart(2,"0"),String(d.day).padStart(2,"0")].join("-") : null,
     synopsis:plain(m.description),nextAiring:m.nextAiringEpisode?{episode:m.nextAiringEpisode.episode,at:m.nextAiringEpisode.airingAt}:undefined,source:"AniList"};
 }
@@ -153,6 +153,9 @@ export async function fetchAniWork(ids:WorkIds):Promise<Work>{
   if(ids.anilistId&&d.Media.id!==ids.anilistId)throw new Error("AniList no coincide");
   return aniWork(d.Media);
 }
+export function cachedAiringWork(ids:WorkIds,force=false):Promise<Work>{
+  return onDemand("catalog-airing:"+workKey(ids),()=>15*60000,()=>fetchAniWork(ids),force);
+}
 export async function fetchMalWork(id:number):Promise<Work>{
   const r=await publicJson<{data:MalAnime}>(JIKAN+"/anime/"+id);
   if(r.data?.mal_id!==id)throw new Error("MAL no coincide");
@@ -196,3 +199,4 @@ const fruitsSpanish:Record<number,string>={
   49310:"Una mirada a la historia de Kyoko y Katsuya Honda, los padres de Tohru, que amplía el pasado de la familia Honda y complementa el relato principal."
 };
 export function editorialSynopsis(id:number|null|undefined){return id?fruitsSpanish[id]:undefined;}
+

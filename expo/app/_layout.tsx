@@ -6,7 +6,7 @@ import { Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { colorScheme } from "nativewind";
 import { useLayoutEffect } from "react";
-import { Platform } from "react-native";
+import { Platform, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { LovablePreviewErrorReporter } from "../components/lovable-preview-error-reporter";
@@ -20,6 +20,7 @@ import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
 import { navigationThemes, useAppColorScheme } from "../lib/theme";
 import { ToastHost } from "../components/ui/Toast";
 import { LovableApiGate } from "../components/lovable-api-gate";
+import { BottomNav } from "../components/app/BottomNav";
 import { StoreProvider } from "../lib/app-store";
 
 // Only Quick view has a document; the phone's type check has no DOM types.
@@ -90,13 +91,19 @@ export default function RootLayout() {
                 <StoreProvider>
                   <LovableApiGate>
                     <ExpandHost>
+                      <View style={{flex:1}}>
                       <Stack screenOptions={{ headerShown: false, ...platformStackOptions }}>
                         <Stack.Screen name="index" />
                         <Stack.Screen name="serie/[id]" options={{ headerShown: true, title: "Ficha", headerBackTitle: "Calendario" }} />
-                        <Stack.Screen name="catalogo" options={{ headerShown: true, title: "Catálogo de anime" }} />
+                        <Stack.Screen name="catalogo" options={{ headerShown: true, title: "Catálogo de anime", headerBackVisible:false }} />
+                        <Stack.Screen name="banca" options={{ headerShown:true,title:"Banca",headerBackVisible:false }} />
+                        <Stack.Screen name="pendientes" options={{ headerShown:true,title:"Pendientes",headerBackVisible:false }} />
+                        <Stack.Screen name="coleccion" options={{ headerShown:true,title:"Colección",headerBackVisible:false }} />
                         <Stack.Screen name="obra/[key]" options={{ headerShown: true, title: "Ficha de anime" }} />
-                        <Stack.Screen name="cuenta" options={{ headerShown: true, title: "Cuenta y ajustes", headerBackTitle: "Calendario" }} />
+                        <Stack.Screen name="cuenta" options={{ headerShown: true, title: "Cuenta y ajustes", headerBackTitle: "Calendario",headerBackVisible:false }} />
                       </Stack>
+                      <BottomNav />
+                      </View>
                     </ExpandHost>
                   </LovableApiGate>
                 </StoreProvider>
@@ -109,4 +116,5 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+
 

@@ -3,7 +3,8 @@ import { Linking,Pressable,ScrollView,View } from "react-native";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { useLocalSearchParams,useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { catalogWork, fetchAniWork, catalogRelations, crossIds, fromWorkKey, workKey, editorialSynopsis, relationLabel, findCatalogWork, addCatalogWork, type Work, type WorkRelation } from "@/lib/catalog";
+import { catalogWork, cachedAiringWork, catalogRelations, crossIds, fromWorkKey, workKey, editorialSynopsis, relationLabel, findCatalogWork, addCatalogWork, type Work, type WorkRelation } from "@/lib/catalog";
+import { savedWork,rememberWorks } from "@/lib/local-catalog";
 import { blankSeries } from "@/lib/season";
 import { useStore } from "@/lib/app-store";
 import { Cover } from "@/components/app/parts";
@@ -24,17 +25,25 @@ export default function WorkScreen(){
     let active=true;
     setWork(undefined);setError("");setRelations([]);setRelState("idle");setLastAiringCheck(undefined);
     if(!ids){setError("Identificador inválido.");return;}
-    void catalogWork(ids,attempt>0).then(w=>{
+    // Paint locally known work immediately; external sources enrich it independently.
+    void (async()=>{
+      const cached=await savedWork(params.key??"");
       if(!active)return;
-      setWork(w);
+      if(cached)setWork(cached);
+      return catalogWork(cached??ids,attempt>0);
+    })().then(w=>{
+      if(!w)return;
+      if(!active)return;
+      setWork(prev=>({...w,anilistId:w.anilistId??prev?.anilistId??null,cover:w.cover??prev?.cover??null,synopsis:w.synopsis??prev?.synopsis,year:w.year??prev?.year}));
+      void rememberWorks([w]);
       // IDs are never inferred from titles. AniList gives the timestamp for the exact MAL ID.
       void crossIds(w).then(x=>{
         if(active)setWork(prev=>prev?{...prev,malId:prev.malId??x.myanimelist??null,anilistId:prev.anilistId??x.anilist??null}:prev);
       }).catch(()=>{});
-      if(w.status!=="FINISHED")void fetchAniWork(w).then(a=>{
+      if(w.status!=="FINISHED")void cachedAiringWork(w,attempt>0).then(a=>{
         if(active){setWork(prev=>prev?{...prev,anilistId:a.anilistId,malId:prev.malId??a.malId,nextAiring:a.nextAiring}:prev);setLastAiringCheck(Date.now());}
       }).catch(()=>{});
-    }).catch(()=>{if(active)setError("No se pudo cargar esta obra. Reintenta.");});
+    }).catch(()=>{if(active)setError("No se pudo actualizar la ficha. Los datos guardados siguen disponibles.");});
     return()=>{active=false;};
   },[ids,attempt]);
   const rel=async()=>{
@@ -56,20 +65,24 @@ export default function WorkScreen(){
     {error?<Button onPress={()=>setAttempt(n=>n+1)}>Reintentar</Button>:null}
   </View>;
   const existing=state?findCatalogWork(state,work):undefined;
+  const isFilm=["MOVIE","OVA","ONA","SPECIAL","TV_SPECIAL"].includes(work.format??"");
+  // A downloaded snapshot is not proof of an upcoming movie's exact release day.
+  const needsRelease=isFilm&&work.status!=="FINISHED"&&!work.startDate;
   return <ScrollView className="flex-1 bg-background" contentContainerStyle={{padding:16,paddingBottom:insets.bottom+24,gap:16}}>
     <View className="flex-row gap-item">
       <Cover src={work.cover} title={work.title} className="h-[150px] w-[104px]"/>
       <View className="flex-1 gap-inline">
         <Text className="text-[22px] font-extrabold">{work.romaji??work.title}</Text>
         {work.romaji&&work.title!==work.romaji?<Text>{work.title}</Text>:null}
-        <Text className="text-muted-foreground">{[work.format,work.startDate,work.episodes&&work.episodes+" episodios"].filter(Boolean).join(" · ")}</Text>
+        <Text className="text-muted-foreground">{[work.format,work.startDate??work.year,work.episodes&&work.episodes+" episodios"].filter(Boolean).join(" · ")}</Text>
         <Text className="text-muted-foreground">{work.status==="FINISHED"?"Finalizado":work.status==="RELEASING"?"En emisión":work.status==="NOT_YET_RELEASED"?"Próximamente":"Estado por confirmar"}</Text>
       </View>
     </View>
+    {error?<View className="gap-stack"><Text className="text-muted-foreground">{error}</Text><Button variant="tinted" onPress={()=>setAttempt(n=>n+1)}>Reintentar</Button></View>:null}
     {work.nextAiring?<AiringCountdown {...work.nextAiring}/>:work.status!=="FINISHED"?<Text className="text-muted-foreground">Próxima emisión sin horario confirmado.</Text>:null}
     {work.status!=="FINISHED"?<Button variant="tinted" onPress={()=>setAttempt(n=>n+1)}>{lastAiringCheck?"Actualizar ficha y emisión":"Consultar de nuevo la emisión"}</Button>:null}
     {existing?<Button onPress={()=>router.push({pathname:"/serie/[id]",params:{id:existing.id}})}>Abrir mi ficha</Button>:
-      state?<Button onPress={()=>update(st=>addCatalogWork(st,work))}>{["MOVIE","OVA","ONA","SPECIAL","TV_SPECIAL"].includes(work.format??"")?"Añadir a la rotación de viernes":"Añadir a la banca"}</Button>:null}
+      state?needsRelease?<Text className="text-muted-foreground">Confirma la fecha de estreno antes de añadir esta obra a los viernes.</Text>:<Button onPress={()=>update(st=>addCatalogWork(st,work))}>{isFilm?"Añadir a la rotación de viernes":"Añadir a la banca"}</Button>:null}
     {editorialSynopsis(work.malId)||work.synopsis?<View className="gap-inline">
       <Text className="font-bold">Sinopsis{editorialSynopsis(work.malId)?" · resumen en español":" · texto original de "+work.source}</Text>
       <Text>{editorialSynopsis(work.malId)??work.synopsis}</Text>
@@ -98,3 +111,4 @@ export default function WorkScreen(){
     </View>
   </ScrollView>;
 }
+

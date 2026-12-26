@@ -2,7 +2,7 @@ import { autoConnect } from "./franchise";
 import { connectFilm } from "./franchise";
 import { seasons } from "./artwork";
 import { reconcile, snapshot, type Snapshot } from "./offline";
-import { storePoster } from "./disk";
+import { readDisk, writePublicDisk } from "./disk";
 import { fetchTracks } from "./sources";
 import { Alert, AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -67,6 +67,15 @@ async function readJson<T>(key: string, fallback: T): Promise<T> {
   }
 }
 const writeJson = (key: string, value: unknown) => void AsyncStorage.setItem(key, JSON.stringify(value)).catch(() => undefined);
+
+async function readPublic<T>(key:string,fallback:T):Promise<T> {
+  const hit=await readDisk<T>(key);
+  if(hit!==undefined)return hit;
+  const older=await readJson(key,fallback);
+  void writePublicDisk(key,older);
+  return older;
+}
+const writePublic=(key:string,value:unknown)=>void writePublicDisk(key,value).then(ok=>{if(!ok)writeJson(key,value);});
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const session = useLovableSession();
@@ -182,6 +191,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setSyncError(false);
     setDiskError(false);
     if (!mode) return;
+    let startup:ReturnType<typeof setTimeout>|undefined;
     let needsRefresh = false;
     let lastPull = Date.now();
     let lastCheck = 0;
@@ -203,8 +213,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         await writes.current;
         const [backup, cached, malCache] = await Promise.all([
           account ? readJson<Snapshot | null>(storageKey, null) : null,
-          readJson<{at:number;data:Record<number,LiveInfo>}>(K.live,{at:0,data:{}}),
-          readJson<Record<number,MalInfo>>(K.mal,{}),
+          readPublic<{at:number;data:Record<number,LiveInfo>}>(K.live,{at:0,data:{}}),
+          readPublic<Record<number,MalInfo>>(K.mal,{}),
         ]);
         if (tag !== generation.current) return;
         const loaded = account
@@ -218,12 +228,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         malRef.current=malCache;
         refreshed.current=cached.at;
         accept(doc);
-        for (const item of doc.local.series) if (item.cover) void storePoster(item.cover);
-        for (const item of Object.values(cached.data)) if (item.cover) void storePoster(item.cover);
         if (backup) void flush(true);
         const next = doc.local;
         needsRefresh = next.films.some(f=>f.anilistId && !cached.data[f.anilistId]) || next.series.some(s => needsLink(s) || seasons(s).some(p=>p.anilistId && !cached.data[p.anilistId]?.cover)) || next.lastSeasonCheck !== targetSeason(today).label;
-        resume();
+        startup=setTimeout(resume,2000);
       } catch {
         if (tag === generation.current) setFailed(true);
       }
@@ -235,6 +243,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => {
       generation.current++;
       clearInterval(interval);
+      if(startup)clearTimeout(startup);
       subscription.remove();
       if (timer.current) clearTimeout(timer.current);
     };
@@ -252,7 +261,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }
     malRef.current = next;
     setMal(next);
-    writeJson(K.mal, next);
+    writePublic(K.mal, next);
   }, []);
 
   const loadTracks = useCallback(async (malId: number | null, ani: number | null) => {
@@ -279,8 +288,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if(partial&&!quiet)Alert.alert("Actualización parcial",r.warnings!.join("\n"));
       liveRef.current = r.live;
       setLive(r.live);
-      for (const media of Object.values(r.live)) if (media.cover) void storePoster(media.cover);
-      writeJson(K.live, { at: refreshed.current, data: r.live });
+      writePublic(K.live, { at: refreshed.current, data: r.live });
       // The live calendar is already usable. Ranking runs separately, no music fan-out.
       if(!ranking.current){
         ranking.current=true;
@@ -318,4 +326,5 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value: Store = { loadTracks, status, mode, state: owner === storageKey && mode ? state : null, ctx, today, busy, syncError, pending, diskError, update, patchSeries, toggleWatched, patchFilm, refresh, enterGuest, retry: () => setAttempt((n) => n + 1) };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
+
 

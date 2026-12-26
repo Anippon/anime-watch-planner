@@ -4,12 +4,12 @@ import { names } from "./names";
 import { aniQuery, JIKAN, publicJson, positiveId } from "./public-api";
 import { crossIds, formatMal, statusMal, type MalAnime } from "./catalog";
 
-type Person = { id: number; name: { full: string; native?: string }; image?: { medium?: string }; siteUrl?: string; description?: string };
+type Person = { id: number; name: { full: string; native?: string }; image?: { medium?: string; large?: string }; siteUrl?: string; description?: string };
 type Staff = { role: string; node: Person };
 type Pair = { node: Person; voiceActors: Person[]; role: string };
 type Link = { site: string; url: string };
 type Media = {
-  id: number; idMal?: number; provider?: string; title: { native?: string; romaji?: string; english?: string };
+  id: number; idMal?: number; provider?: string; imageQualityChecked?: boolean; title: { native?: string; romaji?: string; english?: string };
   synonyms?: string[]; description?: string; hashtag?: string; countryOfOrigin?: string;
   format?: string; duration?: number; episodes?: number; source?: string; status?: string;
   seasonYear?: number; genres?: string[]; averageScore?: number; popularity?: number;
@@ -18,7 +18,7 @@ type Media = {
   characters?: { edges: Pair[]; pageInfo: { hasNextPage: boolean } };
 };
 
-const person = "id name{full native} image{medium} siteUrl";
+const person = "id name{full native} image{large medium} siteUrl";
 const core = "id idMal title{native romaji english} synonyms description(asHtml:false) hashtag countryOfOrigin format duration episodes source status seasonYear genres averageScore popularity studios(isMain:true){nodes{name}} externalLinks{site url}";
 type Section = "all" | "info" | "cast" | "staff";
 const castFields = `characters(page:$cast,perPage:12,sort:[ROLE,ID]){pageInfo{hasNextPage} edges{role node{${person}} voiceActors(language:JAPANESE){${person}}}}`;
@@ -58,13 +58,14 @@ async function cached<T>(key:string, valid:(v:T, age:number)=>boolean, fetcher:(
 export function profile(s:Series,cast=1,crew=1,onOld?:(v:Media)=>void,section:Section="all") {
   const key = ["profile3",s.anilistId || s.malId ? "" : s.title,s.anilistId,s.malId,section,section==="staff"?0:cast,section==="cast"?0:crew].join("|");
   return cached<Media>(key,(v,age)=>{
+    if(section==="cast"&&s.anilistId&&!v.imageQualityChecked)return false;
     const complete=section==="cast"?!!v.characters?.edges.length:section==="staff"?!!v.staff?.edges.length:!!v.title?.romaji;
     return age<(v.status==="FINISHED"&&complete?7*DAY:6*3600000);
-  },()=>fetchProfile(s,cast,crew,section),onOld);
+  },async()=>({...await fetchProfile(s,cast,crew,section),imageQualityChecked:true}),onOld);
 }
 
-type MalPerson={mal_id:number;name:string;url?:string;images?:{jpg?:{image_url?:string}}};
-const malPerson = (p:MalPerson):Person => ({id:p.mal_id,name:{full:p.name},image:{medium:p.images?.jpg?.image_url},siteUrl:p.url});
+type MalPerson={mal_id:number;name:string;url?:string;images?:{jpg?:{image_url?:string;large_image_url?:string}}};
+const malPerson = (p:MalPerson):Person => ({id:p.mal_id,name:{full:p.name},image:{medium:p.images?.jpg?.image_url,large:p.images?.jpg?.large_image_url},siteUrl:p.url});
 function asMedia(m:MalAnime):Media {
   return {id:0,idMal:m.mal_id,provider:"MyAnimeList · Jikan",title:{romaji:m.title,english:m.title_english??undefined,native:m.title_japanese??undefined},
     synonyms:m.title_synonyms,description:m.synopsis??undefined,format:formatMal(m.type)??undefined,
@@ -125,6 +126,8 @@ async function kitsuProfile(s:Series):Promise<Media>{
     status:a.status==="finished"?"FINISHED":a.status==="current"?"RELEASING":undefined,seasonYear:Number(a.startDate?.slice(0,4))||undefined};
 }
 async function fetchProfile(s:Series,cast:number,crew:number,section:Section):Promise<Media> {
+  // The exact AniList ID offers larger original character and seiyuu portraits.
+  if(section==="cast"&&s.anilistId)try{return await aniProfile(s,cast,crew,section);}catch{/* MAL fallback */}
   // If MAL is known, independent endpoints let one missing section fail without hiding the rest.
   if(s.malId)try{return await malProfile(s.malId,s,cast,crew,section);}catch{/* another provider */}
   try{return await aniProfile(s,cast,crew,section);}catch(e){
@@ -208,4 +211,5 @@ export function relatedWorks(id:number) {
     return data.Media.relations.edges.filter(x=>x.node?.type==="ANIME" && !x.node.isAdult && x.node.status!=="CANCELLED" && x.node.format!=="MUSIC");
   });
 }
+
 

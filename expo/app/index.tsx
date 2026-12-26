@@ -248,8 +248,9 @@ export default function HomeScreen() {
       renderItem={renderRow}
       ListHeaderComponent={header}
       ItemSeparatorComponent={() => <View className="h-[8px]" />}
-      contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: insets.bottom + 32, paddingHorizontal: 16 }}
+      contentContainerStyle={{ paddingTop: insets.top + 12, paddingBottom: 24, paddingHorizontal: 16 }}
     />
   );
 }
+
 
