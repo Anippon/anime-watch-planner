@@ -1,3 +1,4 @@
+import { Alert } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -147,8 +148,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setMal(acc);
         writeJson(K.mal, acc);
       });
-    } catch {
-      // sin conexión con las fuentes: se usa lo último guardado y se reintenta al abrir
+    } catch (error) {
+      Alert.alert("Actualización incompleta", error instanceof Error ? error.message : "Revisa tu conexión y vuelve a intentar.");
     } finally {
       running.current = false;
       setBusy(false);

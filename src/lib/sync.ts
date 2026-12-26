@@ -13,8 +13,8 @@ export interface SyncResult {
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(() => r(), ms));
-const stripSeason = (t: string) => t.replace(/\s*[:\-–]?\s*(Season \d+|Part \d+|\d+(st|nd|rd|th) Season|Cour \d+|S\d+)\b.*$/i, "").trim();
-export const needsLink = (s: Series) => s.anilistId == null && !s.noMatch && !s.custom && s.kind !== "liveaction" && s.status !== "descartado";
+const stripSeason = (t: string) => t.replace(/\s*[:：]\s*[^:：]+$/, "").replace(/\s*[:\-–]?\s*(Season \d+|Part \d+|\d+(st|nd|rd|th) Season|Cour \d+|S\d+)\b.*$/i, "").trim();
+export const needsLink = (s: Series) => s.anilistId == null && (!s.noMatch || Date.now() >= (s.retryLinkAt ?? 0)) && !s.custom && s.kind !== "liveaction" && s.status !== "descartado";
 
 export function applySync(state: UserState, r: Pick<SyncResult, "patches" | "added" | "season">): UserState {
   const have = new Set(state.series.map((s) => s.id));
@@ -42,12 +42,12 @@ export async function syncLive(
     const retry = chunk.filter((s) => !found.get(s.id) && stripSeason(s.title) !== s.title);
     if (retry.length) {
       const second = await searchMany(retry.map((s) => stripSeason(s.title)));
-      retry.forEach((s, j) => found.set(s.id, pickMatch({ ...s, title: stripSeason(s.title) }, second[j] ?? [])));
+      retry.forEach((s, j) => found.set(s.id, pickMatch(s, second[j] ?? [])));
     }
     const part: Record<string, Partial<Series>> = {};
     for (const s of chunk) {
       const m = found.get(s.id);
-      part[s.id] = m ? { anilistId: m.anilistId, malId: s.malId ?? m.malId, cover: s.cover ?? m.cover } : { noMatch: true };
+      part[s.id] = m ? { noMatch: false, retryLinkAt: 0, anilistId: m.anilistId, malId: s.malId ?? m.malId, cover: s.cover ?? m.cover } : { noMatch: true, retryLinkAt: Date.now() + 86400000 };
     }
     Object.assign(patches, part);
     opts.onPatch?.(part); // se guarda de a tandas para no perder lo avanzado
@@ -82,14 +82,16 @@ export async function syncMal(state: UserState, live: Record<number, LiveInfo>, 
       return id != null ? [id] : [];
     })
     .filter((id) => Date.now() - (cache[id]?.at ?? 0) > MAL_STALE);
+  let failures = 0;
   const acc = { ...cache };
   for (const id of [...new Set(wanted)]) {
     try {
       acc[id] = await fetchMal(id);
       onItem({ ...acc });
     } catch {
-      // se reintenta en la próxima actualización
+      failures++;
     }
     await sleep(700);
   }
+  if (failures) throw new Error(`Falló la actualización de ${failures} ficha(s) de MyAnimeList. Se conservaron los datos anteriores.`);
 }

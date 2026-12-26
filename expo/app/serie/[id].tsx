@@ -100,6 +100,12 @@ export default function SeriesScreen() {
         <Fact label="Seguidores" value={`${fmt(hype.value)} ${hype.source}`} />
         <Fact label="Nota" value={mal?.score ? `${mal.score} MAL` : live?.score ? `${live.score}/100` : "—"} />
       </View>
+      {live?.synopsis ? (
+        <View className="gap-item">
+          <Text className="text-lg font-bold">Sinopsis</Text>
+          <Text className="text-[15px] leading-6">{live.synopsis}</Text>
+        </View>
+      ) : null}
       {live?.genres.length ? <Text className="text-[15px] text-muted-foreground">{live.genres.join(" · ")}</Text> : null}
       {s.notes ? <Text className="text-[15px] text-muted-foreground">{s.notes}</Text> : null}
 

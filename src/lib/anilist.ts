@@ -1,12 +1,14 @@
 import type { LiveInfo } from "./types";
 
-const FIELDS = `id idMal title{romaji english} coverImage{large} popularity averageScore status episodes duration format source genres startDate{year month day} siteUrl studios(isMain:true){nodes{name}} all:airingSchedule(perPage:50){nodes{episode airingAt}} up:airingSchedule(notYetAired:true,perPage:25){nodes{episode airingAt}} externalLinks{site url type}`;
+const FIELDS = `id idMal title{romaji english} synonyms description(asHtml:false) coverImage{large} popularity averageScore status episodes duration format source genres startDate{year month day} siteUrl studios(isMain:true){nodes{name}} all:airingSchedule(perPage:50){nodes{episode airingAt}} up:airingSchedule(notYetAired:true,perPage:25){nodes{episode airingAt}} externalLinks{site url type}`;
 
 interface Node {
   episode: number;
   airingAt: number;
 }
 interface Raw {
+  synonyms?: string[];
+  description?: string | null;
   id: number;
   idMal: number | null;
   title: { romaji: string | null; english: string | null };
@@ -44,6 +46,9 @@ function toLive(m: Raw): LiveInfo {
   const p = (n: number) => String(n).padStart(2, "0");
   return {
     anilistId: m.id,
+    aliases: [m.title.romaji, m.title.english, ...(m.synonyms ?? [])].filter((x): x is string => !!x),
+    synopsis: (m.description ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "")
+      .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").trim(),
     malId: m.idMal,
     title: m.title.english ?? m.title.romaji ?? "Sin título",
     cover: m.coverImage?.large ?? null,
@@ -76,7 +81,8 @@ async function gql<T>(query: string, variables: Record<string, unknown> = {}, re
     return gql<T>(query, variables, retries - 1);
   }
   if (!res.ok) throw new Error(`AniList respondió ${res.status}`);
-  const json = (await res.json()) as { data?: T };
+  const json = (await res.json()) as { data?: T; errors?: unknown[] };
+  if (json.errors?.length) throw new Error("AniList devolvió datos incompletos. Intenta nuevamente.");
   if (!json.data) throw new Error("AniList no devolvió datos");
   return json.data;
 }

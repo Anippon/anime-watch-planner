@@ -51,6 +51,7 @@ export interface Series {
   custom: boolean;
   /** true cuando ya se buscó en AniList y no hubo coincidencia segura. */
   noMatch?: boolean;
+  retryLinkAt?: number;
 }
 
 export interface Movie {
@@ -100,6 +101,8 @@ export interface UserState {
 }
 
 export interface LiveInfo {
+  aliases?: string[];
+  synopsis?: string;
   anilistId: number;
   malId: number | null;
   title: string;

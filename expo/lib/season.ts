@@ -17,14 +17,22 @@ export function targetSeason(today: string) {
 
 /** Elige entre los resultados de búsqueda el que corresponde a la serie; null si ninguno es seguro. */
 export function pickMatch(s: Series, results: LiveInfo[]): LiveInfo | null {
-  const byPop = [...results].sort((a, b) => b.popularity - a.popularity);
-  if (s.kind === "finalizado") return byPop.find((r) => r.format === "TV" && norm(r.title).includes(norm(s.title))) ?? null;
-  const ok = byPop.filter((r) => {
-    if (s.continuing) return r.status === "RELEASING";
-    if (s.premiere && r.startDate) return Math.abs(diffDays(r.startDate, s.premiere)) <= 45;
-    return r.status === "NOT_YET_RELEASED" && norm(r.title) === norm(s.title);
-  });
-  return ok[0] ?? null;
+  const key = (title: string) => norm(title.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/\b(?:birusu|bills|beerus)\b/gi, "beerus").replace(/\b(?:season\s*|s)(\d+)\b/gi, "season$1"));
+  const wanted = key(s.title);
+  if (!wanted) return null;
+  const ranked = results.map((r) => {
+    if (s.malId != null && r.malId != null) return { r, score: s.malId === r.malId ? 100 : 0 };
+    const names = [r.title, ...(r.aliases ?? [])].map(key);
+    const exact = names.includes(wanted);
+    const near = !!(s.premiere && r.startDate && Math.abs(diffDays(r.startDate, s.premiere)) <= 60);
+    const partial = near && wanted.length >= 8 && names.some((n) => n.length >= 8 && n.startsWith(wanted) && !/^(season|part|cour|\d)/.test(n.slice(wanted.length)));
+    if ((!exact && !partial) || r.status === "CANCELLED" || r.format === "MOVIE") return { r, score: 0 };
+    const active = r.status === "RELEASING";
+    if (s.kind !== "finalizado" && !near && !active && r.status !== "NOT_YET_RELEASED") return { r, score: 0 };
+    return { r, score: (exact ? 10 : 1) + (near ? 4 : 0) + (s.continuing && active ? 2 : 0) };
+  }).filter(({ score }) => score > 0).sort((a, b) => b.score - a.score);
+  return ranked[0]?.score === ranked[1]?.score ? null : ranked[0]?.r ?? null;
 }
 
 export function blankSeries(title: string, kind: Series["kind"]): Series {

@@ -11,7 +11,9 @@ export const fmt = (n: number) => n.toLocaleString("es-CL");
 
 export function Cover({ src, title, className }: { src: string | null; title: string; className?: string }) {
   return src ? (
-    <Image source={{ uri: src }} contentFit="cover" transition={200} accessible={false} className={cn("rounded-control bg-secondary", className)} />
+    <View className={cn("overflow-hidden rounded-control bg-secondary", className)}>
+      <Image source={{ uri: src }} contentFit="cover" transition={200} accessible={false} style={{ width: "100%", height: "100%" }} />
+    </View>
   ) : (
     <View className={cn("items-center justify-center rounded-control bg-secondary", className)}>
       <Text className="text-2xl font-bold text-muted-foreground">{title.slice(0, 1)}</Text>
