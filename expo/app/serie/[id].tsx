@@ -202,6 +202,7 @@ export default function SeriesScreen() {
       </View>
 
       <RatingPanel state={state} target="series" id={s.id} onRate={(category, score) => rate("series", s.id, score, category)} />
+      {seasons(s).length > 1 ? <RatingPanel compact state={state} target="season" id={`${s.id}:${part}`} onRate={(category, score) => rate("season", `${s.id}:${part}`, score, category)} /> : null}
 
       {!film && s.status === "plan" ? <View className="gap-stack rounded-control bg-card p-item">
         <Text className="font-bold">Días de visionado</Text>
