@@ -1,3 +1,5 @@
+import { AnimeProfile } from "@/components/app/AnimeProfile";
+import { replacement, changeSlot } from "@/lib/replacement";
 import { displayTracks } from "@/lib/credits";
 import { ExternalLink, Music, Pencil, Play, Trash2, Users } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -29,7 +31,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function EditForm({ series, onDone }: { series: Series; onDone: () => void }) {
+function EditForm({ series, onDone, pick }: { pick: ReturnType<typeof replacement>; series: Series; onDone: () => void }) {
   const { patchSeries, update, openDetail } = useStore();
   const [f, setF] = useState(series);
   const set = <K extends keyof Series>(k: K, v: Series[K]) => setF((p) => ({ ...p, [k]: v }));
@@ -48,8 +50,15 @@ function EditForm({ series, onDone }: { series: Series; onDone: () => void }) {
           toast.error("Elige al menos un día para verla.");
           return;
         }
-        patchSeries(series.id, { ...f, title: f.title.trim() });
-        toast.success("Cambios guardados");
+        const patch = { ...f, title: f.title.trim() };
+        if (series.status === "plan" && f.status !== "plan" && series.kind === "simulcast") {
+          const move = changeSlot(series, pick, patch);
+          update(move.apply);
+          toast(move.message);
+        } else {
+          patchSeries(series.id, patch);
+          toast.success("Cambios guardados");
+        }
         onDone();
       }}
     >
@@ -153,10 +162,10 @@ function EditForm({ series, onDone }: { series: Series; onDone: () => void }) {
           variant="ghost"
           className="ml-auto text-destructive"
           onClick={() => {
-            const backup = series;
-            update((s) => ({ ...s, series: s.series.filter((x) => x.id !== series.id) }));
+            const move = changeSlot(series, pick, null);
+            update(move.apply);
             openDetail(null);
-            toast(`"${series.title}" eliminada`, { action: { label: "Deshacer", onClick: () => update((s) => ({ ...s, series: [...s.series, backup] })) } });
+            toast(pick ? move.message : "Serie eliminada", { action: { label: "Deshacer", onClick: () => update(move.undo) } });
           }}
         >
           <Trash2 /> Eliminar
@@ -167,7 +176,8 @@ function EditForm({ series, onDone }: { series: Series; onDone: () => void }) {
 }
 
 export function DetailSheet({ date }: { date: string }) {
-  const { state, ctx, today, detailId, openDetail, patchSeries } = useStore();
+  const { state, ctx, today, update, detailId, openDetail, patchSeries } = useStore();
+  const [rating, setRating] = useState(false);
   const [editing, setEditing] = useState(false);
   const s = state.series.find((x) => x.id === detailId);
   useEffect(() => {
@@ -211,14 +221,19 @@ export function DetailSheet({ date }: { date: string }) {
   const themes = displayTracks(s, savedTracks(songs));
   const links = streamLinks(s, live);
   const seen = state.watched[s.id] ?? [];
+  const pick = replacement(state, s, ctx, today, rating);
+  const preview = pick ? pick.series.title + " · " + pick.reason : "Sin candidatas disponibles para ese día";
   const setStatus = (status: Status) => {
     if (status === "plan") {
       const placed = place(state, s, today, ctx);
       patchSeries(s.id, { status: placed.status, days: placed.days, block: placed.block, premiere: placed.premiere });
       toast(placed.status === "plan" ? `En calendario: ${placed.days.map((d) => DAY_NAMES[d]).join(", ")}` : "No hay cupo libre: quedó en la banca. Sube el cupo en Ajustes o edita sus días.");
     } else {
-      patchSeries(s.id, { status });
-      toast(status === "banca" ? "Movida a la banca" : "Descartada");
+      const move = changeSlot(s, pick, { status });
+      update(move.apply);
+      const note = status === "banca" ? "Movida a la banca" : "Descartada";
+      toast(s.status === "plan" && s.kind === "simulcast" ? move.message : note,
+        { action: { label: "Deshacer", onClick: () => update(move.undo) } });
     }
   };
 
@@ -239,8 +254,13 @@ export function DetailSheet({ date }: { date: string }) {
           </div>
         </DialogHeader>
 
+        {s.status === "plan" && s.kind === "simulcast" && <div className="space-y-2 rounded-xl border p-3 text-sm">
+          <p className="font-semibold">Si liberas este cupo</p>
+          <p>{preview}</p>
+          <Button size="sm" variant="outline" onClick={()=>setRating(v=>!v)}>{rating ? "Usar popularidad MAL" : "Preferir nota MAL"}</Button>
+        </div>}
         {editing ? (
-          <EditForm series={s} onDone={() => setEditing(false)} />
+          <EditForm pick={pick} series={s} onDone={() => setEditing(false)} />
         ) : (
           <div className="space-y-5">
             <div className="flex flex-wrap gap-2">
@@ -288,6 +308,7 @@ export function DetailSheet({ date }: { date: string }) {
             {live && live.genres.length > 0 && (
               <div className="flex flex-wrap gap-1.5">{live.genres.map((g) => <Badge key={g}>{g}</Badge>)}</div>
             )}
+            {s.kind !== "liveaction" && <AnimeProfile key={s.id} s={s} fallbackMal={live?.malId}/>}
             {s.notes && <p className="text-sm text-muted-foreground">{s.notes}</p>}
 
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">

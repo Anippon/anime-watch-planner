@@ -1,3 +1,5 @@
+import { AnimeProfile } from "@/components/app/AnimeProfile";
+import { replacement, changeSlot } from "@/lib/replacement";
 import { displayTracks } from "@/lib/credits";
 import { useEffect, useState } from "react";
 import { useLocalSearchParams } from "expo-router";
@@ -27,12 +29,13 @@ export default function SeriesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { state, ctx, today, loadTracks, patchSeries } = useStore();
+  const { state, ctx, today, update, loadTracks, patchSeries } = useStore();
   const s = state?.series.find((x) => x.id === id);
   const ani = s?.anilistId ?? null;
   const malId = s?.malId ?? (ani ? ctx.live[ani]?.malId : null) ?? null;
   const key = malId ?? -(ani ?? 0);
   const songs = ctx.mal[key];
+  const [rating, setRating] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const retrySongs = async () => {
     setRetrying(true);
@@ -57,6 +60,8 @@ export default function SeriesScreen() {
   const week = weekStart(today);
   const hasDelay = s.delays.includes(week);
   const themes = displayTracks(s, savedTracks(songs));
+  const pick = replacement(state, s, ctx, today, rating);
+  const preview = pick ? pick.series.title + " · " + pick.reason : "Sin candidatas disponibles para ese día";
   const setStatus = (status: Status) => {
     const before = { status: s.status, days: s.days, block: s.block, premiere: s.premiere };
     const undo = { label: "Deshacer", onPress: () => patchSeries(s.id, before) };
@@ -65,8 +70,11 @@ export default function SeriesScreen() {
       patchSeries(s.id, { status: p.status, days: p.days, block: p.block, premiere: p.premiere });
       toast.show({ message: p.status === "plan" ? `En calendario: ${p.days.map((d) => DAY_NAMES[d]).join(", ")}` : "No hay cupo libre: quedó en la banca", action: undo });
     } else {
-      patchSeries(s.id, { status });
-      toast.show({ message: status === "banca" ? "Movida a la banca" : "Descartada", action: undo });
+      const move = changeSlot(s, pick, { status });
+      update(move.apply);
+      const note = status === "banca" ? "Movida a la banca" : "Descartada";
+      toast.show({ message: s.status === "plan" && s.kind === "simulcast" ? move.message : note,
+        action: { label: "Deshacer", onPress: () => update(move.undo) } });
     }
   };
   const small = "min-h-[44px] items-center justify-center rounded-control bg-secondary px-3 active:opacity-70";
@@ -122,6 +130,7 @@ export default function SeriesScreen() {
         </View>
       ) : null}
       {live?.genres.length ? <Text className="text-[15px] text-muted-foreground">{live.genres.join(" · ")}</Text> : null}
+      {s.kind !== "liveaction" ? <AnimeProfile key={s.id} s={s} fallbackMal={live?.malId} hasSynopsis={!!live?.synopsis}/> : null}
       {s.notes ? <Text className="text-[15px] text-muted-foreground">{s.notes}</Text> : null}
 
       <View className="gap-stack">
@@ -159,6 +168,11 @@ export default function SeriesScreen() {
       </View>
 
       <View className="gap-stack">
+        {s.status === "plan" && s.kind === "simulcast" ? <View className="gap-stack rounded-control bg-card p-item">
+          <Text className="font-bold">Si liberas este cupo</Text>
+          <Text>{preview}</Text>
+          <Button variant="tinted" onPress={()=>setRating(v=>!v)}>{rating ? "Usar popularidad MAL" : "Preferir nota MAL"}</Button>
+        </View> : null}
         {s.status !== "plan" ? <Button onPress={() => setStatus("plan")}>Poner en el calendario</Button> : null}
         {s.status !== "banca" ? <Button variant="tinted" onPress={() => setStatus("banca")}>Mover a la banca</Button> : null}
         {s.status !== "descartado" ? <Button variant="ghost" onPress={() => setStatus("descartado")}>Descartar</Button> : null}
