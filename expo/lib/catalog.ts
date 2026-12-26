@@ -65,7 +65,7 @@ export function aniWork(m:AniAnime):Work {
   return {malId:positiveId(m.idMal)?m.idMal:null,anilistId:m.id,title:m.title.english || m.title.romaji || m.title.native || "Sin título",
     romaji:m.title.romaji,aliases:[m.title.native??""].filter(Boolean),year:d?.year,cover:m.coverImage?.large ?? null,format:m.format ?? null,episodes:m.episodes ?? null,
     status:m.status ?? "",startDate:d?.year && d.month && d.day ? [d.year,String(d.month).padStart(2,"0"),String(d.day).padStart(2,"0")].join("-") : null,
-    synopsis:plain(m.description),score:m.averageScore??null,votes:m.popularity??null,season:m.season??null,nextAiring:m.nextAiringEpisode?{episode:m.nextAiringEpisode.episode,at:m.nextAiringEpisode.airingAt}:undefined,source:"AniList"};
+    synopsis:plain(m.description),score:m.averageScore==null?null:m.averageScore/10,votes:m.popularity??null,season:m.season??null,nextAiring:m.nextAiringEpisode?{episode:m.nextAiringEpisode.episode,at:m.nextAiringEpisode.airingAt}:undefined,source:"AniList"};
 }
 export function workKey(w:WorkIds) { return positiveId(w.malId) ? "mal-"+w.malId : positiveId(w.anilistId) ? "al-"+w.anilistId : ""; }
 export function fromWorkKey(key:string):WorkIds|null {
