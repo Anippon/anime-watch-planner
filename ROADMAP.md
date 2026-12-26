@@ -1,14 +1,14 @@
 # Roadmap permanente — Anime Watch Planner
-Actualizado: 2026-12-26. Proyecto Lcr. Aplicación móvil personal para Chile.
+Actualizado: 2026-12-26 (intervención Lovable, commits e68f3cc y 28c0114). Proyecto Lcr. Aplicación móvil personal para Chile.
 
 ## Panel visual de avance — 2026-12-26
 
-Estimaciones recuperadas del análisis anterior, no mediciones de cobertura ni certificación Android. Promedio simple orientativo: **32,2 %**; no pondera complejidad.
+Estimaciones recuperadas del análisis anterior, no mediciones de cobertura ni certificación Android. Promedio simple orientativo: **36,3 %** (antes 32,2 %); no pondera complejidad. Historial de estimaciones: Fase 1 73 % → 85 %, Fase 2 55 % → 68 % tras la intervención Lovable del 26 dic (código y pruebas locales; sin validación en teléfono).
 
 | Fase | Progreso estimado | Avance | Pendientes principales |
 |---|---|---|---|
-| 1 — Infraestructura | `███████████████░░░░░` **73%** | Catálogo SQLite, caché, coordinador y diagnóstico parcial | Compilación Android, precarga integral, diagnóstico visual, GitHub Issues y fondo nativo |
-| 2 — Catálogo y fichas | `███████████░░░░░░░░░` **55%** | Filtros, valoraciones, ranking, edición de días y galería parcial | Fichas completas, galería histórica, notas públicas por episodio, widget y validación |
+| 1 — Infraestructura | `█████████████████░░░` **85%** | SQLite, coordinador, red real, precarga de fichas, diagnóstico integral con reparación masiva, respaldo, tarea Android en segundo plano (todo en código y pruebas locales) | Compilar APK nuevo y validar en Android; activar token de GitHub Issues; medir rendimiento; pruebas UI nativas |
+| 2 — Catálogo y fichas | `██████████████░░░░░░` **68%** | «Ponerme al día» temporal corregido, filtros género/estudio, cuadrícula pública por episodio, estrellas de canciones, añadir al calendario desde el teléfono | Validación Android, fichas completas auditadas, galería histórica (sin fuente autorizada), widget (bloqueado), imágenes por temporada |
 | 3 — Idioma e identificación | `████░░░░░░░░░░░░░░░░` **20%** | Avance estimado previo; cobertura no auditada | Traducción persistente, romaji y variantes oficiales |
 | 4 — Multimedia | `██████░░░░░░░░░░░░░░` **30%** | Enlaces y canciones parcialmente disponibles | Versiones exactas TV/Full, reproducción y enlaces verificados |
 | 5 — Perfiles y redes | `███░░░░░░░░░░░░░░░░░` **15%** | Avance estimado previo; cobertura no auditada | Perfiles independientes, cuentas oficiales y noticias |
@@ -23,26 +23,33 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 
 | Bloque | Estado |
 |---|---|
-| SQLite y catálogo histórico | 🟢 Código y pruebas locales |
-| Caché, visor y precarga parcial | 🟡 Código y pruebas locales parciales |
-| Coordinador y modos de conexión | 🟡 Código y pruebas locales parciales |
+| SQLite y catálogo histórico | 🟢 Código y pruebas locales (formato v3 con géneros y estudios; reimporta una vez) |
+| Caché, visor y precarga de imágenes | 🟡 Código y pruebas locales parciales; validar Android |
+| Precarga integral de fichas (datos, reparto, equipo, episodios, relaciones, retratos) | 🟡 Código (28c0114); incremental y con límites; validar Android |
+| Coordinador y modos de conexión | 🟡 Código y pruebas locales |
+| Detección real de red, reanudación y «solo Wi-Fi» | 🟡 Código y prueba unitaria (e68f3cc); requiere APK nuevo |
 | Respaldo y restauración | 🟡 Código; validar Android |
-| Diagnóstico y reparación de portadas | 🟡 Código parcial |
-| Precarga integral, diagnóstico visual, GitHub Issues y fondo nativo | ⚪ Pendiente |
-| Compilación y validación Android | ⚪ Pendiente |
+| Diagnóstico automático diario + análisis profundo + reparación masiva verificada | 🟡 Código y prueba en Quick view (e68f3cc); validar Android |
+| Diagnóstico visual (solapamientos, recortes, toques < 44 px) | 🟡 Código y 3 pruebas; solo componentes instrumentados |
+| GitHub Issues seguro | 🟡 Código de servidor y app; **inactivo hasta guardar el secreto `GITHUB_ISSUES_TOKEN`** |
+| Trabajo en segundo plano Android (WorkManager) | 🟡 Código; no ejecutable en Quick view; validar en APK |
+| Compilación y validación Android | ⚪ Pendiente (APK nuevo obligatorio: 3 módulos nativos nuevos) |
 
 #### Fase 2 — Catálogo y fichas
 
 | Bloque | Estado |
 |---|---|
-| Filtros, orden y rankings | 🟡 Código; validar Android |
-| Valoraciones personales y episodios | 🟡 Código; validar Android |
-| Edición de días y puesta al día | 🟡 Regresiones reportadas por Claude; corrección prioritaria |
+| Filtros, orden y rankings | 🟡 Código; género y estudio añadidos en SQL antes de paginar (prueba local PASS); validar Android |
+| Valoraciones personales y episodios | 🟡 Código; corregida la pérdida de valoraciones al sincronizar con la cuenta; validar Android |
+| «Ponerme al día» | 🟢 Código, 13 pruebas automáticas y recorrido en Quick view; falta validar en Android |
+| Edición de días y añadir al calendario desde el teléfono | 🟡 Código; validar Android |
+| Estrellas de canciones ocultas por TV/Full | 🟢 Corregido y medido en Quick view (sin solapamiento); falta confirmar en Android |
 | Galería de portadas | 🟡 Código parcial |
-| Fichas completas, relaciones y producción | ⚪ Pendiente de auditoría |
-| Notas públicas por episodio y galería histórica | ⚪ Pendiente |
+| Fichas completas, relaciones y producción | 🟡 Parcial; pendiente de auditoría por tipo de obra |
+| Notas públicas por episodio | 🟡 Cuadrícula con encuesta MAL por episodio (escala 1–5, vía Jikan); otras fuentes sin integrar |
+| Galería histórica de ilustraciones | ⚪ Pendiente: no hay fuente autorizada con autoría y episodio verificables |
 | Notificaciones | 🟡 Código parcial; validar Android |
-| Widget nativo | ⚪ Pendiente |
+| Widget nativo | ⛔ Bloqueado: Lovable no puede compilar extensiones de app (widgets); alternativa vigente: tarjeta «Hoy» en inicio y notificaciones |
 
 #### Fase 3 — Idioma e identificación
 
@@ -248,3 +255,65 @@ Esta tanda se aplicó exclusivamente a `expo/` (app móvil) y a módulos compart
 - Regresiones reportadas en `expo/app/ponerse-al-dia.tsx`: días extra permanentes, aplicación sin confirmación, deshacer limitado a la pantalla y cálculo de cupos sin distinguir simulcast. Verificar código antes de corregir. Prioridad alta; recomendar no utilizar la función hasta resolver y validar.
 - Implementar planificación temporal separada del calendario habitual, retirada al recuperar atrasos, vista previa y confirmación, deshacer persistente incluso tras reinicio, sin sobrescribir cambios posteriores. Respetar slots 1–3 simulcast y 4 no simulcast laborables, 12 diarios fin de semana, disponibilidad y orden de visionado. Añadir pruebas de reglas, persistencia, recuperación y regresiones; validar Android.
 - Claude informa pruebas de catálogo local y API pública exitosas; otras dos no arrancaron por método de importación. No equivalen a pruebas Android ni a una auditoría propia. Mantener fase 2 abierta; porcentaje estimado anterior no recalculado sin metodología.
+
+
+## Intervención Lovable — 2026-12-26 (fases 1 y 2)
+Commits: **e68f3cc** (guardado automático de la plataforma con el primer bloque) y **28c0114** (`feat(mobile): plan temporal de Ponerme al día, diagnóstico integral, conectividad real, precarga de fichas y filtros de género/estudio`). Este registro se guarda en un commit de documentación posterior.
+
+Leyenda: **[C]** código implementado · **[P]** prueba local superada · **[Q]** comprobado en Quick view (vista web de la app, no es Android) · **[A]** verificado en teléfono Android. **Nada de esta intervención tiene [A] todavía.**
+
+### Corrección prioritaria: «Ponerme al día» [C][P][Q]
+- Causa confirmada en el código anterior: `apply` añadía días a `series[].days` (permanente), sin vista previa ni confirmación, con deshacer en `useState` y contando todo contra `weekdayTotal`.
+- Nuevo módulo puro `src/lib/catchup.ts` (copia en `expo/lib/catchup.ts`): el plan vive aparte en `state.catchUp` (`CatchUpPlan` con `extras` = serie, episodio, fecha y cupo). **Nunca modifica `series[].days`, bloques ni cupos.**
+- Reglas: L–V los simulcast solo usan los cupos 1–3 (`weekdayTotal − finishedPerDay`) y los no simulcast solo el cupo 4 (`finishedPerDay`); sábado y domingo 3 bloques × `weekendPerBlock` (12 por defecto), prefiriendo el bloque propio de la serie; live action solo en su cupo. Solo se usan cupos libres del calendario habitual; lo que no cabe en 28 días queda en Pendientes y se informa.
+- Orden de visionado: lo más antiguo primero y, dentro de una serie, nunca se adelanta un episodio posterior. Solo episodios ya exigibles (disponibles antes de hoy). Máximo por día configurable (1–12, por defecto 2).
+- Vista previa obligatoria → confirmación en pantalla (sin `Alert`, funciona también en Quick view) → aplicar. Deshacer persistente: el plan viaja en el documento de la cuenta y en la copia local, así que se puede deshacer tras cerrar y reabrir; al no tocar el calendario habitual, deshacer no pisa cambios posteriores.
+- Temporalidad: cada sesión desaparece al marcar visto el episodio; el plan se retira solo al recuperar todo o al vencer sus fechas (`pruneCatchUp` en `toggleWatched`). Una sesión vencida vuelve a ser un pendiente normal.
+- Interfaz: `expo/app/ponerse-al-dia.tsx` reescrita; grupo «Ponerme al día · temporal» en el calendario del día; aviso «Reprogramado para el…» en Pendientes.
+- Pendiente: mostrar el grupo temporal también en la web (`src/components/app/CalendarView.tsx`); validar en Android.
+
+### Errores encontrados y corregidos
+- **Pérdida de datos (grave):** `normalizeState` del servidor (`src/lib/initial.ts`) descartaba `ratings` y `notificationSettings` al leer y guardar el calendario, así que las valoraciones y los recordatorios hechos en el teléfono se borraban en la siguiente sincronización con la cuenta. Ahora se conservan junto con `catchUp`. Prueba: «guardado en la cuenta». Las valoraciones ya perdidas no se pueden recuperar.
+- `expo/lib/offline.ts`: la fusión offline comparaba `ratings` y `notificationSettings` por referencia (siempre distintos tras reabrir la app) y podía pisar cambios remotos; ahora compara contenido e incluye `catchUp`.
+- Estrellas de canciones tapadas por TV/Full: las diez estrellas van en una fila propia sobre los botones (`expo/app/serie/[id].tsx`); mismo arreglo en las categorías de «Mi valoración» (`RatingPanel`), donde la etiqueta quedaba aplastada.
+- `expo/app/mejor.tsx`: error de tipos en `ListFooterComponent` (`null` → `undefined`).
+- 19 errores de tipos heredados en la web (`src/lib/profile.ts`, `catalog.ts`, `types.ts`, `AnimeProfile.tsx`) por `exactOptionalPropertyTypes`: corregidos sin cambiar comportamiento.
+
+### Fase 1 — implementado en esta intervención
+- **Conectividad real [C][P]:** `expo/lib/connectivity.ts` (+ `connectivity-state.ts`) con `expo-network`: distingue sin red, datos móviles y Wi-Fi. `requireNetwork` corta antes de consultar cuando el teléfono confirma que no hay red (no cuenta como fallo de la fuente), aviso discreto «Sin conexión · usando datos guardados» en el inicio, y al volver la red se reanudan sincronización y descargas. Preferencia «Descargas pesadas solo con Wi-Fi» en Ajustes.
+- **Precarga integral de fichas [C]:** `preloadDetails` en `expo/lib/background-download.ts` guarda por adelantado datos, reparto, equipo, episodios, relaciones y retratos del reparto principal de cada obra de la biblioteca (no descartadas), con las mismas claves de caché que usa la ficha, incremental (lo vigente no se vuelve a pedir), con corte a los 10 minutos o 6 fallos seguidos y respetando cuotas del coordinador. No descarga el catálogo completo de AniList (sus términos lo prohíben).
+- **Diagnóstico integral [C][Q]:** `expo/lib/diagnostics.ts` reescrito. Automático y silencioso una vez al día (`DiagnosticsBridge`); botón «Análisis profundo» con progreso por categorías 1/5–5/5, cancelación y resumen; nuevas comprobaciones: cupos excedidos, identificadores duplicados, fechas y enlaces inválidos, archivos de imagen de series y películas, sincronización pendiente, escritura en disco, fuentes en pausa, plan temporal vencido, progreso huérfano e incidencias visuales. Selección individual y total; **reparación masiva real** (`repairIssues`): redescarga de imágenes dañadas o ausentes, reintento de vinculación, asignación de días según cupos, retiro de plan vencido y actualización en línea; **verificación posterior** con un segundo análisis que informa cuántas quedaron resueltas y deja seleccionadas las que persisten. Nunca borra progreso, valoraciones ni series. Las comprobaciones no realizadas se informan como tales.
+- **Diagnóstico visual [C][P]:** `expo/lib/layout-audit.ts` + `AuditBox`: detecta solapamientos, recortes, elementos sin tamaño y toques menores a 44 px en los componentes instrumentados (barra inferior, filas de canciones). No es detección universal.
+- **GitHub Issues seguro [C]:** operación autenticada `reportIssues` (`src/routes/api/public/report-issues.ts`, esquema en `src/lib/api-schemas/issue-report.ts`). El token solo existe en el servidor; la app envía tipo, gravedad, cantidad y evidencia técnica, nunca títulos de la biblioteca ni credenciales; tipos de incidencia en lista cerrada; una incidencia por tipo (deduplica comentando la abierta). Las persistentes (3 o más días) se envían solas como mucho una vez por semana. **Inactivo hasta guardar el secreto `GITHUB_ISSUES_TOKEN`** (token de GitHub con permiso solo de Issues sobre `Anippon/anime-watch-planner`); mientras tanto la app lo indica y permite compartir el informe.
+- **Trabajo en segundo plano [C]:** `expo/lib/background-sync.ts` con `expo-background-task` (WorkManager): cada ~6 h, cuando Android lo permita, actualiza emisión, retrasos y portadas en la caché pública; no toca calendario ni progreso. Límites reales: Android decide el momento (mínimo 15 min, sin hora exacta), puede aplazarlo por batería o red y no corre si el usuario fuerza el cierre de la app.
+- Navegación inferior y safe area: sin cambios funcionales; barra inferior instrumentada para el diagnóstico visual.
+
+### Fase 2 — implementado en esta intervención
+- Filtros de **género** (12 géneros con equivalencia MAL/AniList/catálogo local) y **estudio**, aplicados en SQLite antes de paginar y combinables con los existentes; en línea se envía el género a MAL/AniList y el estudio se filtra localmente. El catálogo descargado pasa a formato 3 (guarda géneros y estudios): **se reimporta una vez (~62 MB)**.
+- **Cuadrícula de notas por episodio:** modo público (encuesta de cada episodio en MyAnimeList, escala 1–5 vía Jikan, con enlace a la fuente y colores por equivalencia sobre 10) y modo «Mis notas»; gris sin datos; tocar una celda abre el episodio. La nota original MAL de la obra no se pondera ni se ajusta.
+- **Añadir al calendario desde el teléfono:** botón en la ficha de catálogo que agrega la obra y le asigna días según cupos (o banca si no hay), con Deshacer. Consultar relaciones sigue sin agregar nada.
+- Seguidores como hype inicial y votantes reales como popularidad posterior: ya estaban separados (commits anteriores); sin cambios.
+
+### Pruebas ejecutadas (26 dic, entorno Lovable; ninguna en Android)
+- `bunx vitest run`: **45/45** en 8 archivos, incluidas 13 nuevas en `src/test/catchup.test.ts` (días temporales, vista previa sin efectos, cupos 1–3 y 4, 12 por día de fin de semana, calendario real sin exceder cupos, máximo por día y orden, disponibilidad, desaparición al ver, sesiones vencidas, deshacer tras reabrir sin pisar cambios, planes inválidos, conservación de valoraciones y recordatorios).
+- `bun test` en `expo/`: **10/10** (valoraciones, caché, diagnóstico visual, conectividad).
+- `node expo/tests/catalog-local.cjs`: PASS (10 aserciones + 31.000 registros, y género/estudio); `node expo/tests/public-api.cjs`: PASS.
+- Tipos: `tsgo --noEmit` en `expo/` (nativo y web) y `oj typecheck` en la web: sin errores. `oxlint` en `expo/`: 0 avisos.
+- Quick view (Playwright, 390×844): vista previa → confirmar → plan activo; días habituales intactos en el estado guardado; grupo temporal en el calendario; deshacer tras recargar; estrellas sobre TV/Full sin solapamiento; análisis profundo y seleccionar todas; filtros de género visibles. Sin errores de página.
+- No probado: envío real a GitHub (falta el token), tarea en segundo plano, estado de red y SQLite (no existen en Quick view), reparación de imágenes y precarga contra las fuentes reales.
+
+### Limitaciones técnicas y bloqueos
+- **Widget Android: bloqueado.** Lovable no compila extensiones de app (widgets); añadir uno haría fallar la instalación. Alternativa: tarjeta «Hoy» del inicio y notificaciones.
+- **APK nuevo obligatorio:** se añadieron `expo-network`, `expo-background-task` y `expo-task-manager` (más `expo-sqlite` y `expo-file-system` de lotes anteriores). Con el APK antiguo, esas funciones aparecen como «disponible al instalar la nueva versión». Si un APK antiguo sincroniza, descarta el plan temporal (no lo conoce).
+- Galería histórica de ilustraciones, imágenes de personaje por temporada y puntuaciones públicas de otras fuentes (IMDb): sin fuente autorizada integrada; no se inventan datos.
+- El diagnóstico visual solo ve componentes instrumentados; faltan pruebas de UI automatizadas sobre compilaciones Android.
+- La versión web no muestra todavía el grupo temporal de «Ponerme al día» (sí conserva el plan).
+- `bun run lint` de la web reporta miles de avisos de formato (prettier) heredados; no afectan la compilación y no se tocaron para no ensuciar el historial.
+
+### Próximas tareas prioritarias
+1. Guardar el secreto `GITHUB_ISSUES_TOKEN` y probar un envío real.
+2. Generar APK nuevo (Install → Try on Android) y validar en el teléfono: «Ponerme al día», estrellas, diagnóstico con reparación, aviso sin conexión, precarga de fichas, reimportación del catálogo y tarea en segundo plano. Registrar aquí cada resultado con [A].
+3. Mostrar el plan temporal en la web.
+4. Instrumentar más componentes para el diagnóstico visual (chips de días, filtros del catálogo, fichas).
+5. Auditoría de fichas completas por tipo (película, OVA, ONA, especial) e imágenes por temporada correcta (caso Dragon Ball Super: Beerus).
+6. Medir rendimiento real (apertura < 1 s) y safe area en Android.

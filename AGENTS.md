@@ -31,6 +31,11 @@ use the editor.
 
 ## Project rules
 - Calendar rules live in pure modules under `src/lib/` (`schedule`, `season`, `sync`, `anilist`, `sources`, `types`) with tests in `src/test/`; UI never re-implements them. Why: web and phone must agree.
-- `expo/lib/{types,schedule,season,sync,anilist,sources}.ts` are copies of the `src/lib` files: edit `src/lib`, then re-copy. Why: Metro does not resolve files outside `expo/`.
+- `expo/lib/{types,schedule,season,sync,anilist,sources,catchup}.ts` are copies of the `src/lib` files: edit `src/lib`, then re-copy. Why: Metro does not resolve files outside `expo/`.
 - A user's whole calendar is one JSON document in `user_states.data`; the web reads it with the Cloud client (RLS), the phone only through `/api/public/state`. Why: one shape for both apps and installed builds.
 - Live data (AniList, Jikan/MAL, TVmaze, iTunes) is fetched in the browser/phone and cached on the device, never stored as the source of truth. Why: public keyless APIs, no server cost.
+- Temporary changes to the plan (catch-up sessions) live in their own field of the state document and never edit `series[].days` or quotas. Why: undo must not overwrite later edits.
+- `normalizeState` (server) and `normalize` (phone) must carry every `UserState` field; add new fields to both and to `reconcile`. Why: a dropped field is silently deleted from the account on the next sync.
+- Optional native modules on the phone load behind `requireOptionalNativeModule` in a `expo/lib` file; pure logic they need goes in a separate file with no native import so `bun test` can cover it.
+- Secrets for third-party calls stay in server routes under `src/routes/api/public/`; the phone only sends the minimal, non-personal payload.
+- After each development block, update `ROADMAP.md` (panel, per-phase breakdown, tests, commits, limits, next tasks) and commit it. Why: ChatGPT and Claude continue from it.
