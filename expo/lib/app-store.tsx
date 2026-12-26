@@ -83,6 +83,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const malRef = useRef(mal);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const running = useRef(false);
+  const ranking = useRef(false);
   const [today, setToday] = useState(() => toISO(new Date()));
   const refreshed = useRef(0);
   const disconnected = useRef(false);
@@ -243,7 +244,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const next = { ...malRef.current };
     for (const [key, item] of Object.entries(batch)) {
       const id = Number(key);
-      if ((item.checkedAt ?? item.at) >= (next[id]?.checkedAt ?? next[id]?.at ?? 0)) next[id] = item;
+      const prior=next[id];
+      if(!prior){next[id]=item;continue;}
+      const rank=item.at>=prior.at?item:prior;
+      const tracks=(item.checkedAt??0)>=(prior.checkedAt??0)?item:prior;
+      next[id]={...prior,...tracks,members:rank.members,score:rank.score,url:rank.url??tracks.url,at:rank.at};
     }
     malRef.current = next;
     setMal(next);
@@ -267,12 +272,22 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (tag !== generation.current) return;
       if (r.added.length || r.season) update((st) => applySync(st, { patches: {}, added: r.added, season: r.season }));
       if (base.films.some(f=>f.afterId===undefined && f.anilistId && r.live[f.anilistId]?.prequels?.length)) update(st=>autoConnect(st,r.live));
-      refreshed.current = Date.now();
+      // Partial responses are not treated as a fresh full update. Retry after a bounded delay.
+      const partial=!!r.warnings?.length;
+      refreshed.current = partial?Date.now()-STALE+15*60000:Date.now();
+      setSyncError(partial);
+      if(partial&&!quiet)Alert.alert("Actualización parcial",r.warnings!.join("\n"));
       liveRef.current = r.live;
       setLive(r.live);
       for (const media of Object.values(r.live)) if (media.cover) void storePoster(media.cover);
-      writeJson(K.live, { at: Date.now(), data: r.live });
-      await syncMal(stateRef.current ?? base, r.live, malRef.current, batch => {if (tag === generation.current) saveMal(batch);});
+      writeJson(K.live, { at: refreshed.current, data: r.live });
+      // The live calendar is already usable. Ranking runs separately, no music fan-out.
+      if(!ranking.current){
+        ranking.current=true;
+        void syncMal(stateRef.current ?? base, r.live, malRef.current, batch => {if (tag === generation.current) saveMal(batch);})
+          .catch(()=>{if(tag===generation.current)setSyncError(true);})
+          .finally(()=>{ranking.current=false;});
+      }
     } catch (error) {
       if (!quiet && tag === generation.current) Alert.alert("Actualización incompleta", error instanceof Error ? error.message : "Revisa tu conexión y vuelve a intentar.");
     } finally {
@@ -303,3 +318,4 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value: Store = { loadTracks, status, mode, state: owner === storageKey && mode ? state : null, ctx, today, busy, syncError, pending, diskError, update, patchSeries, toggleWatched, patchFilm, refresh, enterGuest, retry: () => setAttempt((n) => n + 1) };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
+

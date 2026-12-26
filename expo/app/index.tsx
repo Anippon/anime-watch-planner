@@ -85,13 +85,15 @@ export default function HomeScreen() {
         <View>
           <Text className="text-[22px] font-extrabold">Mi anime</Text>
           <Text className="text-[13px] font-semibold uppercase tracking-widest text-muted-foreground">
-            {store.diskError ? "No se pudo guardar en el teléfono" : store.mode === "local" ? "Solo en este teléfono" : store.pending ? "Guardado en el teléfono · pendiente de sincronizar" : store.syncError ? "Sin conexión · copia del teléfono" : store.busy ? "Actualizando…" : "Guardado en tu cuenta"}
+            {store.diskError ? "No se pudo guardar en el teléfono" : store.mode === "local" ? "Solo en este teléfono" : store.pending ? "Guardado en el teléfono · pendiente de sincronizar" : store.syncError ? "Actualización parcial · datos guardados" : store.busy ? "Actualizando…" : "Guardado en tu cuenta"}
           </Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Cuenta y ajustes" onPress={() => router.push("/cuenta")} className="min-h-[44px] justify-center rounded-control bg-secondary px-4 active:opacity-70">
           <Text className="text-[15px] font-semibold">Cuenta</Text>
         </Pressable>
       </View>
+
+      <Button variant="tinted" onPress={()=>router.push("/catalogo")}>Explorar catálogo de anime</Button>
 
       <View className="rounded-hero bg-card p-margin">
         <Text className="text-[13px] font-bold uppercase tracking-widest text-primary">Tu semana de anime</Text>
@@ -250,3 +252,4 @@ export default function HomeScreen() {
     />
   );
 }
+

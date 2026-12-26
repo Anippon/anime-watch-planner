@@ -1,9 +1,9 @@
 // Copia de src/lib/sync.ts: edita ese archivo y vuelve a copiarlo aquí.
-import { hasMusic, seasons } from "./artwork";
-import { fetchByIds, fetchSeason, searchMany } from "./anilist";
+import { seasons } from "./artwork";
+import { fetchByIds, fetchByMalIds, fetchSeason, searchMany } from "./anilist";
 import type { LiveCtx } from "./schedule";
 import { addSeason, pickMatch, targetSeason } from "./season";
-import { fetchTracks, refreshRanking } from "./sources";
+import { refreshRanking } from "./sources";
 import type { LiveInfo, MalInfo, Series, UserState } from "./types";
 
 export interface SyncResult {
@@ -12,6 +12,7 @@ export interface SyncResult {
   /** Temporada revisada en esta pasada; null si no tocaba revisar. */
   season: string | null;
   live: Record<number, LiveInfo>;
+  warnings?:string[];
 }
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(() => r(), ms));
@@ -34,14 +35,20 @@ export async function syncLive(
   ctx: LiveCtx,
   opts: { season?: boolean; onPatch?: (patches: Record<string, Partial<Series>>) => void } = {},
 ): Promise<SyncResult> {
+  const warnings:string[]=[];
   const patches: Record<string, Partial<Series>> = {};
   const need = state.series.filter(needsLink);
   for (let i = 0; i < need.length; i += 8) {
     const chunk = need.slice(i, i + 8);
-    const first = await searchMany(chunk.map((s) => s.title));
+    try {
+    const exact=chunk.filter(s=>s.malId);
+    const unlinked=chunk.filter(s=>!s.malId);
+    const exactHits=exact.length?await fetchByMalIds(exact.map(s=>s.malId!)):[];
+    const first=unlinked.length?await searchMany(unlinked.map(s=>s.title)):[];
     const found = new Map<string, LiveInfo | null>();
-    chunk.forEach((s, j) => found.set(s.id, pickMatch(s, first[j] ?? [])));
-    const retry = chunk.filter((s) => !found.get(s.id) && stripSeason(s.title) !== s.title);
+    exact.forEach(s=>found.set(s.id,exactHits.find(m=>m.malId===s.malId)??null));
+    unlinked.forEach((s,j)=>found.set(s.id,pickMatch(s,first[j]??[])));
+    const retry = unlinked.filter((s) => !found.get(s.id) && stripSeason(s.title) !== s.title);
     if (retry.length) {
       const second = await searchMany(retry.map((s) => stripSeason(s.title)));
       retry.forEach((s, j) => found.set(s.id, pickMatch(s, second[j] ?? [])));
@@ -54,6 +61,7 @@ export async function syncLive(
     Object.assign(patches, part);
     opts.onPatch?.(part); // se guarda de a tandas para no perder lo avanzado
     await sleep(1500);
+    }catch{warnings.push("No se pudieron resolver algunos identificadores.");break;}
   }
   const linked = applySync(state, { patches, added: [], season: null });
   const ids = [...new Set(linked.series.filter(s=>s.status!=="descartado").flatMap(s =>
@@ -65,52 +73,47 @@ export async function syncLive(
     return !item?.cover || item.status !== "FINISHED" ||
       Date.now() - (item.checkedAtLive ?? 0) >= 7 * 86400000;
   });
-  for (const l of await fetchByIds(due)) {
+  let refreshed:LiveInfo[]=[];
+  try{refreshed=await fetchByIds(due);}catch{warnings.push("No se pudo consultar la emisión de AniList.");}
+  if(refreshed.length<due.length&&!warnings.includes("No se pudo consultar la emisión de AniList."))warnings.push("Algunas emisiones no se actualizaron.");
+  for (const l of refreshed) {
     const old = live[l.anilistId];
     const cover = l.cover ?? old?.cover ?? null;
     const previousCovers = [...new Set([old?.cover,...(old?.previousCovers ?? [])]
       .filter((url):url is string=>!!url && url!==cover))].slice(0,5);
-    live[l.anilistId] = { ...l, cover, previousCovers, checkedAtLive:Date.now() };
+    live[l.anilistId] = { ...l, cover, previousCovers, schedule:l.schedule.length?l.schedule:(old?.schedule??[]), checkedAtLive:Date.now() };
   }
 
   const target = targetSeason(today);
   let added: Series[] = [];
   let season: string | null = null;
   if (opts.season || state.lastSeasonCheck !== target.label) {
+    try {
     const medias = await fetchSeason(target.season, target.year);
+    if(!medias.length)throw new Error("Temporada sin datos");
     const out = addSeason(linked, medias, today, { live, mal: ctx.mal });
     added = out.state.series.slice(linked.series.length);
     for (const m of medias) if (added.some((s) => s.anilistId === m.anilistId)) live[m.anilistId] = m;
     season = target.label;
+    }catch{warnings.push("La temporada no pudo actualizarse.");}
   }
-  return { patches, added, season, live };
+  return { patches, added, season, live, warnings };
 }
 
 const MAL_STALE = 3 * 86400 * 1000;
 
 /** Seguidores y canciones de MAL, de a una para no saturar el servicio. */
 export async function syncMal(state: UserState, live: Record<number, LiveInfo>, cache: Record<number, MalInfo>, onItem: (cache: Record<number, MalInfo>) => void): Promise<void> {
-  const rankedOnly = new Set<number>();
-  const wanted = state.series
-    .filter((s) => s.status !== "descartado")
-    .flatMap((s) => {
-      const id = s.malId ?? (s.anilistId != null ? live[s.anilistId]?.malId : null) ?? null;
-      if (id != null && hasMusic(s,cache[id])) rankedOnly.add(id);
-      return id != null ? [id] : [];
-    })
-    .filter((id) => rankedOnly.has(id) ? Date.now() - (cache[id]?.at ?? 0) > MAL_STALE : Date.now() - (cache[id]?.checkedAt ?? 0) > (cache[id]?.failed?.length ? 60000 : cache[id]?.tracks?.length ? MAL_STALE : 900000));
-  let failures = 0;
-  const acc = { ...cache };
-  for (const id of [...new Set(wanted)]) {
-    try {
-      const result = rankedOnly.has(id) ? await refreshRanking(id,acc[id]) : await fetchTracks(id, null, acc[id]);
-      acc[id] = result;
-      if (!rankedOnly.has(id) && result.failed?.includes("MyAnimeList")) failures++;
-      onItem({ ...acc });
-    } catch {
-      failures++;
-    }
+  // A catalog of thousands never fans out to thousands of music queries.
+  // Only the user's collection is ranked; songs load independently when opening a work.
+  const wanted = [...new Set(state.series.filter(s=>s.status!=="descartado"&&s.kind!=="liveaction")
+    .flatMap(s=>{const id=s.malId??(s.anilistId?live[s.anilistId]?.malId:null);return id?[id]:[];}))]
+    .filter(id=>Date.now()-(cache[id]?.at??0)>MAL_STALE);
+  const acc={...cache};let failures=0,consecutive=0;
+  for(const id of wanted){
+    try{acc[id]=await refreshRanking(id,acc[id]);onItem({...acc});consecutive=0;}
+    catch{failures++;if(++consecutive>=3)break;}
     await sleep(700);
   }
-  if (failures) throw new Error(`Falló la actualización de ${failures} ficha(s) de MyAnimeList. Se conservaron los datos anteriores.`);
+  if(failures)throw new Error("MAL: actualización parcial. Se conservaron los datos anteriores.");
 }

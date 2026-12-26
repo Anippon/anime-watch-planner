@@ -1,13 +1,15 @@
 import { readDisk, writeDisk } from "./profile-cache";
 import type { Series } from "./types";
 import { names } from "./names";
+import { aniQuery, JIKAN, publicJson, positiveId } from "./public-api";
+import { crossIds, formatMal, statusMal, type MalAnime } from "./catalog";
 
 type Person = { id: number; name: { full: string; native?: string }; image?: { medium?: string }; siteUrl?: string; description?: string };
 type Staff = { role: string; node: Person };
 type Pair = { node: Person; voiceActors: Person[]; role: string };
 type Link = { site: string; url: string };
 type Media = {
-  id: number; idMal?: number; title: { native?: string; romaji?: string; english?: string };
+  id: number; idMal?: number; provider?: string; title: { native?: string; romaji?: string; english?: string };
   synonyms?: string[]; description?: string; hashtag?: string; countryOfOrigin?: string;
   format?: string; duration?: number; episodes?: number; source?: string; status?: string;
   seasonYear?: number; genres?: string[]; averageScore?: number; popularity?: number;
@@ -16,38 +18,13 @@ type Media = {
   characters?: { edges: Pair[]; pageInfo: { hasNextPage: boolean } };
 };
 
-const person = "id name{full native} image{medium} siteUrl description(asHtml:false)";
-const query = `query Profile($id:Int,$mal:Int,$cast:Int!,$crew:Int!){
-  Media(id:$id,idMal:$mal,type:ANIME){
-    id idMal title{native romaji english} synonyms description(asHtml:false) hashtag countryOfOrigin
-    format duration episodes source status seasonYear genres averageScore popularity studios(isMain:true){nodes{name}}
-    externalLinks{site url}
-    characters(page:$cast,perPage:12,sort:[ROLE,ID]){pageInfo{hasNextPage} edges{
-      role node{id name{full native} image{medium} siteUrl}
-      voiceActors(language:JAPANESE){${person}}
-    }}
-    staff(page:$crew,perPage:25,sort:[RELEVANCE]){pageInfo{hasNextPage} edges{role node{${person}}}
-  }
-}`;
-
-export async function request<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 18000);
-  try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
-    if (!response.ok) throw new Error(response.status === 429 ? "Límite de consultas. Intenta en un minuto." : "Respuesta " + response.status);
-    return await response.json() as T;
-  } finally { clearTimeout(timeout); }
-}
-
-async function gql<T>(q: string, variables: Record<string, unknown>) {
-  const r = await request<{data?: T; errors?: { message: string }[]}>("https://graphql.anilist.co", {
-    method: "POST", headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ query: q, variables }),
-  });
-  if (!r.data) throw new Error(r.errors?.[0]?.message || "Sin respuesta de AniList.");
-  return r.data;
-}
+const person = "id name{full native} image{medium} siteUrl";
+const core = "id idMal title{native romaji english} synonyms description(asHtml:false) hashtag countryOfOrigin format duration episodes source status seasonYear genres averageScore popularity studios(isMain:true){nodes{name}} externalLinks{site url}";
+type Section = "all" | "info" | "cast" | "staff";
+const castFields = `characters(page:$cast,perPage:12,sort:[ROLE,ID]){pageInfo{hasNextPage} edges{role node{${person}} voiceActors(language:JAPANESE){${person}}}}`;
+const staffFields = `staff(page:$crew,perPage:25,sort:[RELEVANCE]){pageInfo{hasNextPage} edges{role node{${person}}}}`;
+export const request = publicJson;
+const gql = aniQuery;
 const norm = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 type Cached<T> = { at:number; value:T };
 const memory = new Map<string,Cached<unknown>>();
@@ -78,27 +55,86 @@ async function cached<T>(key:string, valid:(v:T, age:number)=>boolean, fetcher:(
   }
 }
 
-export function profile(s:Series,cast=1,crew=1,onOld?:(v:Media)=>void) {
-  const key = ["profile2",s.anilistId || s.malId ? "" : s.title,s.anilistId,s.malId,cast,crew].join("|");
-  return cached<Media>(key,(v,age)=>v.status==="FINISHED" && !!v.staff?.edges.length && !!v.characters?.edges.length || age<6*3600000,
-    ()=>fetchProfile(s,cast,crew),onOld);
+export function profile(s:Series,cast=1,crew=1,onOld?:(v:Media)=>void,section:Section="all") {
+  const key = ["profile3",s.anilistId || s.malId ? "" : s.title,s.anilistId,s.malId,section,section==="staff"?0:cast,section==="cast"?0:crew].join("|");
+  return cached<Media>(key,(v,age)=>{
+    const complete=section==="cast"?!!v.characters?.edges.length:section==="staff"?!!v.staff?.edges.length:!!v.title?.romaji;
+    return age<(v.status==="FINISHED"&&complete?7*DAY:6*3600000);
+  },()=>fetchProfile(s,cast,crew,section),onOld);
 }
 
-async function fetchProfile(s:Series,cast:number,crew:number):Promise<Media> {
+type MalPerson={mal_id:number;name:string;url?:string;images?:{jpg?:{image_url?:string}}};
+const malPerson = (p:MalPerson):Person => ({id:p.mal_id,name:{full:p.name},image:{medium:p.images?.jpg?.image_url},siteUrl:p.url});
+function asMedia(m:MalAnime):Media {
+  return {id:0,idMal:m.mal_id,provider:"MyAnimeList · Jikan",title:{romaji:m.title,english:m.title_english??undefined,native:m.title_japanese??undefined},
+    synonyms:m.title_synonyms,description:m.synopsis??undefined,format:formatMal(m.type)??undefined,
+    duration:Number(m.duration?.match(/\d+/)?.[0])||undefined,episodes:m.episodes??undefined,source:m.source,status:statusMal(m.status),
+    seasonYear:m.year??undefined,genres:m.genres?.map(x=>x.name),averageScore:m.score?m.score*10:undefined,popularity:m.members??undefined,
+    studios:{nodes:m.studios??[]},externalLinks:(m.external??[]).map(x=>({site:x.name,url:x.url}))};
+}
+async function malProfile(id:number,s:Series,cast:number,crew:number,section:Section):Promise<Media> {
+  const minimal:Media={id:s.anilistId??0,idMal:id,provider:"MyAnimeList · Jikan",title:{romaji:s.title},status:s.kind==="finalizado"?"FINISHED":undefined};
+  const loadInfo=async()=>{
+    const r=await request<{data:MalAnime}>(JIKAN+"/anime/"+id+"/full").catch(()=>request<{data:MalAnime}>(JIKAN+"/anime/"+id));
+    if(r.data?.mal_id!==id)throw new Error("Ficha MAL incorrecta");
+    return asMedia(r.data);
+  };
+  const loadCast=async()=>{
+    const r=await request<{data:{character:MalPerson;role:string;voice_actors:{person:MalPerson;language:string}[]}[]}>(JIKAN+"/anime/"+id+"/characters");
+    if(!Array.isArray(r.data))throw new Error("Reparto MAL incompleto");
+    return {edges:r.data.slice((cast-1)*12,cast*12).map(x=>({role:x.role.toUpperCase(),node:malPerson(x.character),
+      voiceActors:(x.voice_actors??[]).filter(v=>v.language.toLowerCase()==="japanese").map(v=>malPerson(v.person))})),
+      pageInfo:{hasNextPage:r.data.length>cast*12}};
+  };
+  const loadCrew=async()=>{
+    const r=await request<{data:{person:MalPerson;positions:string[]}[]}>(JIKAN+"/anime/"+id+"/staff");
+    if(!Array.isArray(r.data))throw new Error("Producción MAL incompleta");
+    const edges=r.data.flatMap(x=>(x.positions??[]).map(role=>({role,node:malPerson(x.person)})));
+    return {edges:edges.slice((crew-1)*25,crew*25),pageInfo:{hasNextPage:edges.length>crew*25}};
+  };
+  if(section==="cast")return {...minimal,characters:await loadCast()};
+  if(section==="staff")return {...minimal,staff:await loadCrew()};
+  if(section==="info")return loadInfo();
+  const [info,c,st]=await Promise.allSettled([loadInfo(),loadCast(),loadCrew()] as const);
+  if(info.status==="rejected"&&c.status==="rejected"&&st.status==="rejected")throw new Error("MAL no respondió");
+  return {...(info.status==="fulfilled"?info.value:minimal),characters:c.status==="fulfilled"?c.value:undefined,staff:st.status==="fulfilled"?st.value:undefined};
+}
+async function aniProfile(s:Series,cast:number,crew:number,section:Section):Promise<Media>{
   let id = s.anilistId;
   if (!id && !s.malId) {
-    const title = s.title;
-    const d = await gql<{Page:{media:Media[]}}>(`query($q:String!){ Page(perPage:8){ media(search:$q,type:ANIME,isAdult:false){id title{native romaji english} synonyms seasonYear} } }`, {q:title});
-    const possible = d.Page.media.filter(m => [...Object.values(m.title), ...(m.synonyms ?? [])].some(t => t && norm(t) === norm(title)));
-    if (possible.length !== 1 || !possible[0]) throw new Error("No hay una coincidencia única. Actualiza el calendario para vincular la temporada.");
+    const d = await gql<{Page:{media:Media[]}}>(`query($q:String!){Page(perPage:8){media(search:$q,type:ANIME,isAdult:false){id title{native romaji english} synonyms}}}`, {q:s.title});
+    const possible = (d.Page?.media??[]).filter(m => [...Object.values(m.title), ...(m.synonyms ?? [])].some(t => t && norm(t) === norm(s.title)));
+    if (possible.length !== 1) throw new Error("No hay coincidencia única para esta temporada.");
     id = possible[0].id;
   }
-  const data = await gql<{Media:Media}>(query, { ...(id ? {id} : {mal:s.malId}), cast, crew });
-  if (!data.Media) throw new Error("Serie no encontrada en AniList.");
-  if (!data.Media.characters || !data.Media.staff) throw new Error("AniList devolvió una ficha incompleta. Intenta otra vez.");
-  return data.Media;
+  const useCast=section==="all"||section==="cast",useCrew=section==="all"||section==="staff";
+  const q=`query($id:Int,$mal:Int${useCast?",$cast:Int!":""}${useCrew?",$crew:Int!":""}){Media(id:$id,idMal:$mal,type:ANIME){${section==="cast"||section==="staff"?"id idMal title{romaji} status":core} ${useCast?castFields:""} ${useCrew?staffFields:""}}}`;
+  const data = await gql<{Media:Media|null}>(q,{...(id?{id}:{mal:s.malId}),...(useCast?{cast}:{}),...(useCrew?{crew}:{})});
+  if (!data.Media || (s.malId&&data.Media.idMal!==s.malId) || (id&&data.Media.id!==id)) throw new Error("No coincide la ficha AniList.");
+  if(section==="cast"&&!data.Media.characters||section==="staff"&&!data.Media.staff)throw new Error("Sección no disponible en AniList");
+  return {...data.Media,provider:"AniList"};
 }
-
+async function kitsuProfile(s:Series):Promise<Media>{
+  const ids=await crossIds(s);
+  if(!positiveId(ids.kitsu))throw new Error("Sin identificador Kitsu");
+  const r=await request<{data:{id:string;attributes:{canonicalTitle?:string;titles?:Record<string,string>;synopsis?:string;description?:string;episodeCount?:number;episodeLength?:number;startDate?:string;subtype?:string;status?:string}}}>("https://kitsu.app/api/edge/anime/"+ids.kitsu,{headers:{Accept:"application/vnd.api+json"}});
+  if(Number(r.data?.id)!==ids.kitsu)throw new Error("Kitsu no coincide");
+  const a=r.data.attributes;
+  return {id:ids.anilist??s.anilistId??0,idMal:ids.myanimelist??s.malId??undefined,provider:"Kitsu",title:{romaji:a.titles?.en_jp??a.canonicalTitle??s.title,english:a.titles?.en,native:a.titles?.ja_jp},
+    description:a.synopsis??a.description,episodes:a.episodeCount,duration:a.episodeLength,format:formatMal(a.subtype)??undefined,
+    status:a.status==="finished"?"FINISHED":a.status==="current"?"RELEASING":undefined,seasonYear:Number(a.startDate?.slice(0,4))||undefined};
+}
+async function fetchProfile(s:Series,cast:number,crew:number,section:Section):Promise<Media> {
+  // If MAL is known, independent endpoints let one missing section fail without hiding the rest.
+  if(s.malId)try{return await malProfile(s.malId,s,cast,crew,section);}catch{/* another provider */}
+  try{return await aniProfile(s,cast,crew,section);}catch(e){
+    if(!s.malId && s.anilistId){
+      try{const x=await crossIds(s);if(positiveId(x.myanimelist))return await malProfile(x.myanimelist,s,cast,crew,section);}catch{/* fall through */}
+    }
+    if(section==="info"||section==="all")try{return await kitsuProfile(s);}catch{/* fall through */}
+    throw new Error("No se pudo consultar esta sección. Reintenta; las otras secciones siguen disponibles.");
+  }
+}
 export function social(person: Person) {
   if (person.name.native?.replace(/\s/g,"") === "石見舞菜香") return ["https://x.com/_manaka_430"];
   const matches = person.description?.match(/https?:\/\/(?:www\.)?(?:twitter\.com|x\.com|instagram\.com)\/[a-z0-9_.]+/gi) ?? [];
@@ -143,14 +179,14 @@ const base = "https://api.jikan.moe/v4/anime/";
 type Page = { items:Episode[]; page:number; last:number };
 export function episodes(id:number, page=1, done=false, onOld?:(v:Page)=>void) {
   return cached<Page>("aired2:"+id+":"+page,
-    (p,age)=> (done && p.items.length>0 && p.items.every(e=>!!e.title)) || age<6*3600000,
+    (p,age)=> (done && p.items.length>0 && p.items.every(e=>!!e.title) && age<7*DAY) || age<6*3600000,
     async()=>{
       const res = await request<{data:Episode[]; pagination:{last_visible_page:number}}>(base+id+"/episodes?page="+page);
-      return { items:res.data.filter(e=>e.aired && Date.parse(e.aired)<=Date.now()).reverse(),page,last:res.pagination.last_visible_page||1 };
+      return { items:res.data.filter(e=>e.aired ? Date.parse(e.aired)<=Date.now() : done).reverse(),page,last:res.pagination.last_visible_page||1 };
     },onOld);
 }
 export function episodeDetail(id:number,ep:number) {
-  return cached<Episode>("ep2:"+id+":"+ep,(e,age)=>!!e.synopsis || age<DAY,async()=>{
+  return cached<Episode>("ep2:"+id+":"+ep,(e,age)=>age<(e.synopsis?7*DAY:DAY),async()=>{
     const r = await request<{data:Episode}>(base+id+"/episodes/"+ep);
     return r.data;
   });
@@ -172,3 +208,4 @@ export function relatedWorks(id:number) {
     return data.Media.relations.edges.filter(x=>x.node?.type==="ANIME" && !x.node.isAdult && x.node.status!=="CANCELLED" && x.node.format!=="MUSIC");
   });
 }
+

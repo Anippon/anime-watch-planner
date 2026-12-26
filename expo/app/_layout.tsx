@@ -93,6 +93,8 @@ export default function RootLayout() {
                       <Stack screenOptions={{ headerShown: false, ...platformStackOptions }}>
                         <Stack.Screen name="index" />
                         <Stack.Screen name="serie/[id]" options={{ headerShown: true, title: "Ficha", headerBackTitle: "Calendario" }} />
+                        <Stack.Screen name="catalogo" options={{ headerShown: true, title: "Catálogo de anime" }} />
+                        <Stack.Screen name="obra/[key]" options={{ headerShown: true, title: "Ficha de anime" }} />
                         <Stack.Screen name="cuenta" options={{ headerShown: true, title: "Cuenta y ajustes", headerBackTitle: "Calendario" }} />
                       </Stack>
                     </ExpandHost>
@@ -107,3 +109,4 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 }
+

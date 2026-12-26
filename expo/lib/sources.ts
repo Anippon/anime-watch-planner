@@ -1,5 +1,7 @@
 // Copia de src/lib/sources.ts: edita ese archivo y vuelve a copiarlo aquí.
 import type { MalInfo, Theme } from "./types";
+import { publicJson, JIKAN } from "./public-api";
+import { crossIds, fetchAniWork } from "./catalog";
 
 const DAY_INDEX: Record<string, number> = { Monday: 0, Tuesday: 1, Wednesday: 2, Thursday: 3, Friday: 4, Saturday: 5, Sunday: 6 };
 const CHANNEL: Record<string, string> = {
@@ -106,11 +108,8 @@ export async function searchMovies(q: string): Promise<MovieHit[]> {
 
 /** Seguidores, nota y canciones desde MyAnimeList (Jikan). */
 export async function fetchMal(malId: number): Promise<MalInfo> {
-  const res = await timedFetch(`https://api.jikan.moe/v4/anime/${malId}/full`);
-  if (!res.ok) throw new Error(`MAL respondió ${res.status}`);
-  const { data } = (await res.json()) as {
-    data: { members?: number | null; score?: number | null; url?: string | null; theme?: { openings?: string[]; endings?: string[] } };
-  };
+  const {data}=await publicJson<{data:{members?:number|null;score?:number|null;url?:string|null;theme?:{openings?:string[];endings?:string[]}}}>(JIKAN+"/anime/"+malId+"/full");
+  if(!data)throw new Error("MAL devolvió datos incompletos");
   return {
     members: data.members ?? null,
     score: data.score ?? null,
@@ -130,20 +129,10 @@ export function parseTheme(raw: string): { title: string; artist: string } {
   return { title: raw.replace(/^\d+:\s*/, ""), artist: "" };
 }
 
-async function timedFetch(url: string) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
-  try {
-    return await fetch(url, { signal: controller.signal });
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 function jikanTracks(m: MalInfo): Theme[] {
   return [m.openings, m.endings].flatMap((list, index) => list.map((raw, i) => ({
     kind: (index ? "ED" : "OP") + (list.length > 1 ? " " + (i + 1) : ""),
-    ...parseTheme(raw), season: null, tvUrl: null, fullUrl: null, sources: { MyAnimeList: m.at },
+    ...parseTheme(raw), season: null, tvUrl: null, fullUrl: null, sources: { MyAnimeList: m.checkedAt??Date.now() },
   })));
 }
 
@@ -151,11 +140,14 @@ const clean = (s: string) => s.normalize("NFKD").toLowerCase().replace(/[^\p{L}\
 export function combineTracks(first: Theme[], rest: Theme[]): Theme[] {
   const out = [...first];
   for (const t of rest) {
+    const sequence=(k:string)=>k.slice(0,2).toUpperCase()+String(Number(k.match(/\d+/)?.[0]??1));
+    const japanese=(v:string)=>/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(v);
     const match = out.findIndex((x) => x.kind.slice(0, 2) === t.kind.slice(0, 2)
-      && clean(x.title) === clean(t.title) && (!x.artist || !t.artist || clean(x.artist) === clean(t.artist)));
+      && ((clean(x.title) === clean(t.title) && (!x.artist || !t.artist || clean(x.artist) === clean(t.artist))) ||
+      (sequence(x.kind)===sequence(t.kind)&&x.artist&&t.artist&&clean(x.artist)===clean(t.artist)&&japanese(x.title)!==japanese(t.title))));
     const prev = out[match];
     if (!prev) out.push(t);
-    else out[match] = { ...prev, artist: prev.artist || t.artist, tvUrl: prev.tvUrl || t.tvUrl,
+    else out[match] = { ...prev, title:japanese(prev.title)&&!japanese(t.title)?t.title:prev.title, artist: prev.artist || t.artist, tvUrl: prev.tvUrl || t.tvUrl,
       fullUrl: prev.fullUrl || t.fullUrl, sources: { ...t.sources, ...prev.sources } };
   }
   return out;
@@ -166,7 +158,7 @@ export function savedTracks(m?: MalInfo): Theme[] {
 }
 
 interface AnimeEntry {
-  slug: string;
+  slug: string; resources?: {site:string;external_id:number|string}[];
   animethemes: { type: string; slug?: string; sequence?: number;
     song?: { title?: string; artists?: { name: string }[] } }[];
 }
@@ -174,19 +166,20 @@ interface AnimeEntry {
 async function animeTracks(mal: number | null, ani: number | null) {
   const query = new URLSearchParams({
     "filter[has]": "resources", "filter[site]": mal ? "MyAnimeList" : "AniList",
-    "filter[external_id]": String(mal ?? ani), include: "animethemes.song.artists",
+    "filter[external_id]": String(mal ?? ani), include: "animethemes.song.artists,resources",
   });
-  const res = await timedFetch("https://api.animethemes.moe/anime?" + query.toString());
-  if (!res.ok) throw new Error("AnimeThemes " + res.status);
-  const { anime } = await res.json() as { anime: AnimeEntry[] };
-  if (!Array.isArray(anime) || anime.length > 1) throw new Error("Respuesta ambigua");
+  const {anime}=await publicJson<{anime:AnimeEntry[]}>("https://api.animethemes.moe/anime?"+query.toString());
+  if(!Array.isArray(anime))throw new Error("Respuesta AnimeThemes incompleta");
+  const site=mal?"myanimelist":"anilist";
+  const matches=anime.filter(a=>a.resources?.some(r=>r.site.toLowerCase()===site&&String(r.external_id)===String(mal??ani)));
+  if(matches.length>1 || (anime.length>0&&!matches.length))throw new Error("AnimeThemes: identificador no coincide");
   const at = Date.now();
   const tracks: Theme[] = [];
-  for (const a of anime) for (const t of a.animethemes) {
+  for (const a of matches) for (const t of a.animethemes??[]) {
     if (!t.song?.title || !["OP", "ED"].includes(t.type)) continue;
     tracks.push({ title: t.song.title, artist: (t.song.artists ?? []).map(x => x.name).join(", "),
       kind: t.type + (t.sequence ? " " + t.sequence : ""), season: null, fullUrl: null,
-      tvUrl: a.slug && t.slug ? "https://animethemes.moe/anime/" + encodeURIComponent(a.slug) + "/" + encodeURIComponent(t.slug) : null,
+      tvUrl: null,
       sources: { AnimeThemes: at } });
   }
   return { tracks, at };
@@ -198,30 +191,42 @@ export function fetchTracks(mal: number | null, ani: number | null, old?: MalInf
   if (!key) return Promise.reject(new Error("Sin identificador"));
   const running = pending.get(key);
   if (running) return running;
-  const task = Promise.allSettled([animeTracks(mal, ani), mal ? fetchMal(mal) : Promise.resolve(null)] as const)
-    .then(([a, j]) => {
-      const failed: string[] = [];
-      if (a.status === "rejected") failed.push("AnimeThemes");
-      if (j.status === "rejected") failed.push("MyAnimeList");
-      const data = j.status === "fulfilled" ? j.value : null;
-      const at = a.status === "fulfilled" ? a.value : null;
-      const tracks = combineTracks([], at?.tracks ?? []);
-      const merged = combineTracks(tracks, data ? jikanTracks(data) : []);
-      return {
-        ...(data ?? old ?? { members: null, score: null, url: null, at: 0, openings: [], endings: [] }),
-        tracks: combineTracks(merged, savedTracks(old)), failed, checkedAt: Date.now(),
-        animeThemesAt: at?.at ?? old?.animeThemesAt,
-      };
-    }).finally(() => pending.delete(key));
+  const task = (async()=>{
+    let resolvedMal=mal;
+    const a=animeTracks(mal,ani);
+    // Start the independent music queries concurrently; attach rejection handlers immediately.
+    const j=(async()=>{
+      if(!resolvedMal&&ani){
+        try{resolvedMal=(await crossIds({malId:null,anilistId:ani})).myanimelist??null;}catch{/* no mapping */}
+        if(!resolvedMal)try{resolvedMal=(await fetchAniWork({malId:null,anilistId:ani})).malId;}catch{/* no MAL ID */}
+      }
+      if(!resolvedMal)return null;
+      try {
+        const r=await publicJson<{data:{openings:string[];endings:string[]}}>(JIKAN+"/anime/"+resolvedMal+"/themes");
+        if(!r.data)throw new Error("Temas MAL incompletos");
+        return {...(old??{members:null,score:null,url:"https://myanimelist.net/anime/"+resolvedMal,at:0}),openings:r.data.openings??[],endings:r.data.endings??[]};
+      }catch{return fetchMal(resolvedMal);}
+    })();
+    const [ar,jr]=await Promise.allSettled([a,j] as const);
+    const failed:string[]=[];
+    if(ar.status==="rejected")failed.push("AnimeThemes");
+    if(jr.status==="rejected"||!resolvedMal)failed.push("MyAnimeList");
+    const data=jr.status==="fulfilled"?jr.value:null;
+    const at=ar.status==="fulfilled"?ar.value:null;
+    // Prefer the MAL romanized title when known, while preserving verified links.
+    const merged=combineTracks(data?jikanTracks(data):[],at?.tracks??[]);
+    return {...(data??old??{members:null,score:null,url:null,at:0,openings:[],endings:[]}),
+      tracks:combineTracks(merged,savedTracks(old)),failed,checkedAt:Date.now(),animeThemesAt:at?.at??old?.animeThemesAt};
+  })().finally(()=>pending.delete(key));
   pending.set(key, task);
   return task;
 }
 
 /** El endpoint básico no solicita la ficha ampliada de canciones. */
 export async function refreshRanking(id:number, old?:MalInfo):Promise<MalInfo> {
-  const res = await timedFetch("https://api.jikan.moe/v4/anime/"+id);
-  if (!res.ok) throw new Error("MAL respondió "+res.status);
-  const {data} = await res.json() as { data: Pick<MalInfo,"members"|"score"|"url"> };
+  const {data}=await publicJson<{data:Pick<MalInfo,"members"|"score"|"url">}>(JIKAN+"/anime/"+id);
+  if(!data)throw new Error("Ranking MAL incompleto");
   return { openings:[], endings:[], ...old, members:data.members ?? old?.members ?? null,
     score:data.score ?? old?.score ?? null, url:data.url ?? old?.url ?? null, at:Date.now() };
 }
+

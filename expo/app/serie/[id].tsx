@@ -1,6 +1,8 @@
+import { AiringCountdown } from "@/components/app/AiringCountdown";
+import { editorialSynopsis } from "@/lib/catalog";
 import { asSeries } from "@/lib/franchise";
 import { Connections } from "@/components/app/Connections";
-import { hasMusic, seasonFor, seasonMedia } from "@/lib/artwork";
+import { hasMusic, seasonFor, seasonMedia, seasons } from "@/lib/artwork";
 import { AnimeProfile } from "@/components/app/AnimeProfile";
 import { replacement, changeSlot } from "@/lib/replacement";
 import { displayTracks } from "@/lib/credits";
@@ -37,20 +39,26 @@ export default function SeriesScreen() {
   const s = useMemo(()=>film && state ? asSeries(film,state,ctx.live) : state?.series.find(x=>x.id===id),[film,state,ctx.live,id]);
   const [selectedPart,selectPart] = useState<number>();
   const [artIndex,selectArt] = useState(0);
-  const ani = s?.anilistId ?? null;
-  const malId = s?.malId ?? (ani ? ctx.live[ani]?.malId : null) ?? null;
+  const watched=state?.watched[s?.id??""]??[];
+  const requestedEpisode=Number(ep)||Math.max(0,...watched)+1;
+  const partIndex=selectedPart??(s?seasonFor(s,requestedEpisode):0);
+  const seasonPart=s?seasons(s)[partIndex]:undefined;
+  const ani = seasonPart?.anilistId ?? s?.anilistId ?? null;
+  const malId = seasonPart?.malId ?? (ani ? ctx.live[ani]?.malId : null) ?? s?.malId ?? null;
   const key = malId ?? -(ani ?? 0);
   const songs = ctx.mal[key];
   const [rating, setRating] = useState(false);
-  const [retrying, setRetrying] = useState(false);
+  const [loadingKeys,setLoadingKeys]=useState<Record<number,boolean>>({});
+  const retrying=!!loadingKeys[key];
   const retrySongs = async () => {
-    setRetrying(true);
-    try { await loadTracks(malId, ani); } finally { setRetrying(false); }
+    if(!key||retrying)return;
+    setLoadingKeys(prev=>({...prev,[key]:true}));
+    try { await loadTracks(malId, ani); } catch { toast.show({message:"No se pudieron consultar canciones. Reintenta."}); } finally { setLoadingKeys(prev=>({...prev,[key]:false})); }
   };
   const needsSongs = !!s && !!key && s.kind !== "liveaction";
-  const stale = !!s && !hasMusic(s,songs) && Date.now() - (songs?.checkedAt ?? 0) > (songs?.failed?.length ? 60000 : savedTracks(songs).length ? 86400000 : 900000);
+  const stale = !!s && !hasMusic(s,songs) && !savedTracks(songs).length && Date.now() - (songs?.checkedAt ?? 0) > (songs?.failed?.length ? 60000 : savedTracks(songs).length ? 86400000 : 900000);
   useEffect(() => {
-    if (needsSongs && stale) void loadTracks(malId, ani);
+    if (needsSongs && stale) void retrySongs();
   }, [needsSongs, stale, loadTracks, malId, ani]);
   if (!state || !s)
     return (
@@ -59,10 +67,7 @@ export default function SeriesScreen() {
       </View>
     );
   const baseLive = liveOf(s, ctx);
-  const watchedEps = state.watched[s.id] ?? [];
-  const progress = Math.max(0,...watchedEps)+1;
-  const episode = Number(ep) || progress;
-  const part = selectedPart ?? seasonFor(s,episode);
+  const part = partIndex;
   const live = seasonMedia(s,ctx.live,part) ?? (part === 0 ? baseLive : undefined);
   const posters = [...new Set([live?.cover,...(live?.previousCovers ?? []),part===0 ? s.cover : null].filter((u):u is string=>!!u))];
   const picture = posters[artIndex] ?? posters[0] ?? null;
@@ -70,6 +75,8 @@ export default function SeriesScreen() {
   const mal = part === 0 ? malOf(s, ctx) : live?.malId ? ctx.mal[live.malId] : undefined;
   const hype = hypeOf(s, ctx);
   const info = episodeFor(s, today, baseLive);
+  const upcoming=live?.schedule.find(e=>e.at>Date.now()/1000);
+  const synopsisEs=editorialSynopsis(malId);
   const total = s.totalEpisodes ?? live?.episodes ?? null;
   const week = weekStart(today);
   const hasDelay = s.delays.includes(week);
@@ -107,7 +114,7 @@ export default function SeriesScreen() {
         </View>
       </View>
 
-      <Connections key={s.id+"-"+part} s={s} ani={live?.anilistId ?? s.anilistId}/>
+      <Connections key={s.id+"-"+part} s={{...s,malId}} ani={ani}/>
       {!film && <View className="rounded-card bg-card p-inset">
         <Text className={info?.delayed ? "text-[17px] font-bold text-amber-300 dark:text-amber-300" : "text-[17px] font-bold text-primary"}>
           {!info ? (s.status === "plan" ? "Hoy no toca (sin estrenar o terminada)" : "Fuera del calendario") : info.delayed ? `Retrasado esta semana${info.nextAir ? ` · vuelve el ${shortDate(info.nextAir)}` : ""}` : `Episodio ${info.ep} · ${info.estimated ? "previsto" : "confirmado por emisión"}`}
@@ -120,6 +127,7 @@ export default function SeriesScreen() {
         ) : null}
       </View>}
 
+      {s.kind==="simulcast" && upcoming?<AiringCountdown {...upcoming}/>:null}
       <View className="flex-row flex-wrap gap-stack">
         {streamLinks(s, live).map((l) => (
           <Pressable key={l.site} accessibilityRole="link" onPress={() => void Linking.openURL(l.url)} className="min-h-[48px] items-center justify-center rounded-control bg-primary px-4 active:opacity-80">
@@ -138,20 +146,20 @@ export default function SeriesScreen() {
         <Fact label="Seguidores" value={`${fmt(hype.value)} ${hype.source}`} />
         <Fact label="Nota" value={mal?.score ? `${mal.score} MAL` : live?.score ? `${live.score}/100` : "—"} />
       </View>
-      {live?.synopsis ? (
+      {synopsisEs || live?.synopsis ? (
         <View className="gap-item">
           <Text className="text-lg font-bold">Sinopsis</Text>
-          <Text className="text-[15px] leading-6">{live.synopsis}</Text>
+          <Text className="text-[12px] text-muted-foreground">{synopsisEs?"Resumen en español":"Texto original de la fuente"}</Text><Text className="text-[15px] leading-6">{synopsisEs??live?.synopsis}</Text>
         </View>
       ) : null}
       {live?.genres.length ? <Text className="text-[15px] text-muted-foreground">{live.genres.join(" · ")}</Text> : null}
       {posters.length > 1 ? <Button variant="tinted" onPress={()=>selectArt(i=>(i+1)%posters.length)}>{"Portada "+(artIndex+1)+" de "+posters.length+" · Ver otra"}</Button> : null}
-      {s.kind !== "liveaction" ? <AnimeProfile season={part} choose={chooseSeason} key={s.id} s={s} fallbackMal={live?.malId} hasSynopsis={!!live?.synopsis}/> : null}
+      {s.kind !== "liveaction" ? <AnimeProfile season={part} choose={chooseSeason} key={s.id} s={s} fallbackMal={live?.malId} hasSynopsis={!!(synopsisEs||live?.synopsis)}/> : null}
       {s.notes ? <Text className="text-[15px] text-muted-foreground">{s.notes}</Text> : null}
 
       <View className="gap-stack">
         <Text className="text-[17px] font-bold">Opening / ending</Text>
-        {needsSongs && (stale || retrying) ? (
+        {needsSongs && retrying ? (
           <Text>Cargando canciones…</Text>
         ) : needsSongs && songs?.failed?.length ? (
           <Pressable accessibilityRole="button" onPress={() => void retrySongs()} className="p-item">
@@ -160,7 +168,7 @@ export default function SeriesScreen() {
         ) : !themes.length ? (
           <Text>{needsSongs ? "Las fuentes consultadas no devolvieron canciones." : "Falta vincular esta serie con MAL o AniList."}</Text>
         ) : null}
-        {needsSongs && !stale && !retrying && !songs?.failed?.length ? (
+        {needsSongs && !retrying && !songs?.failed?.length ? (
           <Pressable accessibilityRole="button" className="p-item" onPress={() => void retrySongs()}>
             <Text className="text-primary">Actualizar canciones</Text>
           </Pressable>
@@ -174,10 +182,10 @@ export default function SeriesScreen() {
               <Text className="text-[13px] text-muted-foreground">{[t.artist, t.season, Object.keys(t.sources ?? {}).join(" + ")].filter(Boolean).join(" · ")}</Text>
             </View>
             <Pressable accessibilityRole="link" accessibilityLabel={`${t.kind} ${t.title}: versión TV`} className={small} onPress={() => void Linking.openURL(t.tvUrl ?? youtubeSearch(`${s.title} ${t.kind} ${t.title} ${t.artist} TV size`))}>
-              <Text className="text-[13px] font-bold">TV</Text>
+              <Text className="text-[13px] font-bold">{t.tvUrl?"TV":"Buscar TV"}</Text>
             </Pressable>
             <Pressable accessibilityRole="link" accessibilityLabel={`${t.kind} ${t.title}: versión completa`} className={small} onPress={() => void Linking.openURL(t.fullUrl ?? youtubeSearch(`${t.title} ${t.artist} full`))}>
-              <Text className="text-[13px] font-bold">Full</Text>
+              <Text className="text-[13px] font-bold">{t.fullUrl?"Full":"Buscar Full"}</Text>
             </Pressable>
           </View>
         ))}
@@ -196,3 +204,4 @@ export default function SeriesScreen() {
     </ScrollView>
   );
 }
+

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { addWork, extraType, filmProgress, findWork, linksFor, potentialParents } from "@/lib/franchise";
-import { relatedWorks, type Relation } from "@/lib/profile";
+import { filmProgress, linksFor, potentialParents } from "@/lib/franchise";
+import { catalogRelations, relationLabel, workKey, type WorkRelation } from "@/lib/catalog";
 import { linkedFridays, FILM_LABEL } from "@/lib/schedule";
 import { useStore } from "@/lib/app-store";
 import type { Series } from "@/lib/types";
@@ -12,24 +12,26 @@ const Note=({children}:{children:ReactNode})=><Text className="text-[14px]">{chi
 const Action=({label,tap}:{label:string;tap:()=>void})=><Pressable accessibilityRole="button" className="rounded-control bg-secondary p-item" onPress={tap}><Text className="font-semibold text-primary">{label}</Text></Pressable>;
 
 export function Connections({s,ani}:{s:Series;ani?:number|null}) {
-  const {state,ctx,update,today,patchFilm}=useStore();
+  const {state,ctx,today,patchFilm}=useStore();
   const router=useRouter();
   const go=(id:string)=>router.push(`/serie/${id}`);
-  const [rows,setRows]=useState<Relation[]>([]);
+  const [rows,setRows]=useState<WorkRelation[]>([]);
   const [message,setMessage]=useState("");
   const [editing,edit]=useState(false);
+  const [busy,setBusy]=useState(false);
   if(!state) return null;
   const film=state.films.find(f=>f.id===s.id);
   const dates=linkedFridays(state,ctx,today);
   const related=linksFor(state,s.id);
   const load=async()=>{
-    if(!ani) return;
-    setMessage("Consultando AniList…");
+    if((!ani&&!s.malId)||busy) return;
+    setBusy(true);setMessage("Consultando obras relacionadas…");
     try{
-      const result=(await relatedWorks(ani)).filter(r=>findWork(state,r.node.id)?.id!==s.id);
+      const result=await catalogRelations({anilistId:ani??s.anilistId,malId:s.malId});
       setRows(result);
-      setMessage(result.length ? "Elige solo las obras que quieras añadir. Las series van a la banca y los extras al viernes posterior." : "Sin otras obras vinculadas en AniList.");
-    }catch{setMessage("No se pudo consultar AniList. Vuelve a intentar.");}
+      setMessage(result.length ? "" : "No hay relaciones registradas en la fuente consultada.");
+    }catch{setMessage("No se pudieron consultar las relaciones. Reintenta.");}
+    finally{setBusy(false);}
   };
   const count = s.totalEpisodes ?? 1;
   const parent=film?.afterId ?? s.relatedTo;
@@ -49,7 +51,7 @@ export function Connections({s,ani}:{s:Series;ani?:number|null}) {
       </>}
     </>}
     {!film && <>
-      <Action label={editing?"Cerrar colección":"Vincular una obra de mi colección"} tap={()=>edit(!editing)}/>
+      <Action label={editing?"Cerrar colección":"Editar vínculos de mi calendario"} tap={()=>edit(!editing)}/>
       {editing && state.films.map(x=><Action key={x.id}
         label={x.title+(x.afterId===s.id?" · Quitar vínculo":x.afterId?" · Cambiar vínculo":" · Ver después")}
         tap={()=>{patchFilm(x.id,{afterId:x.afterId===s.id ? null : s.id});edit(false);}}/>)}
@@ -59,17 +61,11 @@ export function Connections({s,ani}:{s:Series;ani?:number|null}) {
       const status="kind" in x ? (x.finishedOn ? " · Completada" : "") : x.watched ? " · Vista" : dates.has(x.id)?" · "+dates.get(x.id):"";
       return <Action key={x.id} label={label+" · "+x.title+status+" ›"} tap={()=>go(x.id)}/>;
     })}
-    {ani ? <Action label="Explorar obras relacionadas" tap={()=>void load()}/> : null}
+    <Note>Obras de la franquicia · consulta independiente del calendario</Note>
+    {ani || s.malId ? <Action label={busy?"Consultando…":"Consultar obras relacionadas"} tap={()=>void load()}/> : null}
     {message ? <Note>{message}</Note>:null}
-    {rows.map(r=>{
-      const n=r.node, current=findWork(state,n.id);
-      const type=extraType(n.format);
-      const title=n.title.english || n.title.romaji || "Título por confirmar";
-      const label=current ? "Abrir" : type ? "Añadir después · "+FILM_LABEL[type] : "Añadir a banca";
-      return <Action key={n.id} label={label+" · "+title+" ("+r.relationType+")"} tap={()=>{
-        if(current) go(current.id);
-        else update(st=>addWork(st,s.id,r));
-      }}/>;
-    })}
+    {rows.map(r=><Action key={workKey(r.work)+"|"+r.relation} label={relationLabel(r.relation)+" · "+r.work.title+" ›"}
+      tap={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(r.work),title:r.work.title}})}/>)}
   </Box>;
 }
+

@@ -1,0 +1,100 @@
+import { useEffect,useMemo,useState } from "react";
+import { Linking,Pressable,ScrollView,View } from "react-native";
+import { AiringCountdown } from "@/components/app/AiringCountdown";
+import { useLocalSearchParams,useRouter } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { catalogWork, fetchAniWork, catalogRelations, crossIds, fromWorkKey, workKey, editorialSynopsis, relationLabel, findCatalogWork, addCatalogWork, type Work, type WorkRelation } from "@/lib/catalog";
+import { blankSeries } from "@/lib/season";
+import { useStore } from "@/lib/app-store";
+import { Cover } from "@/components/app/parts";
+import { AnimeProfile } from "@/components/app/AnimeProfile";
+import { Text } from "@/components/ui/Text";
+import { Button } from "@/components/ui/Button";
+import { savedTracks } from "@/lib/sources";
+import { youtubeSearch } from "@/lib/schedule";
+
+export default function WorkScreen(){
+  const params=useLocalSearchParams<{key:string;title?:string}>(),router=useRouter(),insets=useSafeAreaInsets();
+  const ids=useMemo(()=>fromWorkKey(params.key??""),[params.key]),{state,update,ctx,loadTracks}=useStore();
+  const [work,setWork]=useState<Work>(),[error,setError]=useState(""),[attempt,setAttempt]=useState(0);
+  const [relations,setRelations]=useState<WorkRelation[]>([]),[relState,setRelState]=useState<"idle"|"loading"|"ready"|"error">("idle");
+  const [musicBusy,setMusicBusy]=useState(false),[musicError,setMusicError]=useState(false);
+  const [lastAiringCheck,setLastAiringCheck]=useState<number>();
+  useEffect(()=>{
+    let active=true;
+    setWork(undefined);setError("");setRelations([]);setRelState("idle");setLastAiringCheck(undefined);
+    if(!ids){setError("Identificador inválido.");return;}
+    void catalogWork(ids,attempt>0).then(w=>{
+      if(!active)return;
+      setWork(w);
+      // IDs are never inferred from titles. AniList gives the timestamp for the exact MAL ID.
+      void crossIds(w).then(x=>{
+        if(active)setWork(prev=>prev?{...prev,malId:prev.malId??x.myanimelist??null,anilistId:prev.anilistId??x.anilist??null}:prev);
+      }).catch(()=>{});
+      if(w.status!=="FINISHED")void fetchAniWork(w).then(a=>{
+        if(active){setWork(prev=>prev?{...prev,anilistId:a.anilistId,malId:prev.malId??a.malId,nextAiring:a.nextAiring}:prev);setLastAiringCheck(Date.now());}
+      }).catch(()=>{});
+    }).catch(()=>{if(active)setError("No se pudo cargar esta obra. Reintenta.");});
+    return()=>{active=false;};
+  },[ids,attempt]);
+  const rel=async()=>{
+    if(!work||relState==="loading")return;
+    setRelState("loading");
+    try{setRelations(await catalogRelations(work));setRelState("ready");}catch{setRelState("error");}
+  };
+  const music=async()=>{
+    if(!work||musicBusy)return;
+    setMusicBusy(true);setMusicError(false);
+    try{await loadTracks(work.malId,work.anilistId);}catch{setMusicError(true);}finally{setMusicBusy(false);}
+  };
+  const series=useMemo(()=>work?{...blankSeries(work.title,work.status==="FINISHED"?"finalizado":"simulcast"),id:workKey(work),anilistId:work.anilistId,malId:work.malId,cover:work.cover,totalEpisodes:work.episodes}:undefined,[work]);
+  const musicInfo=work?ctx.mal[work.malId??-(work.anilistId??0)]:undefined;
+  const songs=savedTracks(musicInfo);
+  if(!work||!series)return <View className="flex-1 justify-center gap-stack bg-background p-margin">
+    <Text className="font-bold">{params.title??"Ficha de anime"}</Text>
+    <Text>{error||"Consultando ficha…"}</Text>
+    {error?<Button onPress={()=>setAttempt(n=>n+1)}>Reintentar</Button>:null}
+  </View>;
+  const existing=state?findCatalogWork(state,work):undefined;
+  return <ScrollView className="flex-1 bg-background" contentContainerStyle={{padding:16,paddingBottom:insets.bottom+24,gap:16}}>
+    <View className="flex-row gap-item">
+      <Cover src={work.cover} title={work.title} className="h-[150px] w-[104px]"/>
+      <View className="flex-1 gap-inline">
+        <Text className="text-[22px] font-extrabold">{work.romaji??work.title}</Text>
+        {work.romaji&&work.title!==work.romaji?<Text>{work.title}</Text>:null}
+        <Text className="text-muted-foreground">{[work.format,work.startDate,work.episodes&&work.episodes+" episodios"].filter(Boolean).join(" · ")}</Text>
+        <Text className="text-muted-foreground">{work.status==="FINISHED"?"Finalizado":work.status==="RELEASING"?"En emisión":work.status==="NOT_YET_RELEASED"?"Próximamente":"Estado por confirmar"}</Text>
+      </View>
+    </View>
+    {work.nextAiring?<AiringCountdown {...work.nextAiring}/>:work.status!=="FINISHED"?<Text className="text-muted-foreground">Próxima emisión sin horario confirmado.</Text>:null}
+    {work.status!=="FINISHED"?<Button variant="tinted" onPress={()=>setAttempt(n=>n+1)}>{lastAiringCheck?"Actualizar ficha y emisión":"Consultar de nuevo la emisión"}</Button>:null}
+    {existing?<Button onPress={()=>router.push({pathname:"/serie/[id]",params:{id:existing.id}})}>Abrir mi ficha</Button>:
+      state?<Button onPress={()=>update(st=>addCatalogWork(st,work))}>{["MOVIE","OVA","ONA","SPECIAL","TV_SPECIAL"].includes(work.format??"")?"Añadir a la rotación de viernes":"Añadir a la banca"}</Button>:null}
+    {editorialSynopsis(work.malId)||work.synopsis?<View className="gap-inline">
+      <Text className="font-bold">Sinopsis{editorialSynopsis(work.malId)?" · resumen en español":" · texto original de "+work.source}</Text>
+      <Text>{editorialSynopsis(work.malId)??work.synopsis}</Text>
+    </View>:null}
+    <View className="gap-stack rounded-control bg-card p-item">
+      <Text className="font-bold">Obras relacionadas</Text>
+      <Button variant="tinted" onPress={()=>void rel()}>{relState==="loading"?"Consultando…":relState==="error"?"Reintentar":"Consultar relaciones"}</Button>
+      {relState==="ready"&&!relations.length?<Text>Sin relaciones registradas en la fuente.</Text>:null}
+      {relations.map(r=><Pressable key={workKey(r.work)+"|"+r.relation} className="rounded-control bg-secondary p-item" onPress={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(r.work),title:r.work.title}})}>
+        <Text className="font-semibold">{r.work.title} ›</Text><Text className="text-muted-foreground">{relationLabel(r.relation)}</Text>
+      </Pressable>)}
+    </View>
+    <AnimeProfile key={workKey(work)} s={series} hasSynopsis={!!(editorialSynopsis(work.malId)||work.synopsis)}/>
+    <View className="gap-stack">
+      <Text className="font-bold">Opening / ending</Text>
+      <Button variant="tinted" onPress={()=>void music()}>{musicBusy?"Consultando…":musicInfo?"Actualizar canciones":"Consultar canciones"}</Button>
+      {musicError||musicInfo?.failed?.length?<Text>Una fuente no respondió. Se muestran los datos disponibles; puedes reintentar.</Text>:null}
+      {!musicBusy&&musicInfo&&!songs.length?<Text>Sin canciones registradas en las fuentes consultadas.</Text>:null}
+      {songs.map((t,i)=><View key={i} className="rounded-control bg-card p-item gap-inline">
+        <Text className="font-bold">{t.kind} · {t.title}</Text><Text>{t.artist}</Text>
+        <View className="flex-row gap-stack">
+          <Pressable onPress={()=>void Linking.openURL(t.tvUrl??youtubeSearch(work.title+" "+t.title+" "+t.artist+" TV size official")).catch(()=>{})}><Text className="text-primary">{t.tvUrl?"TV":"Buscar TV"}</Text></Pressable>
+          <Pressable onPress={()=>void Linking.openURL(t.fullUrl??youtubeSearch(t.title+" "+t.artist+" full official")).catch(()=>{})}><Text className="text-primary">{t.fullUrl?"Full":"Buscar Full"}</Text></Pressable>
+        </View>
+      </View>)}
+    </View>
+  </ScrollView>;
+}

@@ -1,3 +1,4 @@
+import { SourceReferences } from "./SourceReferences";
 import { seasons } from "@/lib/artwork";
 import { Image } from "expo-image";
 import { Alert, Linking, Pressable, View } from "react-native";
@@ -99,7 +100,7 @@ function Aired({ id, staff, more, done }: { done:boolean; id:number; staff:Credi
       </Row>
       {!list.items.length ? <Copy>Sin emisiones con fecha confirmada en esta página.</Copy> : null}
       {list.items.map(e=><Card key={e.mal_id}>
-        <Label>{[e.aired.slice(0,10), e.score && "MAL " + e.score, e.filler && "Relleno", e.recap && "Resumen"].filter(Boolean).join(" · ")}</Label>
+        <Label>{[e.aired?.slice(0,10) || "Fecha sin confirmar", e.score && "MAL " + e.score, e.filler && "Relleno", e.recap && "Resumen"].filter(Boolean).join(" · ")}</Label>
         <Title>{e.mal_id} · {e.title || e.title_japanese || "Sin título"}</Title>
         <Pill label="Sinopsis y producción" tap={()=>select(e.mal_id)} />
       </Card>)}
@@ -132,35 +133,49 @@ function ProfileContent({ s, fallbackMal, hasSynopsis }: { s: Series; fallbackMa
   const [attempt, retry] = useState(0);
   const [error, fail] = useState("");
   const [busy, loading] = useState(true);
+  const section=tab==="Seiyūs"?"cast":tab==="Equipo"?"staff":"info";
+  const malId=s.malId??fallbackMal??null;
+  const aniId=s.anilistId;
+  const sectionPage=section==="cast"?cp:section==="staff"?sp:1;
+  const [identity,setIdentity]=useState(malId+"|"+aniId+"|"+s.title);
+  const identityKey=malId+"|"+aniId+"|"+s.title;
+  useEffect(()=>{
+    if(identity!==identityKey){setIdentity(identityKey);setMedia(undefined);setStaff([]);setCast([]);castPage(1);staffPage(1);}
+  },[identity,identityKey]);
   useEffect(()=>{
     let active = true;
     loading(true);
     fail("");
     const showData = (data:Media)=>{
       if (!active) return;
-      setMedia(data);
-      setStaff(prev => Array.from(new Map([...prev,...(data.staff?.edges ?? [])].map(x=>[x.node.id+"|"+x.role,x])).values()));
-      setCast(prev => Array.from(new Map([...prev,...(data.characters?.edges ?? [])].map(x=>[x.node.id,x])).values()));
+      setMedia(prev=>section==="info"?{...prev,...data}:{...(prev??data),idMal:data.idMal??prev?.idMal, id:data.id||prev?.id||0,
+        ...(section==="cast"?{characters:data.characters}:{staff:data.staff})});
+      if(data.staff) setStaff(prev=>Array.from(new Map([...(sectionPage===1?[]:prev),...data.staff!.edges].map(x=>[(x.node.siteUrl??x.node.name.full)+"|"+x.role,x])).values()));
+      if(data.characters) setCast(prev=>Array.from(new Map([...(sectionPage===1?[]:prev),...data.characters!.edges].map(x=>[x.node.siteUrl??x.node.name.full,x])).values()));
     };
-    void profile(s,cp,sp,showData).then(showData).catch((e:unknown)=>{ if(active) fail(e instanceof Error ? e.message : "No se pudo consultar AniList."); })
-      .finally(()=>{if(active) loading(false);});
+    void profile({...s,malId,anilistId:aniId},section==="cast"?sectionPage:1,section==="staff"?sectionPage:1,showData,section)
+      .then(showData).catch((e:unknown)=>{if(active) fail(e instanceof Error?e.message:"Consulta no disponible.");})
+      .finally(()=>{if(active)loading(false);});
     return ()=>{active=false;};
-  },[s,cp,sp,attempt]);
+    // Identity (rather than the reconstructed Series object) avoids restarting on every render.
+  },[identityKey,section,sectionPage,attempt]);
   const id = s.malId ?? fallbackMal ?? m?.idMal;
   const more = m?.staff?.pageInfo.hasNextPage && !busy && !error ? ()=>staffPage(n=>n+1) : undefined;
   const links = networks(m,s.id==="fruits-basket");
   return <Stack>
     <Row>{["Ficha","Seiyūs","Equipo","Episodios"].map(t=><Pill key={t} active={tab===t} label={t} tap={()=>show(t)} />)}</Row>
-    {busy && !m ? <Copy>Consultando AniList…</Copy> : null}
-    {error ? <Card><Copy>{error}</Copy><Pill label="Reintentar AniList" tap={()=>retry(n=>n+1)} /></Card> : null}
+    {busy ? <Copy>Consultando {tab.toLowerCase()}…</Copy> : null}
+    {error ? <Card><Copy>{error}</Copy><Pill label="Reintentar sección" tap={()=>retry(n=>n+1)} /></Card> : null}
     {tab==="Ficha" ? <>
       <Card>{details(s,m).map(([label,value,url])=><Stack key={label}>
         <Label>{label}</Label>{url ? <Link url={url} label={value}/> : <Copy>{value}</Copy>}
       </Stack>)}</Card>
       {links.length ? <Row>{links.map(l=><Link key={l.url} label={l.site} url={l.url}/>)}</Row> : null}
-      {!hasSynopsis && m?.description ? <Card><Title>Sinopsis</Title><Copy>{m.description.replace(/<[^>]+>/g,"").replace(/&amp;/g,"&")}</Copy></Card> : null}
+      <SourceReferences malId={id??null} anilistId={s.anilistId || m?.id || null} official={links}/>
+      {m?.provider?<Label>Ficha: {m.provider}</Label>:null}
+      {!hasSynopsis && m?.description ? <Card><Title>Sinopsis · idioma de origen de la fuente</Title><Copy>{m.description.replace(/<[^>]+>/g,"").replace(/&amp;/g,"&")}</Copy></Card> : null}
     </> : tab==="Seiyūs" ? <>
-      {!cast.length && !busy ? <Copy>Sin reparto japonés disponible en AniList.</Copy> : null}
+      {!cast.length && !busy ? <Copy>Sin reparto japonés en esta fuente.</Copy> : null}
       {cast.map(({node,voiceActors,role})=><Card key={node.id}>
         <Pair>
           <PersonCard p={node} role={role==="MAIN" ? "Protagonista" : role==="SUPPORTING" ? "Secundario" : "Personaje"}/>
@@ -175,3 +190,4 @@ function ProfileContent({ s, fallbackMal, hasSynopsis }: { s: Series; fallbackMa
     </> : id ? <Aired done={m?.status==="FINISHED" || s.kind==="finalizado"} key={id} id={id} staff={staff} more={more}/> : <Copy>Falta el identificador de MyAnimeList para consultar los episodios.</Copy>}
   </Stack>;
 }
+
