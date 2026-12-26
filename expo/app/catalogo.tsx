@@ -1,5 +1,5 @@
 import { useEffect,useMemo,useRef,useState } from "react";
-import { FlatList,Linking,Pressable,TextInput,View } from "react-native";
+import { ActivityIndicator,FlatList,Linking,Pressable,TextInput,View } from "react-native";
 import { useRouter } from "expo-router";
 import { useStore } from "@/lib/app-store";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
@@ -26,6 +26,7 @@ export default function CatalogScreen(){
   const providerRef=useRef<Provider|undefined>(undefined);
   const [busy,setBusy]=useState(true),[error,setError]=useState("");
   const forceRef=useRef(false);
+  const importingRef=useRef(false);
   useEffect(()=>{
     let active=true;
     void cacheDatabase().then(db=>{if(active)setSqlite(!!db);});
@@ -59,11 +60,12 @@ export default function CatalogScreen(){
   const reset=(q:string,f:CatalogFormat)=>{setQuery(q);setFormat(f);setPage(1);providerRef.current=undefined;setRetry(n=>n+1);};
   const retryOnline=()=>{forceRef.current=true;setOnline(true);setPage(1);setRetry(n=>n+1);};
   const importCatalog=async()=>{
-    if(progress)return;
+    if(importingRef.current)return;
+    importingRef.current=true;
     setDownloadError("");
     try{const info=await downloadOfflineCatalog(setProgress);setDownload(info);setOnline(false);setPage(1);setRetry(n=>n+1);}
     catch(e){setDownloadError(e instanceof Error?e.message:"No se pudo descargar el catálogo.");}
-    finally{setProgress(undefined);}
+    finally{importingRef.current=false;setProgress(undefined);}
   };
   const header=<View className="gap-stack p-margin">
       <TextInput className="rounded-control bg-card text-foreground p-item" accessibilityLabel="Buscar anime por título" value={input} onChangeText={setInput}
@@ -82,7 +84,8 @@ export default function CatalogScreen(){
       <View className="gap-inline">
         {sqlite?<Button variant="tinted" disabled={!!progress} onPress={()=>void importCatalog()}>{progress?(progress.stage==="checking"?"Comprobando edición…":progress.stage==="downloading"?"Descargando catálogo…":`Importando ${progress.count??0} · ${progress.percent??0}%`):download?`Actualizar catálogo local (${download.count.toLocaleString("es-CL")} obras)`:"Descargar catálogo histórico (~62 MB)"}</Button>:null}
         {sqlite===false?<Text className="text-muted-foreground text-xs">Para descargar el catálogo se necesita la compilación móvil con SQLite.</Text>:null}
-        {downloadError?<Text className="text-destructive">{downloadError}</Text>:null}
+        {downloadError?<Text accessibilityRole="alert" className="text-destructive">{downloadError} Puedes volver a intentar la descarga.</Text>:null}
+        {download&&Number.isFinite(download.downloadedAt)?<Text className="text-muted-foreground text-xs">Última descarga del catálogo: {new Date(download.downloadedAt).toLocaleString("es-CL")}</Text>:null}
         {download?<Button variant="ghost" onPress={()=>{setOnline(v=>!v);setPage(1);setRetry(n=>n+1);}}>{online?"Usar catálogo del teléfono":"Consultar catálogo en línea"}</Button>:null}
         {origin==="offline"||download?<Pressable accessibilityRole="link" onPress={()=>void Linking.openURL(OFFLINE_SOURCE)}><Text className="text-muted-foreground text-xs">Anime Offline Database · cedya77 / manami-project · ODbL 1.0 / DbCL 1.0</Text></Pressable>:null}
         <Text className="text-muted-foreground text-[13px]">{origin==="offline"?"Catálogo descargado · edición "+download?.revision.split("-").slice(0,2).join("-"):origin==="library"?"Mi biblioteca · resultados parciales":origin==="saved"?"Datos guardados"+(provider?" · "+provider:""):provider??"Catálogo en línea"}{busy&&rows.length?" · actualizando…":""}</Text>
@@ -100,7 +103,7 @@ export default function CatalogScreen(){
         </View>
       </Pressable>}
       ListFooterComponent={<View className="gap-stack py-item">
-        {busy?<Text>{rows.length?"Actualizando resultados…":"Consultando catálogo…"}</Text>:error?<><Text>{error}</Text><Button variant="tinted" onPress={retryOnline}>Reintentar en línea</Button></>:
+        {busy?<View accessibilityLiveRegion="polite" className="flex-row items-center gap-stack"><ActivityIndicator/><Text>{rows.length?"Actualizando resultados…":"Consultando catálogo…"}</Text></View>:error?<><Text>{error}</Text><Button variant="tinted" onPress={retryOnline}>Reintentar en línea</Button></>:
         more?<Button variant="tinted" onPress={()=>setPage(n=>n+1)}>Cargar más obras</Button>:!rows.length?<Text>Sin coincidencias en esta fuente. Prueba otro título{download&&!online?" o la consulta en línea":""}.</Text>:<Text className="text-muted-foreground">Fin de resultados</Text>}
       </View>}
     />
