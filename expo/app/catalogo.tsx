@@ -17,7 +17,7 @@ export default function CatalogScreen(){
   const library=useMemo(()=>libraryWorks(state,ctx.live),[state,ctx.live]);
   const libraryRef=useRef(library);libraryRef.current=library;
   const [input,setInput]=useState(""),[query,setQuery]=useState("");
-  const [yearFilter,setYearFilter]=useState(""),[seasonFilter,setSeasonFilter]=useState("all"),[scoreFilter,setScoreFilter]=useState(""),[votesFilter,setVotesFilter]=useState("");
+  const [yearFilter,setYearFilter]=useState(""),[seasonFilter,setSeasonFilter]=useState("all"),[scoreFilter,setScoreFilter]=useState(""),[votesFilter,setVotesFilter]=useState(""),[sort,setSort]=useState<"popularity"|"score"|"date"|"alpha">("popularity");
   const [status,setStatus]=useState<CatalogStatus>("all"),[format,setFormat]=useState<CatalogFormat>("ALL");
   const [online,setOnline]=useState(false),[download,setDownload]=useState<DownloadInfo>(),[progress,setProgress]=useState<Progress>(),[downloadError,setDownloadError]=useState("");
   const [sqlite,setSqlite]=useState<boolean>();
@@ -34,7 +34,12 @@ export default function CatalogScreen(){
       && (seasonFilter==="all" || season===seasonFilter)
       && (!scoreFilter || (w.score ?? -1) >= Number(scoreFilter))
       && (!votesFilter || (w.votes ?? -1) >= Number(votesFilter));
-  }),[rows,yearFilter,seasonFilter,scoreFilter,votesFilter]);
+  }).sort((a,b)=>{
+    if(sort==="score") return (b.score??-1)-(a.score??-1) || (b.votes??-1)-(a.votes??-1);
+    if(sort==="date") return String(b.startDate??"").localeCompare(String(a.startDate??""));
+    if(sort==="alpha") return String(a.romaji??a.title).localeCompare(String(b.romaji??b.title),"es");
+    return (b.votes??-1)-(a.votes??-1);
+  }),[rows,yearFilter,seasonFilter,scoreFilter,votesFilter,sort]);
   const forceRef=useRef(false);
   const importingRef=useRef(false);
   useEffect(()=>{
@@ -90,6 +95,9 @@ export default function CatalogScreen(){
         <TextInput className="min-w-[100px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Filtrar por año" value={yearFilter} onChangeText={setYearFilter} placeholder="Año" keyboardType="number-pad" />
         <TextInput className="min-w-[100px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Nota mínima" value={scoreFilter} onChangeText={setScoreFilter} placeholder="Nota mínima" keyboardType="decimal-pad" />
         <TextInput className="min-w-[110px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Votos mínimos" value={votesFilter} onChangeText={setVotesFilter} placeholder="Votos mínimos" keyboardType="number-pad" />
+      </View>
+      <View className="flex-row flex-wrap gap-stack">
+        {([["popularity","Popularidad"],["score","Nota"],["date","Fecha"],["alpha","A–Z"]] as const).map(([value,label])=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:sort===value}} onPress={()=>setSort(value)} className={sort===value?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}><Text className={sort===value?"text-primary-foreground":"text-foreground"}>{label}</Text></Pressable>)}
       </View>
       <View className="flex-row flex-wrap gap-stack">
         {[["all","Todas"],["WINTER","Invierno"],["SPRING","Primavera"],["SUMMER","Verano"],["FALL","Otoño"]].map(([value,label])=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:seasonFilter===value}} onPress={()=>setSeasonFilter(value)} className={seasonFilter===value?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}><Text className={seasonFilter===value?"text-primary-foreground":"text-foreground"}>{label}</Text></Pressable>)}
