@@ -47,6 +47,8 @@ Actualizado: 2026-12-26. Proyecto Lcr. Aplicación móvil personal para Chile.
 
 - Valoraciones personales independientes de notas públicas: obra/temporada, episodio y canción individual (OP, ED, insert), categorías opcionales animación, dirección, guion, personajes, OST, actuación vocal y extensibles; escala 0–10 con medios puntos y sin nota diferenciada, nota general manual independiente del promedio. Rankings personales «Lo mejor» por temporada/año/histórico y categoría, actualizar al editar, distinguir en emisión/finalizado, empates y sin valorar. Persistencia local, sincronización de cuenta y respaldo.
 
+- Ampliar «Lo mejor» a exploración histórica por año y temporada (incluido 2017 y anteriores según cobertura): modos ranking personal, comunidad MAL y por descubrir (no vistos), puntuaciones públicas separadas de personales, filtros formato/género/estado, mínimo de votos configurable, ordenar por nota o popularidad sin confundirlas, fecha de actualización y caché local. Permitir abrir ficha independiente y agregar a pendientes, banca o calendario según reglas existentes y confirmación, sin programar automáticamente al explorar. Importar historial MAL autorizado cuando disponible, no inventar notas personales anteriores a la activación.
+
 ## Fase 3 — Idioma e identificación (pendiente)
 - Sinopsis, episodios y biografías en español automático, traducción cacheada por versión de texto, botón traducir y ver original. Proveedor por decidir.
 - Nombres oficiales: romaji por defecto, japonés original, inglés/español si oficiales; no inventar traducciones de títulos. Aplicar a obras, episodios, canciones, artistas, personajes, seiyuus y estudios.
