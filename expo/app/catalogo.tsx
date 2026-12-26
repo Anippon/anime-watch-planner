@@ -29,7 +29,7 @@ export default function CatalogScreen(){
   const [busy,setBusy]=useState(true),[error,setError]=useState("");
   const visibleRows=useMemo(()=>rows.filter(w=>{
     const month=w.startDate?Number(w.startDate.slice(5,7)):0;
-    const season=w.season?.toLowerCase() ?? (month>=1&&month<=3?"WINTER":month>=4&&month<=6?"SPRING":month>=7&&month<=9?"SUMMER":month>=10?"FALL":"");
+    const season=w.season?.toUpperCase() ?? (month>=1&&month<=3?"WINTER":month>=4&&month<=6?"SPRING":month>=7&&month<=9?"SUMMER":month>=10?"FALL":"");
     return (!yearFilter || String(w.year ?? w.startDate?.slice(0,4) ?? "") === yearFilter)
       && (seasonFilter==="all" || season===seasonFilter)
       && (!scoreFilter || (w.score ?? -1) >= Number(scoreFilter))
