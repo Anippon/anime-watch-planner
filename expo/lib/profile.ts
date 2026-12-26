@@ -127,17 +127,14 @@ async function kitsuProfile(s:Series):Promise<Media>{
     status:a.status==="finished"?"FINISHED":a.status==="current"?"RELEASING":undefined,seasonYear:Number(a.startDate?.slice(0,4))||undefined};
 }
 async function fetchProfile(s:Series,cast:number,crew:number,section:Section):Promise<Media> {
-  // The exact AniList ID offers larger original character and seiyuu portraits.
-  if(section==="cast"&&s.anilistId)try{return await aniProfile(s,cast,crew,section);}catch{/* MAL fallback */}
-  // If MAL is known, independent endpoints let one missing section fail without hiding the rest.
-  if(s.malId)try{return await malProfile(s.malId,s,cast,crew,section);}catch{/* another provider */}
-  try{return await aniProfile(s,cast,crew,section);}catch(e){
-    if(!s.malId && s.anilistId){
-      try{const x=await crossIds(s);if(positiveId(x.myanimelist))return await malProfile(x.myanimelist,s,cast,crew,section);}catch{/* fall through */}
-    }
-    if(section==="info"||section==="all")try{return await kitsuProfile(s);}catch{/* fall through */}
-    throw new Error("No se pudo consultar esta sección. Reintenta; las otras secciones siguen disponibles.");
+  // Metadata: AniList first, Kitsu as independent info fallback, Jikan only when needed.
+  try{return await aniProfile(s,cast,crew,section);}catch{/* another provider */}
+  if(section==="info"||section==="all")try{return await kitsuProfile(s);}catch{/* fall through */}
+  if(s.malId)try{return await malProfile(s.malId,s,cast,crew,section);}catch{/* fall through */}
+  if(!s.malId && s.anilistId){
+    try{const x=await crossIds(s);if(positiveId(x.myanimelist))return await malProfile(x.myanimelist,s,cast,crew,section);}catch{/* fall through */}
   }
+  throw new Error("No se pudo consultar esta sección. Reintenta; las otras secciones siguen disponibles.");
 }
 export function social(person: Person) {
   if (person.name.native?.replace(/\s/g,"") === "石見舞菜香") return ["https://x.com/_manaka_430"];

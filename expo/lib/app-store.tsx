@@ -28,6 +28,7 @@ interface Store {
   /** "account": guardado en tu cuenta; "local": solo en este teléfono. */
   mode: "account" | "local" | null;
   state: UserState | null;
+  currentState: () => UserState | null;
   ctx: LiveCtx;
   today: string;
   busy: boolean;
@@ -325,7 +326,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if(!ranking.current){
         ranking.current=true;
         void syncMal(stateRef.current ?? base, r.live, malRef.current, batch => {if (tag === generation.current) saveMal(batch);})
-          .catch(()=>{if(tag===generation.current)setSyncError(true);})
+          .catch(()=>{/* MAL rankings are optional; provider health exposes partial failure. */})
           .finally(()=>{ranking.current=false;});
       }
     } catch (error) {
@@ -358,7 +359,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const status: Status = session.status === "loading" || guest === null ? "loading" : !mode ? "welcome" : failed ? "error" : state && owner === storageKey ? "ready" : "loading";
   const ctx = useMemo<LiveCtx>(() => ({ live, mal }), [live, mal]);
-  const value: Store = { loadTracks, status, mode, state: owner === storageKey && mode ? state : null, ctx, today, busy, syncError, pending, diskError, offline, update, patchSeries, toggleWatched, patchFilm, rate, refresh, enterGuest, retry: () => setAttempt((n) => n + 1) };
+  const value: Store = { loadTracks, status, mode, currentState: () => stateRef.current, state: owner === storageKey && mode ? state : null, ctx, today, busy, syncError, pending, diskError, offline, update, patchSeries, toggleWatched, patchFilm, rate, refresh, enterGuest, retry: () => setAttempt((n) => n + 1) };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

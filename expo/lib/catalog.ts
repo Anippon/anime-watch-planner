@@ -125,9 +125,8 @@ async function aniPage(q:string,page:number,format:CatalogFormat,status:CatalogS
 export async function catalogPage(q:string,page=1,format:CatalogFormat="ALL",provider?:Provider,status:CatalogStatus="all",filters:CatalogFilters={}):Promise<Page> {
   if(provider==="AniList")return aniPage(q,page,format,status,filters);
   if(provider==="MyAnimeList")return malPage(q,page,format,status,filters);
-  if(filters.order==="popularity"||Number(filters.minVotes)>0)return malPage(q,page,format,status,filters);
-  if(status!=="all")try{return await aniPage(q,page,format,status,filters);}catch{return malPage(q,page,format,status,filters);}
-  try{return await malPage(q,page,format,status,filters);}catch{return aniPage(q,page,format,status,filters);}
+  if(filters.order==="popularity"||filters.order==="score"||filters.order==="followers"||Number(filters.minVotes)>0||Number(filters.minScore)>0)return malPage(q,page,format,status,filters);
+  try{return await aniPage(q,page,format,status,filters);}catch{return malPage(q,page,format,status,filters);}
 }
 
 export interface CrossIds {
@@ -179,27 +178,28 @@ export async function fetchMalWork(id:number):Promise<Work>{
   return malWork(r.data);
 }
 async function loadCatalogWork(ids:WorkIds):Promise<Work>{
-  if(ids.malId) {
-    try{return {...await fetchMalWork(ids.malId),anilistId:ids.anilistId};}catch{/* fallback */}
+  try{return await fetchAniWork(ids);}catch(e){
+    if(!ids.malId)throw e;
+    return {...await fetchMalWork(ids.malId),anilistId:ids.anilistId};
   }
-  return fetchAniWork(ids);
 }
 export function catalogWork(ids:WorkIds,force=false):Promise<Work>{return onDemand("catalog-work-v2:"+workKey(ids),w=>w.status==="FINISHED"?7*day:6*3600000,()=>loadCatalogWork(ids),force);}
 const relationName:Record<string,string>={PREQUEL:"Precuela",SEQUEL:"Secuela",SIDE_STORY:"Historia paralela",PARENT_STORY:"Historia principal",SUMMARY:"Recopilación",ALTERNATIVE:"Versión alternativa",ALTERNATIVE_VERSION:"Versión alternativa",ALTERNATIVE_SETTING:"Universo alternativo",SPIN_OFF:"Derivada",OTHER:"Otra relación",CHARACTER:"Personaje compartido",ADAPTATION:"Adaptación",COMPILATION:"Recopilación",CONTAINS:"Contiene"};
 export const relationLabel=(s:string)=>relationName[s.toUpperCase().replace(/[\s-]+/g,"_")]??s;
 async function loadCatalogRelations(ids:WorkIds):Promise<WorkRelation[]>{
-  if(ids.malId){
-    try{
-      const r=await publicJson<{data:{relation:string;entry:{mal_id:number;type:string;name:string}[]}[]}>(JIKAN+"/anime/"+ids.malId+"/relations");
-      if(!Array.isArray(r.data))throw new Error("Relaciones incompletas");
-      return r.data.flatMap(e=>e.entry.filter(n=>n.type==="anime"&&positiveId(n.mal_id)&&n.mal_id!==ids.malId).map(n=>({relation:e.relation,
-        work:{malId:n.mal_id,anilistId:null,title:n.name,cover:null,format:null,episodes:null,startDate:null,status:"",source:"MyAnimeList" as const}})));
-    }catch{/* fallback */}
-  }
+  try {
   const r=await aniQuery<{Media:{id:number;idMal:number;relations:{edges:{relationType:string;node:AniAnime&{type:string}}[]}}}>(`query($id:Int,$mal:Int){Media(id:$id,idMal:$mal,type:ANIME){id idMal relations{edges{relationType node{type ${aniFields}}}}}}`,
     ids.anilistId?{id:ids.anilistId}:{mal:ids.malId});
   if(!r.Media?.relations?.edges || (ids.malId&&r.Media.idMal!==ids.malId) || (ids.anilistId&&r.Media.id!==ids.anilistId)) throw new Error("Relaciones no disponibles");
   return r.Media.relations.edges.filter(e=>e.node.type==="ANIME"&&!e.node.isAdult&&allowedFormat(e.node.format)).map(e=>({relation:e.relationType,work:aniWork(e.node)}));
+  } catch(e) {
+    if(!ids.malId)throw e;
+      const r=await publicJson<{data:{relation:string;entry:{mal_id:number;type:string;name:string}[]}[]}>(JIKAN+"/anime/"+ids.malId+"/relations");
+      if(!Array.isArray(r.data))throw new Error("Relaciones incompletas");
+      return r.data.flatMap(e=>e.entry.filter(n=>n.type==="anime"&&positiveId(n.mal_id)&&n.mal_id!==ids.malId).map(n=>({relation:e.relation,
+        work:{malId:n.mal_id,anilistId:null,title:n.name,cover:null,format:null,episodes:null,startDate:null,status:"",source:"MyAnimeList" as const}})));
+
+  }
 }
 export function catalogRelations(ids:WorkIds):Promise<WorkRelation[]>{return onDemand("catalog-relations:"+workKey(ids),()=>day,()=>loadCatalogRelations(ids));}
 export function remaining(at:number,now=Date.now()) {

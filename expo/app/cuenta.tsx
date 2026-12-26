@@ -19,7 +19,7 @@ import { connectivityAvailable, useConnectivity } from "@/lib/connectivity";
 import { backgroundTaskAvailable, backgroundTaskStatus, type BackgroundTaskStatus } from "@/lib/background-sync";
 import { providerHealth, loadProviderHealth } from "@/lib/public-api";
 import { useRouter } from "expo-router";
-import { diagnose, deepDiagnose, issueReport, lastAutoDiagnosis, recordIssues, repairIssues, sendIssueReport, type AutoDiagnosis, type DiagnosticIssue } from "@/lib/diagnostics";
+import { diagnose, deepDiagnose, detailedIssueReport, issueReport, lastAutoDiagnosis, recordIssues, repairIssues, sendIssueReport, type AutoDiagnosis, type DiagnosticIssue } from "@/lib/diagnostics";
 import { parseBackup, serializeBackup } from "@/lib/backup";
 import { askNotificationPermission, useNotificationPermission } from "@/lib/anime-notifications";
 
@@ -28,7 +28,7 @@ const ISSUER = (process.env.EXPO_PUBLIC_LOVABLE_AUTH_ISSUER ?? "").replace(/\/+$
 export default function AccountScreen() {
   const router=useRouter();
   const session = useLovableSession();
-  const { state, ctx, today, mode, update, refresh, busy, syncError, pending, diskError, offline } = useStore();
+  const { state, currentState, ctx, today, mode, update, refresh, busy, syncError, pending, diskError, offline } = useStore();
   const win = useWindowDimensions();
   const colors = useThemeColors();
   const connectivity = useConnectivity();
@@ -49,7 +49,6 @@ export default function AccountScreen() {
   const [outcome,setOutcome]=useState("");
   const [showAll,setShowAll]=useState(false);
   const cancelCheck=useRef(false);
-  const stateRef=useRef(state);stateRef.current=state;
   const ctxRef=useRef(ctx);ctxRef.current=ctx;
   const runtime={today,pending,syncError,diskError,offline,window:{width:win.width,height:win.height,fontScale:win.fontScale}};
   const selectable=diagnostic.filter(i=>i.severity!=="info");
@@ -72,13 +71,15 @@ export default function AccountScreen() {
     const ids=[...selected];
     cancelCheck.current=false;setChecking(true);setOutcome("");setCheckLabel("Reparando…");
     try{
-      const result=await repairIssues({ids,issues:diagnostic,getState:()=>stateRef.current,ctx,today,update,refresh:()=>refresh(),progress:(done,total,label)=>setCheckLabel(`${label} ${done}/${total}`),cancelled:()=>cancelCheck.current});
+      const result=await repairIssues({ids,issues:diagnostic,getState:currentState,ctx,today,update,refresh:()=>refresh(),progress:(done,total,label)=>setCheckLabel(`${label} ${done}/${total}`),cancelled:()=>cancelCheck.current});
       // Verificación posterior: se vuelve a analizar y se cuenta lo que de verdad dejó de aparecer.
       setCheckLabel("Verificando el resultado…");
-      const after=await deepDiagnose(stateRef.current,ctxRef.current,undefined,()=>false,runtime);
-      const still=after.filter(i=>ids.includes(i.id));
+      const after=await deepDiagnose(currentState(),ctxRef.current,undefined,()=>false,runtime);
+      const replacement=(id:string)=>id.startsWith("cover:")?"image-cache:"+id.slice(6):id.startsWith("film-cover:")?"image-film:"+id.slice(11):id;
+      const unresolved=ids.filter(id=>after.some(i=>i.id===id||i.id===replacement(id)));
+      const still=after.filter(i=>unresolved.some(id=>i.id===id||i.id===replacement(id)));
       setDiagnostic(after);setSelected(still.map(i=>i.id));
-      setOutcome(`Reparación ${cancelCheck.current?"cancelada":"terminada"}: ${ids.length-still.length} de ${ids.length} incidencias resueltas y verificadas.${still.length?` ${still.length} siguen presentes${result.manual?` (${result.manual} requieren revisión manual)`:""} y quedaron seleccionadas.`:""}`);
+      setOutcome(`Reparación ${cancelCheck.current?"cancelada":"terminada"}: ${ids.length-unresolved.length} de ${ids.length} incidencias resueltas y verificadas.${still.length?` ${still.length} siguen presentes${result.manual?` (${result.manual} requieren revisión manual)`:""} y quedaron seleccionadas.`:""}`);
     }catch{setOutcome("No se pudo completar la reparación. No se perdió ningún dato.");}finally{setChecking(false);}
   };
   const sendReport=async()=>{
@@ -86,7 +87,7 @@ export default function AccountScreen() {
     setChecking(true);setCheckLabel("Enviando a GitHub…");setOutcome("");
     try{
       const sent=await sendIssueReport(chosen);
-      setOutcome(!sent?"No hay incidencias reportables en la selección.":!sent.configured?"El envío a GitHub aún no está activado: falta guardar el token del repositorio en los secretos del proyecto. Mientras tanto puedes compartir el informe.":`Reporte enviado a GitHub: ${sent.created} nuevas, ${sent.updated} actualizadas.`);
+      setOutcome(!sent?"No hay incidencias reportables en la selección.":!sent.configured?"El envío a GitHub aún no está activado: falta guardar el token del repositorio en los secretos del proyecto. Mientras tanto puedes compartir el informe.":`Reporte enviado a GitHub: ${sent.created} nuevas, ${sent.updated} actualizadas.${!sent.created&&!sent.updated?" Las incidencias ya están registradas; se limita la repetición diaria.":""}`);
     }catch{setOutcome("No se pudo enviar el reporte. Reintenta con conexión o comparte el informe.");}finally{setChecking(false);}
   };
   const [backupText, setBackupText] = useState("");
@@ -226,8 +227,8 @@ export default function AccountScreen() {
           <Button variant="ghost" onPress={()=>setSelected(allSelected?[]:selectable.map(i=>i.id))}>{allSelected?"Quitar selección":`Seleccionar todas (${selectable.length})`}</Button>
           <Button disabled={checking||!repairable||offline} onPress={()=>void repair()}>{`Reparar seleccionadas (${repairable})`}</Button>
           <Button variant="tinted" disabled={checking||!reportable||offline||mode!=="account"} onPress={()=>void sendReport()}>{`Enviar a GitHub (${reportable} tipo${reportable===1?"":"s"})`}</Button>
-          <Button variant="ghost" disabled={!selected.length} onPress={()=>void Share.share({title:"Diagnóstico de Mi anime",message:JSON.stringify(issueReport(chosen),null,2)}).catch(()=>setOutcome("No se pudo compartir el informe."))}>{`Compartir informe (${selected.length})`}</Button>
-          <Text className="text-[13px] text-muted-foreground">El informe solo lleva tipo, gravedad, cantidad y evidencia técnica: sin títulos de tu biblioteca ni credenciales.</Text>
+          <Button variant="ghost" disabled={!selected.length} onPress={()=>void detailedIssueReport(chosen).then(report=>Share.share({title:"Diagnóstico de Mi anime",message:JSON.stringify(report,null,2)})).catch(()=>setOutcome("No se pudo compartir el informe."))}>{`Compartir informe (${selected.length})`}</Button>
+          <Text className="text-[13px] text-muted-foreground">El informe incluye las obras afectadas, IDs públicos, causas e intentos de reparación en el repositorio privado. Nunca incluye credenciales ni datos de sesión.</Text>
         </View>:null}
         {(showAll?diagnostic:diagnostic.slice(0,40)).map(item=>{
           const checked=selected.includes(item.id),pick=item.severity!=="info";

@@ -5,9 +5,18 @@ import { IssueReport, IssueReportResult } from "@/lib/api-schemas/issue-report";
 
 const LABEL = "app-diagnostico";
 // Sin saltos de línea, menciones ni formato: el texto llega de un teléfono.
-const plain = (s: string) => s.replace(/[\r\n`@<>\[\]]/g, " ").replace(/\s+/g, " ").trim();
+const plain = (s: string) => s.replace(/[\x00-\x1f\x7f`@<>\[\]\\*_|~!]/g, " ").replace(/\s+/g, " ").trim();
+const DETAIL_MARK = "<!-- app-diagnostico-v2 -->";
+function coverUrl(raw?:string) {
+  if (!raw) return "";
+  try {
+    const u=new URL(raw);
+    if(u.protocol!=="https:"||u.username||u.password||!["cdn.myanimelist.net","myanimelist.net","s4.anilist.co","s3.anilist.co","images.anilist.co","media.kitsu.io","media.kitsu.app","cdn.anime-planet.com","static.anime-planet.com"].includes(u.hostname))return "";
+    return (u.origin+u.pathname).replace(/[@\[\]`<>]/g,c=>encodeURIComponent(c));
+  } catch {return "";}
+}
 
-interface GitHubIssue { number: number; title: string; html_url: string; updated_at?: string; pull_request?: unknown }
+interface GitHubIssue { number: number; title: string; html_url: string; updated_at?: string; body?: string | null; pull_request?: unknown }
 const DAY = 86400000;
 
 export const Route = createFileRoute("/api/public/report-issues")({
@@ -33,7 +42,14 @@ export const Route = createFileRoute("/api/public/report-issues")({
             }
             return res.json() as Promise<unknown>;
           };
-                    const listOpen = async () => {
+          // Los títulos de la biblioteca solo pueden llegar al repositorio privado autorizado.
+          const detailed = input.issues.some(i=>i.cases?.length);
+          if(detailed){
+            if(repo.toLowerCase()!=="anippon/anime-watch-planner")throw apiError(403,"Repositorio de diagnóstico no autorizado");
+            const metadata=await gh("") as {private?:boolean};
+            if(metadata.private!==true)throw apiError(403,"El repositorio de diagnóstico debe ser privado");
+          }
+          const listOpen = async () => {
             const all: GitHubIssue[] = [];
             for (let page = 1; page <= 3; page++) {
               const batch = (await gh(`/issues?state=open&sort=created&direction=desc&per_page=100&page=${page}`)) as GitHubIssue[];
@@ -57,10 +73,28 @@ export const Route = createFileRoute("/api/public/report-issues")({
           const unique = [...new Map(input.issues.map((i) => [i.type, i])).values()];
           for (const issue of unique) {
             const prefix = `[app:${issue.type}]`;
-            const body = `**${plain(issue.title)}**\n\n- Gravedad: ${issue.severity}\n- Casos detectados: ${issue.count}\n- ${context}${issue.evidence ? `\n- Evidencia técnica: ${plain(issue.evidence)}` : ""}\n\n_Reporte automático del diagnóstico de la app. No incluye datos personales, títulos de la biblioteca ni credenciales._`;
+            const cases=issue.cases??[];
+            const lines:string[] = [];
+            let length=0;
+            for(const c of cases){
+              const url=coverUrl(c.url);
+              const line = `- ${plain(c.title??"Incidencia técnica")}${c.format?" · "+plain(c.format):""}${c.malId?" · MAL "+c.malId:""}${c.anilistId?" · AniList "+c.anilistId:""}: ${plain(c.reason)}${url?" · Portada: "+url:""}${c.at?" · Fecha: "+plain(c.at):""}${c.attempts?.length?" · Intentos: "+c.attempts.map(plain).join("; "):""}${c.result?" · Resultado: "+plain(c.result):""}`;
+              if(length+line.length>55000)break;
+              lines.push(line);length+=line.length+1;
+            }
+            const detail = lines.length ? `\n\n${DETAIL_MARK}\n### Casos individuales (Cuenta → Diagnóstico)\n${lines.join("\n")}${issue.count>lines.length?`\n\n${issue.count-lines.length} casos adicionales no incluidos por límite del informe.`:""}` : "";
+            const body = `**${plain(issue.title)}**\n\n- Gravedad: ${issue.severity}\n- Casos detectados: ${issue.count}\n- ${context}${issue.evidence ? `\n- Evidencia técnica: ${plain(issue.evidence)}` : ""}${detail}\n\n_Reporte de diagnóstico. No incluye credenciales, correo, cookies ni datos de sesión._`;
             const existing = open.find((i) => i.title.startsWith(prefix));
             if (existing) {
               url ??= existing.html_url;
+              // Upgrade once: old summaries get their individual cases immediately, even on the same day.
+              if(lines.length&&!existing.body?.includes(DETAIL_MARK)){
+                await gh(`/issues/${existing.number}`,{method:"PATCH",body:JSON.stringify({body})});
+                existing.body=body;
+                existing.updated_at=new Date().toISOString();
+                updated++;
+                continue;
+              }
               // Como mucho un comentario al día por incidencia, lo pida quien lo pida: el límite se lee de GitHub, no del teléfono.
               if (existing.updated_at && Date.now() - Date.parse(existing.updated_at) < DAY) continue;
               existing.updated_at = new Date().toISOString();

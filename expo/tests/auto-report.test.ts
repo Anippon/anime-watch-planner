@@ -71,12 +71,13 @@ test("si el envío falla se reintenta otro día sin perder el diagnóstico", asy
   expect(sent).toHaveLength(1);
 });
 
-test("el diagnóstico rápido no usa la red y el informe no lleva títulos de la biblioteca", () => {
+test("el diagnóstico rápido no usa la red e incluye las obras afectadas", () => {
   const withSeries = { ...state, series: [{ id: "s1", title: "Mi serie secreta", status: "plan", days: [], kind: "anime" }] } as unknown as UserState;
   const issues = diagnose(withSeries, { live: {} } as unknown as LiveCtx, { offline: true, pending: true, syncError: true });
   expect(issues.map((i) => i.id)).toContain("sync");
   expect(issues.find((i) => i.id === "sync")?.detail).toContain("sin conexión");
   const report = issueReport(issues);
   expect(report.length).toBeGreaterThan(0);
-  expect(JSON.stringify(report)).not.toContain("Mi serie secreta");
+  expect(JSON.stringify(report)).toContain("Mi serie secreta");
+  expect(report.find(i=>i.type==="cover")?.cases?.[0]?.reason).toBe("Imagen ausente");
 });

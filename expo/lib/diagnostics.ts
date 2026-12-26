@@ -11,10 +11,14 @@ import { providerHealth } from "./public-api";
 import { addDays, dayPlan, isValidISO, type LiveCtx } from "./schedule";
 import { place } from "./season";
 import type { UserState } from "./types";
+import { publicCover, targetFor } from "./diagnostic-metadata";
+import type { RepairTrace } from "./diagnostic-repair";
 
 export type DiagnosticSeverity = "error" | "warning" | "info";
 /** Qué puede hacer la app por sí sola con una incidencia. */
-export type RepairKind = "image" | "refresh" | "relink" | "place" | "plan";
+export type RepairKind = "image" | "cover" | "refresh" | "relink" | "place" | "plan";
+export type ReportCase = { title?: string; malId?: number; anilistId?: number; format?: string; url?: string; reason: string; at?: string; attempts?: string[]; result?: string };
+const TRACE_KEY = "diag-repairs-v2";
 export interface DiagnosticIssue {
   id: string;
   severity: DiagnosticSeverity;
@@ -24,7 +28,8 @@ export interface DiagnosticIssue {
   repair?: RepairKind;
   /** Serie cuya ficha se puede abrir desde la incidencia. */
   seriesId?: string;
-  /** Evidencia técnica sin datos personales (para el informe). */
+  case?: ReportCase;
+  /** Evidencia técnica para el informe. */
   evidence?: string;
 }
 export interface DiagnosticRuntime {
@@ -35,7 +40,7 @@ export interface DiagnosticRuntime {
   offline?: boolean;
   window?: { width: number; height: number; fontScale?: number };
 }
-type ReportItem = ReportIssuesInput["issues"][number];
+type ReportItem = ReportIssuesInput["issues"][number] & { cases?: ReportCase[] };
 const CANCELLED: DiagnosticIssue = { id: "cancelled", severity: "warning", title: "Análisis cancelado", detail: "No se comprobaron las categorías restantes: su ausencia no significa que estén bien." };
 
 /** Imágenes conocidas de la biblioteca, con la incidencia que les corresponde. */
@@ -56,7 +61,17 @@ function knownImages(state: UserState, ctx: LiveCtx): { id: string; title: strin
 export function diagnose(state: UserState | null, ctx: LiveCtx, runtime: DiagnosticRuntime = {}): DiagnosticIssue[] {
   if (!state) return [{ id: "state", severity: "error", title: "Calendario no cargado", detail: "No hay un estado local disponible.", fix: "Vuelve a abrir la app o reintenta la sincronización." }];
   const issues: DiagnosticIssue[] = [];
-  const push = (issue: DiagnosticIssue) => issues.push(issue);
+  const push = (issue: DiagnosticIssue) => {
+    const id = issue.id.slice(issue.id.indexOf(":")+1);
+    const type = issue.id.split(":")[0];
+    const film = type === "film-cover" || type === "image-film";
+    const w = film ? state.films.find(x=>x.id===id) : issue.seriesId ? state.series.find(x=>x.id===issue.seriesId) : undefined;
+    if (w) {
+      const t=targetFor(w);
+      issue.case={title:w.title.slice(0,180), malId:t.malId??undefined, anilistId:t.anilistId??undefined, format:t.format, url:publicCover((w.anilistId ? ctx.live[w.anilistId]?.cover : null) || w.cover), reason:issue.title};
+    }
+    issues.push(issue);
+  };
   if (!Object.keys(ctx.live).length) push({ id: "live-empty", severity: "warning", title: "Datos en vivo aún no cargados", detail: "El catálogo local puede abrir sin red, pero faltan emisión y portadas enriquecidas.", fix: "Actualizar datos con conexión.", repair: "refresh" });
   for (const img of knownImages(state, ctx)) {
     if (savedPoster(img.url) === img.url && Platform.OS !== "web") push({ id: img.id, severity: "warning", title: "Portada no guardada en el teléfono", detail: img.title, fix: "Guardar la imagen original.", repair: "image", seriesId: img.seriesId });
@@ -64,8 +79,8 @@ export function diagnose(state: UserState | null, ctx: LiveCtx, runtime: Diagnos
   const byMal = new Map<number, string>(), byAni = new Map<number, string>();
   for (const s of state.series) {
     const live = s.anilistId ? ctx.live[s.anilistId] : undefined;
-    if (!s.cover && !live?.cover) push({ id: "cover:" + s.id, severity: "warning", title: "Imagen ausente", detail: s.title, fix: "Actualizar datos en vivo.", repair: "refresh", seriesId: s.id });
-    if (!s.anilistId && !s.malId && !s.custom && s.status !== "descartado") push({ id: "id:" + s.id, severity: "error", title: "Identificador faltante", detail: s.title, fix: "Reintentar la vinculación con AniList/MAL.", repair: "relink", seriesId: s.id });
+    if (!s.cover && !live?.cover) push({ id: "cover:" + s.id, severity: "warning", title: "Imagen ausente", detail: s.title, fix: "Buscar una portada para esta obra.", repair: targetFor(s).supported ? "cover" : undefined, seriesId: s.id });
+    if (!s.anilistId && !s.malId && !s.custom && s.kind !== "liveaction" && s.status !== "descartado") push({ id: "id:" + s.id, severity: "error", title: "Identificador faltante", detail: s.title, fix: "Reintentar la vinculación con AniList/MAL.", repair: "relink", seriesId: s.id });
     if (s.kind !== "liveaction" && !s.streamUrl && (!s.platform || s.platform === "Otra")) push({ id: "stream:" + s.id, severity: "warning", title: "Plataforma sin confirmar", detail: s.title, fix: "Revisar la plataforma en la ficha.", seriesId: s.id });
     if (s.streamUrl && !/^https:\/\//i.test(s.streamUrl)) push({ id: "stream-url:" + s.id, severity: "error", title: "Enlace de streaming no válido", detail: s.title, fix: "Corregir el enlace en la ficha.", seriesId: s.id });
     if (s.status === "plan" && !s.days.length) push({ id: "days:" + s.id, severity: "warning", title: "Serie en calendario sin días", detail: s.title, fix: "Asignar días según los cupos libres (o banca si no hay).", repair: "place", seriesId: s.id });
@@ -80,7 +95,7 @@ export function diagnose(state: UserState | null, ctx: LiveCtx, runtime: Diagnos
     }
   }
   for (const f of state.films) if (!f.cover && !(f.anilistId && ctx.live[f.anilistId]?.cover)) {
-    push({ id: "film-cover:" + f.id, severity: "warning", title: "Imagen ausente", detail: f.title, fix: "Actualizar datos en vivo.", repair: "refresh" });
+    push({ id: "film-cover:" + f.id, severity: "warning", title: "Imagen ausente", detail: f.title, fix: "Buscar una portada para esta obra.", repair: targetFor(f).supported ? "cover" : undefined });
   }
   const today = runtime.today;
   if (today) {
@@ -94,7 +109,7 @@ export function diagnose(state: UserState | null, ctx: LiveCtx, runtime: Diagnos
   if (orphans) push({ id: "orphan-progress", severity: "info", title: "Progreso de obras que ya no están en la lista", detail: `${orphans} obra${orphans === 1 ? "" : "s"}. Se conserva por si vuelves a agregarlas.` });
   if (runtime.diskError) push({ id: "disk", severity: "error", title: "No se pudo escribir en el teléfono", detail: "La copia local no se guardó.", fix: "Liberar espacio en el teléfono." });
   if (runtime.pending && runtime.syncError) push({ id: "sync", severity: "warning", title: "Cambios sin subir a tu cuenta", detail: runtime.offline ? "El teléfono está sin conexión." : "La cuenta no respondió.", fix: "Reintentar la sincronización con conexión.", repair: "refresh" });
-  for (const h of providerHealth()) if ((h.blockedUntil ?? 0) > Date.now()) push({ id: "provider:" + h.host, severity: "warning", title: "Fuente externa en pausa", detail: `${h.host} · ${h.error ?? "sin respuesta"}`, fix: "Se reintenta sola al terminar la pausa.", evidence: `${h.host} · fallos consecutivos ${h.failures}` });
+  for (const h of providerHealth()) if ((h.blockedUntil ?? 0) > Date.now()) push({ id: "provider:" + h.host, severity: "warning", title: "Fuente externa en pausa", detail: `${h.host} · ${h.error ?? "sin respuesta"}`, fix: "Se reintenta sola al terminar la pausa.", evidence: `${h.host} · fallos consecutivos ${h.failures}`, case: { reason: `${h.host}: ${h.error ?? "sin respuesta"}; fallos ${h.failures}; última respuesta ${h.lastSuccess ? new Date(h.lastSuccess).toISOString() : "no registrada"}; pausa hasta ${new Date(h.blockedUntil!).toISOString()}`, at: h.lastAttempt ? new Date(h.lastAttempt).toISOString() : undefined } });
   if (runtime.window) for (const l of layoutIssues(runtime.window)) {
     push({ id: l.id, severity: l.kind === "toque" ? "warning" : "error", title: l.kind === "solapamiento" ? "Elementos superpuestos" : l.kind === "recorte" ? "Elemento recortado" : l.kind === "invisible" ? "Elemento sin tamaño visible" : "Botón difícil de tocar", detail: `${l.component} en ${l.route}`, fix: "Se reporta para corregirlo en una próxima versión.", evidence: `${l.component} · ${l.route} · ${l.evidence}` });
   }
@@ -143,7 +158,11 @@ export async function deepDiagnose(state: UserState | null, ctx: LiveCtx, progre
       if (cancelled()) return [...issues, CANCELLED];
       const img = images[index]!;
       if (index % 10 === 0) progress?.(`4/5 · Archivos de imagen ${index + 1}/${images.length}`);
-      if ((await posterStatus(img.url)) === "invalid") issues.push({ id: img.id, severity: "error", title: "Archivo de portada dañado", detail: img.title, fix: "Borrar el archivo dañado y descargar la imagen original otra vez.", repair: "image", seriesId: img.seriesId });
+      if ((await posterStatus(img.url)) === "invalid") {
+        const original=issues.find(i=>i.id===img.id);
+        const w=img.seriesId?state.series.find(s=>s.id===img.seriesId):state.films.find(f=>"image-film:"+f.id===img.id);
+        issues.push({ id: img.id, severity: "error", title: "Archivo de portada dañado", detail: img.title, fix: "Borrar el archivo dañado y descargar la imagen original otra vez.", repair: "image", seriesId: img.seriesId, case: {...original?.case, title:img.title.slice(0,180), malId:w?.malId??undefined, anilistId:w?.anilistId??undefined, format:w?targetFor(w).format:undefined, url:publicCover(img.url), reason:"Archivo local con cabecera inválida"} });
+      }
     }
     progress?.("5/5 · Duplicados locales");
     const ids = new Set<string>();
@@ -175,19 +194,56 @@ export async function repairIssues(o: RepairOptions): Promise<{ attempted: numbe
   const step = (label: string) => o.progress(++done, fixable.length, label);
   const images = new Map(knownImages(state, o.ctx).map((i) => [i.id, i.url]));
   let needsRefresh = false;
-  const relink: string[] = [], toPlace: string[] = [];
+  const toPlace: string[] = [];
+  const traces=(await getCache<Record<string, RepairTrace>>(TRACE_KEY))??{};
+  const attemptsByWork=new Map<string, Awaited<ReturnType<typeof import("./diagnostic-repair").resolveMetadata>>>();
   for (const issue of fixable) {
     if (o.cancelled()) break;
     if (issue.repair === "image") {
       const url = images.get(issue.id);
-      if (url) await repairPoster(url).catch(() => false);
+      const ok = !!url && await repairPoster(url).catch(() => false);
+      traces[issue.id]={at:new Date().toISOString(),attempts:["Archivo local y descarga original"],result:ok?"Cabecera de imagen verificada":"No se pudo verificar la descarga"};
       step("Descargando imágenes originales");
-    } else if (issue.repair === "relink") { if (issue.seriesId) relink.push(issue.seriesId); needsRefresh = true; step("Preparando vinculación"); }
-    else if (issue.repair === "place") { if (issue.seriesId) toPlace.push(issue.seriesId); step("Asignando días"); }
+    } else if (issue.repair === "cover" || issue.repair === "relink") {
+      const film=issue.id.startsWith("film-cover:");
+      const id=film?issue.id.slice("film-cover:".length):issue.seriesId;
+      const w=film?state.films.find(x=>x.id===id):state.series.find(x=>x.id===id);
+      if(w){
+        const key=(film?"film:":"series:")+w.id;
+        let resolved=attemptsByWork.get(key);
+        if(!resolved){
+          const {resolveMetadata}=await import("./diagnostic-repair");
+          const requiresCover=fixable.some(i=>i.id===(film?"film-cover:":"cover:")+w.id);
+          resolved=await resolveMetadata(targetFor(w),requiresCover,o.cancelled);
+          attemptsByWork.set(key,resolved);
+        }
+        const {work,trace}=resolved;
+        if(work&&!o.cancelled()){
+          const patch=<T extends {id:string;title:string;malId?:number|null;anilistId?:number|null;cover:string|null}>(x:T):T=>{
+            if(x.id!==w.id||x.title!==w.title||x.malId&&work.malId&&x.malId!==work.malId||x.anilistId&&work.anilistId&&x.anilistId!==work.anilistId)return x;
+            return {...x,malId:x.malId??work.malId,anilistId:x.anilistId??work.anilistId,cover:x.cover??work.cover};
+          };
+          o.update(s=>{
+            const conflict=[...s.series,...s.films].some(other=>other.id!==w.id&&(
+              !w.malId&&work.malId&&other.malId===work.malId || !w.anilistId&&work.anilistId&&other.anilistId===work.anilistId));
+            if(conflict){trace.result="Identificador ya vinculado a otra obra; revisión manual";return s;}
+            return film?{...s,films:s.films.map(patch)}:{...s,series:s.series.map(patch)};
+          });
+          if(work.cover&&issue.repair==="cover"&&!trace.result.includes("otra obra")) {
+            const ok=await repairPoster(work.cover).catch(()=>false);
+            trace.attempts.push("Descarga de portada: "+(ok?"cabecera válida":"archivo no verificado"));
+          }
+        }
+        traces[issue.id]={...trace,attempts:[...trace.attempts]};
+        if(issue.repair==="cover") traces[(film?"image-film:":"image-cache:")+w.id]=traces[issue.id]!;
+      }
+      step("Buscando metadatos de cada obra");
+    } else if (issue.repair === "place") { if (issue.seriesId) toPlace.push(issue.seriesId); step("Asignando días"); }
     else if (issue.repair === "plan") { o.update((s) => pruneCatchUp(s, o.today)); step("Retirando plan vencido"); }
     else { needsRefresh = true; step("Preparando actualización"); }
   }
-  if (relink.length) o.update((s) => ({ ...s, series: s.series.map((x) => (relink.includes(x.id) ? { ...x, noMatch: false, retryLinkAt: 0 } : x)) }));
+  const recent=Object.entries(traces).sort((a,b)=>b[1].at.localeCompare(a[1].at)).slice(0,500);
+  await putCache(TRACE_KEY,Object.fromEntries(recent));
   // Se coloca una por una para que cada serie vea el cupo que ya ocupó la anterior.
   for (const id of toPlace) o.update((s) => ({ ...s, series: s.series.map((x) => (x.id === id && x.status === "plan" && !x.days.length ? place(s, x, o.today, o.ctx) : x)) }));
   if (needsRefresh && !o.cancelled()) { o.progress(done, fixable.length, "Actualizando datos en línea…"); await o.refresh().catch(() => undefined); }
@@ -226,21 +282,28 @@ export async function recordIssues(issues: DiagnosticIssue[], today: string): Pr
   return real.filter((i) => (history[i.id]?.days ?? 0) >= 3);
 }
 
-/** Resumen para GitHub: solo tipo, gravedad, cantidad y evidencia técnica; nunca títulos de la biblioteca. */
+/** Agrupa por tipo sin perder los casos individuales. Datos de obras autorizados por el propietario. */
 export function issueReport(issues: DiagnosticIssue[]): ReportItem[] {
   const groups = new Map<string, ReportItem>();
   const rank = { info: 0, warning: 1, error: 2 } as const;
   for (const i of issues) {
-    if (i.severity === "info") continue;
+    if (i.severity === "info" || i.id === "cancelled") continue;
     const type = i.id.split(":")[0] as ReportItem["type"];
     const g = groups.get(type);
-    if (!g) groups.set(type, { type, severity: i.severity, title: i.title, count: 1, evidence: i.evidence?.slice(0, 300) });
-    else groups.set(type, { ...g, count: g.count + 1, severity: rank[i.severity] > rank[g.severity] ? i.severity : g.severity });
+    const c=i.case;
+    const validId=(n?:number)=>typeof n==="number"&&Number.isSafeInteger(n)&&n>0?n:undefined;
+    const entry:ReportCase = {...c,title:c?.title?.slice(0,180),malId:validId(c?.malId),anilistId:validId(c?.anilistId),reason:(c?.reason??i.evidence??i.title).slice(0,400),attempts:c?.attempts?.slice(0,10).map(a=>a.slice(0,160)),result:c?.result?.slice(0,180)};
+    if (!g) groups.set(type, { type, severity: i.severity, title: i.title, count: 1, evidence: i.evidence?.slice(0, 300), cases: [entry] });
+    else groups.set(type, { ...g, count: g.count + 1, cases: [...(g.cases??[]),entry].slice(0,100), severity: rank[i.severity] > rank[g.severity] ? i.severity : g.severity });
   }
   return [...groups.values()];
 }
+export async function detailedIssueReport(issues: DiagnosticIssue[]) {
+  const traces=(await getCache<Record<string,RepairTrace>>(TRACE_KEY))??{};
+  return issueReport(issues.map(i=>({...i,case:{...i.case,reason:i.case?.reason??i.evidence??i.title,...(traces[i.id]??{}),at:traces[i.id]?.at??i.case?.at??new Date().toISOString()}})));
+}
 export async function sendIssueReport(issues: DiagnosticIssue[], persistent = false) {
-  const list = issueReport(issues);
+  const list = await detailedIssueReport(issues);
   if (!list.length) return null;
   return reportIssues({ issues: list, appVersion: Constants.expoConfig?.version ?? "?", platform: Platform.OS, persistent });
 }

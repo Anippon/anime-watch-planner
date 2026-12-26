@@ -51,7 +51,7 @@ async function requestJson<T>(url: string, options: RequestInit = {}, ms = 10000
   if (start - now >= ms) throw new Error(host + ": consultas ocupadas, reintenta");
   clocks.set(host, start + interval);
   const controller = new AbortController();
-  let cancelled=false;
+  let cancelled=false, sent=false;
   const abort=()=>{cancelled=true;controller.abort();};
   options.signal?.addEventListener("abort",abort,{once:true});
   if(options.signal?.aborted)abort();
@@ -68,7 +68,7 @@ async function requestJson<T>(url: string, options: RequestInit = {}, ms = 10000
         if (controller.signal.aborted) throw new Error("Consulta cancelada");
         if ((blocked.get(host) ?? 0) > Date.now()) throw new Error(host + ": límite temporal de consultas");
         await requireNetwork();
-        lastAttempt.set(host,Date.now());persistHealth();
+        sent=true;lastAttempt.set(host,Date.now());persistHealth();
         if(options.signal?.aborted)throw new Error("Consulta cancelada");
         const response = await fetch(url, { ...options, signal: controller.signal });
         if (response.status === 429) {
@@ -84,12 +84,11 @@ async function requestJson<T>(url: string, options: RequestInit = {}, ms = 10000
       })()
     ]);
   } catch (error) {
-    if (!cancelled && (controller.signal.aborted || /HTTP 5\d\d|Network request failed|Failed to fetch/i.test(String(error)))) {
+    if (sent && !cancelled && (controller.signal.aborted || /HTTP 5\d\d|Network request failed|Failed to fetch/i.test(String(error)))) {
       const count=(failures.get(host)??0)+1; failures.set(host,count);
       if(count>=2) blocked.set(host,Math.max(blocked.get(host)??0,Date.now()+Math.min(300000,15000*2**Math.min(count-2,5))));
     }
-    lastError.set(host,controller.signal.aborted?"Tiempo de espera agotado":/HTTP (\d+)/.exec(String(error))?.[0]??"Consulta no completada");
-    persistHealth();
+    if(sent&&!cancelled){lastError.set(host,controller.signal.aborted?"Tiempo de espera agotado":/HTTP (\d+)/.exec(String(error))?.[0]??"Consulta no completada");persistHealth();}
     throw error;
   } finally { if (timer) clearTimeout(timer); options.signal?.removeEventListener("abort",abort); }
 }

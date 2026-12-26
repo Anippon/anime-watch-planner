@@ -1,5 +1,5 @@
 # Roadmap permanente — Anime Watch Planner
-Actualizado: 2026-12-26 (intervención Lovable, commits e68f3cc y 28c0114). Proyecto Lcr. Aplicación móvil personal para Chile.
+Actualizado: 2026-12-26 (intervención Lovable, commits e68f3cc y 28c0114; diagnóstico específico y jerarquía de fuentes revisados por ChatGPT). Proyecto Lcr. Aplicación móvil personal para Chile.
 
 ## Panel visual de avance — 2026-12-26
 
@@ -7,8 +7,8 @@ Estimaciones recuperadas del análisis anterior, no mediciones de cobertura ni c
 
 | Fase | Progreso estimado | Avance | Pendientes principales |
 |---|---|---|---|
-| 1 — Infraestructura | `█████████████████░░░` **86%** | SQLite, coordinador, red real, precarga de fichas, diagnóstico integral con reparación masiva, respaldo, tarea Android en segundo plano (todo en código y pruebas locales) | Compilar APK nuevo y validar en Android (incluido el envío a GitHub desde el teléfono); medir rendimiento; pruebas UI nativas |
-| 2 — Catálogo y fichas | `██████████████░░░░░░` **68%** | «Ponerme al día» temporal corregido, filtros género/estudio, cuadrícula pública por episodio, estrellas de canciones, añadir al calendario desde el teléfono | Validación Android, fichas completas auditadas, galería histórica (sin fuente autorizada), widget (bloqueado), imágenes por temporada |
+| 1 — Infraestructura | `█████████████████░░░` **86%** | SQLite, coordinador, red real, precarga de fichas, diagnóstico específico, reparación dirigida, envío GitHub confirmado por usuario con APK anterior, respaldo, tarea Android en segundo plano | Validar nuevo informe y reparación en Android; API MAL oficial pendiente; medir rendimiento; pruebas UI nativas |
+| 2 — Catálogo y fichas | `██████████████░░░░░░` **68%** | «Ponerme al día» temporal corregido, filtros género/estudio, cuadrícula pública por episodio, estrellas de canciones, añadir al calendario desde el teléfono; metadatos AniList primero | Validación Android, fichas completas auditadas, galería histórica (sin fuente autorizada), widget (bloqueado), imágenes por temporada |
 | 3 — Idioma e identificación | `████░░░░░░░░░░░░░░░░` **20%** | Avance estimado previo; cobertura no auditada | Traducción persistente, romaji y variantes oficiales |
 | 4 — Multimedia | `██████░░░░░░░░░░░░░░` **30%** | Enlaces y canciones parcialmente disponibles | Versiones exactas TV/Full, reproducción y enlaces verificados |
 | 5 — Perfiles y redes | `███░░░░░░░░░░░░░░░░░` **15%** | Avance estimado previo; cobertura no auditada | Perfiles independientes, cuentas oficiales y noticias |
@@ -26,12 +26,12 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 | SQLite y catálogo histórico | 🟢 Código y pruebas locales (formato v3 con géneros y estudios; reimporta una vez) |
 | Caché, visor y precarga de imágenes | 🟡 Código y pruebas locales parciales; validar Android |
 | Precarga integral de fichas (datos, reparto, equipo, episodios, relaciones, retratos) | 🟡 Código (28c0114); incremental y con límites; validar Android |
-| Coordinador y modos de conexión | 🟡 Código y pruebas locales |
+| Coordinador y modos de conexión | 🟡 Local → AniList → respaldo Jikan para datos generales; pruebas locales. MAL específico sigue por Jikan hasta integrar fuente oficial autorizada |
 | Detección real de red, reanudación y «solo Wi-Fi» | 🟡 Código y prueba unitaria (e68f3cc); requiere APK nuevo |
 | Respaldo y restauración | 🟡 Código; validar Android |
-| Diagnóstico automático diario + análisis profundo + reparación masiva verificada | 🟡 Código y prueba en Quick view (e68f3cc); validar Android |
+| Diagnóstico automático diario + análisis profundo + reparación masiva verificada | 🟡 Diagnóstico y envío APK anterior comprobados por usuario; reparación dirigida corregida, prueba simulada; validar nuevo APK |
 | Diagnóstico visual (solapamientos, recortes, toques < 44 px) | 🟡 Código y 3 pruebas; solo componentes instrumentados |
-| GitHub Issues seguro | 🟢 Servidor **activo y verificado con envíos reales** (26 dic): crear, deduplicar, autorreparar duplicados y cerrar. 🟡 Falta el envío desde un teléfono Android |
+| GitHub Issues seguro | 🟢 Envío Android anterior verificado (#11–#14). 🟡 Informe detallado (títulos, IDs, intentos) implementado y probado con GitHub simulado; publicar servidor y validar APK nuevo |
 | Trabajo en segundo plano Android (WorkManager) | 🟡 Código; no ejecutable en Quick view; validar en APK |
 | Compilación y validación Android | ⚪ Pendiente (APK nuevo obligatorio: 3 módulos nativos nuevos) |
 
@@ -343,3 +343,14 @@ Alcance: solo la integración de reportes. Leyenda: [C] código, [P] prueba auto
 - Dos envíos del mismo tipo en menos de ~10 s pueden duplicar la incidencia; se corrige sola en el siguiente envío. Evitarlo del todo exigiría guardar el número de incidencia por tipo en la base de datos (no implementado).
 - Las pruebas reales se hicieron contra el servidor de vista previa. No se comprobó qué servidor usa el APK instalado ni si ya tiene el secreto: se sabrá al pulsar «Enviar a GitHub» en el teléfono (si responde «aún no está activado», falta publicar o regenerar el APK).
 
+
+
+## Revisión posterior a prueba Android — 2026-12-26 (ChatGPT)
+
+- **[A/R anterior]** El usuario instaló el APK y envió diagnósticos reales a GitHub: #11 (27 portadas de series ausentes), #12 (4 obras sin ID), #13 (8 portadas de películas ausentes), #14 (Jikan en pausa tras fallos). Reparación masiva y análisis profundo repitieron las incidencias. No se cierran sin verificar. El envío desde teléfono ya está confirmado, no el cierre de problemas.
+- **[C/P] Fase 1 — informes específicos:** autorización explícita para incluir títulos de obras personales y sus IDs públicos, tipo, URL de portada de fuente conocida sin parámetros, causa, fecha, último intento y resultado. Solo repo privado autorizado; no correo, sesiones ni credenciales. Un issue por tipo, hasta 100 casos / 55.000 caracteres de detalle; excedente indicado. Los issues antiguos se actualizan una vez de inmediato (sin esperar 24 h), después comentario máximo diario. Conserva compatibilidad con informes antiguos. Exportación manual también lleva trazas. El servidor y el APK deben actualizarse juntos.
+- **[C/P] Fase 1 — reparar lo seleccionado:** para portadas e IDs, local SQLite/caché → AniList → Jikan como respaldo, con coincidencia exacta de IDs o título/alias, formato y año disponible; ante ambigüedad o conflicto, revisión manual. Restaura metadatos de la obra existente y descarga portada original, no altera días, progreso ni valoraciones. Cubre películas, OVA, ONA y especiales; obras manuales/live action sin fuente de anime quedan para revisión manual. Un ID/URL localizado no equivale a imagen almacenada; se verifica después y se conserva el aviso si falta el archivo. Persistencia local de últimas trazas (500 entradas).
+- **[C/P] Fase 1 — jerarquía de fuentes, no fase 3:** SQLite / catálogo autorizado / caché como base; AniList para metadatos generales, ficha y relaciones; Kitsu (ya existente) para respaldo de información general; Jikan únicamente como complemento/fallback o datos MAL específicos (nota original, votantes, seguidores, encuestas por episodio cuando no hay otra fuente autorizada equivalente). El fallo de ranking MAL ya no marca como fallida toda la sincronización del calendario en Android. Se respeta la pausa de proveedor y no se sobrescribe el error real con llamadas en cola no realizadas. Fase 2 consume la infraestructura; fases 3–5 mantienen idioma/identificación, multimedia y perfiles. MAL original independiente, **sin ponderación bayesiana**; no sustituir votos ni nota MAL por estadísticas AniList.
+- **Pendiente de infraestructura:** integrar API oficial MAL con credencial propia gestionada en Secrets, renovar de forma incremental y respetar permisos/cuotas; comprobar disponibilidad/cobertura de fuentes adicionales. Jikan sigue siendo necesario para métricas MAL específicas y episodios actualmente sin alternativa equivalente; no se ha eliminado. Música sigue con AnimeThemes + complemento Jikan. No se ha probado la disponibilidad real de nuevos endpoints ni hecho consultas masivas.
+- **Pruebas [P]**: Node con TypeScript instalado: `expo/tests/diagnostic-detail.cjs` (exactitud e IDs contradictorios, ambigüedad, formato/año, local primero, orden de red, reparación sin modificar calendario/progreso, detalle y exclusión de URL privada); `src/test/issue-report-detail.cjs` (esquema nuevo y antiguo, actualización inmediata y deduplicación, bloqueo repositorio público, saneamiento); `expo/tests/public-api.cjs` (dedup, offline, 429 persistente, GraphQL); `expo/tests/catalog-local.cjs` (31.000 registros sintéticos). Sintaxis TS/TSX comprobada; TypeScript completo, Bun, compilación, despliegue y dispositivo no disponibles en este entorno. Los tests usan datos sintéticos y GitHub/red simulados; no prueban reparación real de las 39 obras ni funcionamiento de APK actualizado.
+- **Siguiente prueba [A]:** publicar backend, instalar actualización sin desinstalar (respaldar antes), Cuenta → Análisis profundo → seleccionar todas → reparar → Enviar a GitHub. Verificar que #11–#14 reciben lista por obra, causas e intentos concretos, y que solo se cierran cuando se confirma resolución. Mantener estimaciones del panel sin subir porcentajes hasta esa validación.
