@@ -43,6 +43,8 @@ export function reconcile(base: UserState, local: UserState, remote: UserState):
     films: items(base.films, local.films, remote.films),
     settings: fields(base.settings, local.settings, remote.settings),
     lastSeasonCheck: local.lastSeasonCheck === base.lastSeasonCheck ? remote.lastSeasonCheck : local.lastSeasonCheck,
+    ratings: local.ratings === base.ratings ? remote.ratings : { ...(remote.ratings ?? {}), ...(local.ratings ?? {}) },
+    notificationSettings: local.notificationSettings === base.notificationSettings ? remote.notificationSettings : local.notificationSettings,
   };
 }
 
