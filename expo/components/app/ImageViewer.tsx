@@ -1,0 +1,31 @@
+import { useState } from "react";
+import { Image } from "expo-image";
+import { Modal, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Text } from "@/components/ui/Text";
+
+export function ImageViewer({uri,label,open,onClose}:{uri:string;label:string;open:boolean;onClose:()=>void}){
+  const [zoom,setZoom]=useState(1);
+  const [failed,setFailed]=useState(false);
+  const [attempt,setAttempt]=useState(0);
+  const {width,height}=useWindowDimensions();
+  const close=()=>{setZoom(1);setFailed(false);onClose();};
+  const control=(name:string,action:()=>void,disabled=false)=><Pressable accessibilityRole="button" accessibilityLabel={name} disabled={disabled} onPress={action} style={{padding:12,opacity:disabled?0.4:1}}><Text style={{color:"#fff",fontSize:16}}>{name}</Text></Pressable>;
+  return <Modal visible={open} onRequestClose={close} animationType="fade">
+    <SafeAreaView style={{flex:1,backgroundColor:"#000"}}>
+      <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
+        {control("Cerrar ✕",close)}
+        {control("−",()=>setZoom(v=>Math.max(1,v-0.5)),zoom===1)}
+        {control(Math.round(zoom*100)+"%",()=>setZoom(1))}
+        {control("+",()=>setZoom(v=>Math.min(4,v+0.5)),zoom===4)}
+      </View>
+      {failed?<View style={{flex:1,justifyContent:"center",alignItems:"center"}}><Text style={{color:"#fff"}}>No se pudo cargar la imagen.</Text>{control("Reintentar",()=>{setFailed(false);setAttempt(v=>v+1);})}</View>:
+      <ScrollView style={{flex:1}} horizontal scrollEnabled={zoom>1}>
+        <ScrollView scrollEnabled={zoom>1} nestedScrollEnabled style={{width:Math.max(1,width*zoom)}} contentContainerStyle={{minHeight:Math.max(1,(height-180)*zoom),justifyContent:"center"}}>
+          <Image key={attempt} accessibilityLabel={label} cachePolicy="memory-disk" source={{uri}} contentFit="contain" onError={()=>setFailed(true)} style={{width:Math.max(1,width*zoom),height:Math.max(1,(height-180)*zoom)}}/>
+        </ScrollView>
+      </ScrollView>}
+      <Text style={{color:"#fff",textAlign:"center",padding:12}}>{label}</Text>
+    </SafeAreaView>
+  </Modal>;
+}
