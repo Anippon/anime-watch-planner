@@ -67,19 +67,18 @@ async function run(state: UserState, live: Record<number, LiveInfo>): Promise<Ba
   let current: BackgroundDownloadStatus = await saveStatus({ state: "running", stage: "catalog", startedAt, message: "Preparando descarga en segundo plano…" });
   let catalog: DownloadInfo | undefined = await downloadInfo();
   let catalogError = "";
-  if (!catalog) {
-    let lastWrite = 0;
-    try {
-      catalog = await downloadOfflineCatalog((p) => {
-        current = { ...current, ...progressMessage(p) };
-        if (Date.now() - lastWrite > 500 || p.stage !== "importing") {
-          lastWrite = Date.now();
-          void saveStatus(current);
-        }
-      });
-    } catch (error) {
-      catalogError = error instanceof Error ? error.message : "No se pudo descargar el catálogo.";
-    }
+  let lastWrite = 0;
+  try {
+    // La función comprueba la edición publicada y sale sin descargar si ya está vigente.
+    catalog = await downloadOfflineCatalog((p) => {
+      current = { ...current, ...progressMessage(p) };
+      if (Date.now() - lastWrite > 500 || p.stage !== "importing") {
+        lastWrite = Date.now();
+        void saveStatus(current);
+      }
+    });
+  } catch (error) {
+    catalogError = error instanceof Error ? error.message : "No se pudo descargar el catálogo.";
   }
   if (catalog) current = { ...current, catalog, stage: "images", message: "Guardando imágenes conocidas…" };
   else current = { ...current, stage: "images", message: catalogError || "Catálogo no disponible; se conserva la información anterior." };
