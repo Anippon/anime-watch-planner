@@ -14,6 +14,73 @@ Estimaciones recuperadas del análisis anterior, no mediciones de cobertura ni c
 | 5 — Perfiles y redes | `███░░░░░░░░░░░░░░░░░` **15%** | Avance estimado previo; cobertura no auditada | Perfiles independientes, cuentas oficiales y noticias |
 | 6 — IA integrada | `░░░░░░░░░░░░░░░░░░░░` **0%** | Planificación únicamente | Arquitectura, permisos, agente y memoria |
 
+
+### Desglose visual del desarrollo por fase
+
+Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente. Los estados se basan en el registro de este ROADMAP; no constituyen una nueva auditoría. 🟢 Verificado en el alcance indicado · 🟡 Código/parcial, sin cierre nativo · ⚪ Pendiente o por auditar. No se inventan porcentajes por bloque.
+
+#### Fase 1 — Infraestructura
+
+| Bloque | Estado |
+|---|---|
+| SQLite y catálogo histórico | 🟢 Código y pruebas locales |
+| Caché, visor y precarga parcial | 🟡 Código y pruebas locales parciales |
+| Coordinador y modos de conexión | 🟡 Código y pruebas locales parciales |
+| Respaldo y restauración | 🟡 Código; validar Android |
+| Diagnóstico y reparación de portadas | 🟡 Código parcial |
+| Precarga integral, diagnóstico visual, GitHub Issues y fondo nativo | ⚪ Pendiente |
+| Compilación y validación Android | ⚪ Pendiente |
+
+#### Fase 2 — Catálogo y fichas
+
+| Bloque | Estado |
+|---|---|
+| Filtros, orden y rankings | 🟡 Código; validar Android |
+| Valoraciones personales y episodios | 🟡 Código; validar Android |
+| Edición de días y puesta al día | 🟡 Código; validar Android |
+| Galería de portadas | 🟡 Código parcial |
+| Fichas completas, relaciones y producción | ⚪ Pendiente de auditoría |
+| Notas públicas por episodio y galería histórica | ⚪ Pendiente |
+| Notificaciones | 🟡 Código parcial; validar Android |
+| Widget nativo | ⚪ Pendiente |
+
+#### Fase 3 — Idioma e identificación
+
+| Bloque | Estado |
+|---|---|
+| Traducción automática y caché | ⚪ Pendiente de auditoría |
+| Romaji y variantes oficiales | ⚪ Pendiente |
+| Copia y búsqueda multilingüe | ⚪ Pendiente |
+
+#### Fase 4 — Multimedia
+
+| Bloque | Estado |
+|---|---|
+| Canciones y enlaces existentes | 🟡 Parcial; pendiente de auditoría |
+| TV/Full, MV y reproductor | ⚪ Pendiente de auditoría |
+| Enlaces exactos y streaming Chile | ⚪ Pendiente de auditoría |
+| Correcciones manuales y sincronización MAL | ⚪ Pendiente |
+
+#### Fase 5 — Perfiles y redes
+
+| Bloque | Estado |
+|---|---|
+| Personajes, seiyuus y artistas existentes | 🟡 Parcial; pendiente de auditoría |
+| Perfiles independientes y relaciones | ⚪ Pendiente |
+| Redes oficiales e identidad visual | ⚪ Pendiente |
+| Noticias y lector integrado | ⚪ Pendiente |
+
+#### Fase 6 — IA integrada
+
+| Bloque | Estado |
+|---|---|
+| Arquitectura, proveedor y privacidad | ⚪ Pendiente |
+| Consultas y acciones autorizadas | ⚪ Pendiente |
+| Agente de mantenimiento | ⚪ Pendiente |
+| Memoria persistente | ⚪ Pendiente |
+
+Actualizar también este desglose al cambiar el estado de cualquier bloque; añadir nuevos bloques cuando se incorporen requisitos, sin eliminar los anteriores. Registrar evidencia y alcance de cada verificación. Mantener los porcentajes generales como estimaciones separadas hasta disponer de una metodología de medición acordada.
+
 ### Mantenimiento del panel
 - Actualizar barras, porcentajes, fecha y desglose de cada fase al registrar avances o regresiones; conservar historial de estimaciones y evidencias de commits/pruebas. ChatGPT, Lovable y Claude deben consultar el panel y el detalle de requisitos antes de intervenir.
 - Diferenciar pendiente, implementado en código y verificado en Android; no incrementar porcentajes por documentación sola ni declarar una fase cerrada sin pruebas pertinentes. No asignar porcentajes a subtareas sin evidencia suficiente.
