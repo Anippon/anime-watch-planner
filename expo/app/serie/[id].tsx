@@ -2,6 +2,7 @@ import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { editorialSynopsis } from "@/lib/catalog";
 import { asSeries } from "@/lib/franchise";
 import { Connections } from "@/components/app/Connections";
+import { RatingPanel } from "@/components/app/RatingPanel";
 import { hasMusic, seasonFor, seasonMedia, seasons } from "@/lib/artwork";
 import { AnimeProfile } from "@/components/app/AnimeProfile";
 import { replacement, changeSlot } from "@/lib/replacement";
@@ -34,7 +35,7 @@ export default function SeriesScreen() {
   const { id, ep } = useLocalSearchParams<{ id: string; ep?: string }>();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { state, ctx, today, update, loadTracks, patchSeries } = useStore();
+  const { state, ctx, today, update, loadTracks, patchSeries, rate } = useStore();
   const film = state?.films.find(x=>x.id===id);
   const s = useMemo(()=>film && state ? asSeries(film,state,ctx.live) : state?.series.find(x=>x.id===id),[film,state,ctx.live,id]);
   const [selectedPart,selectPart] = useState<number>();
@@ -190,6 +191,8 @@ export default function SeriesScreen() {
           </View>
         ))}
       </View>
+
+      <RatingPanel state={state} target="series" id={s.id} onRate={(category, score) => rate("series", s.id, score, category)} />
 
       {!film && <View className="gap-stack">
         {s.status === "plan" && s.kind === "simulcast" ? <View className="gap-stack rounded-control bg-card p-item">
