@@ -93,3 +93,25 @@ Actualizado: 2026-12-26. Proyecto Lcr. Aplicación móvil personal para Chile.
 - Visor: af1f606a añade pellizco para ampliar de 100–400% con ajuste a pasos de 50%, manteniendo botones y desplazamiento. Debe validarse en Android porque el conflicto entre GestureDetector y ScrollView depende del dispositivo.
 
 - Último lote de Fase 1: 367d4927/818b3c6/8aebc86 comprueban nuevas ediciones sin invalidar el catálogo local cuando la red falla; 67554b3 corrige el arranque de precarga; af1f606 implementa pinch-to-zoom. El estado remoto queda en main; falta únicamente compilar/instalar y medir en Android real.
+
+
+## Implementación conectada — 2026-12-26
+Esta tanda se aplicó exclusivamente a `expo/` (app móvil) y a módulos compartidos permitidos; no se modificó Floot, la versión web ni migraciones de Lovable.
+
+### Fase 1 — completado en código, pendiente de verificación nativa
+- Respaldo JSON de calendario, progreso, colección, valoraciones y preferencias; restauración mediante texto pegado con validación de aplicación/versión y sin credenciales.
+- Pantalla de diagnóstico en Ajustes para portadas ausentes, identificadores faltantes, plataformas y series sin días, con reintento indicado sin modificar datos.
+- Sincronización offline ampliada para valoraciones y preferencias de notificaciones.
+- Recuperación de portadas corruptas: si el archivo persistente no abre, se vuelve a la URL original sin perder la ficha.
+- Recordatorios locales Android/iOS conectados al calendario: antes, al momento y después del episodio, sin duplicados, con hora silenciosa, permisos y cancelación implícita al marcar visto.
+- Sigue pendiente probar en el teléfono una nueva compilación y, si se requiere ejecución fuera del proceso de la app, añadir/validar un servicio de background nativo; eso no se puede confirmar solo con el editor remoto.
+
+### Fase 2 — implementado en código
+- Valoración personal 0–10 con medios puntos para obra y categorías de animación, dirección, guion, personajes, OST y actuación vocal; se mantiene separada de MAL/AniList.
+- Valoración individual de cada episodio desde la ficha, con color progresivo por nota (rojo, naranja, amarillo y verdes intensos) y sin inventar notas públicas.
+- Edición de días de visionado desde el teléfono para series ya planificadas.
+- Catálogo con año, temporada, formato, estado, nota mínima y votos mínimos; los filtros se envían a AniList/MAL cuando la fuente los admite y se mantienen como filtro local de seguridad.
+- «Lo mejor»: ranking personal, ranking de comunidad MAL y modo por descubrir, con filtros por año/temporada y apertura de ficha sin añadir automáticamente.
+- «Ponerme al día»: cálculo de atrasos y aplicación reversible de días adicionales únicamente a series finalizadas cuando existe cupo; las series en emisión conservan su día oficial.
+- Galería ampliable de las portadas y artes alternativos ya disponibles en caché/AniList, con visor persistente. La galería histórica de ilustraciones por episodio requiere todavía incorporar una fuente de publicaciones oficiales y su evidencia de autor/episodio.
+- Las pruebas reales de Android, precisión de imágenes HD, widget nativo, importación de fuentes masiva y galería histórica permanecen como verificación o trabajo nativo posterior; no se declaran completadas sin probarlas en el dispositivo.
