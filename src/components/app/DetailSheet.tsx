@@ -9,9 +9,9 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, PLATFORMS, shortDate, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
 import { place } from "@/lib/season";
-import { parseTheme } from "@/lib/sources";
+import { savedTracks } from "@/lib/sources";
 import { useStore } from "@/lib/store";
-import type { Block, Series, Status, Theme } from "@/lib/types";
+import type { Block, Series, Status } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import { Badge, Cover, fmt } from "./parts";
@@ -180,8 +180,7 @@ export function DetailSheet({ date }: { date: string }) {
   const total = s.totalEpisodes ?? live?.episodes ?? null;
   const week = weekStart(date);
   const hasDelay = s.delays.includes(week);
-  const fromMal = (list: string[], kind: string): Theme[] => list.map((raw, i) => ({ kind: list.length > 1 ? `${kind} ${i + 1}` : kind, ...parseTheme(raw), season: null, tvUrl: null, fullUrl: null }));
-  const themes = s.themes.length ? s.themes : mal ? [...fromMal(mal.openings, "OP"), ...fromMal(mal.endings, "ED")] : [];
+  const themes = s.themes.length ? s.themes : savedTracks(mal);
   const links = streamLinks(s, live);
   const seen = state.watched[s.id] ?? [];
   const setStatus = (status: Status) => {
@@ -283,18 +282,18 @@ export function DetailSheet({ date }: { date: string }) {
             <section className="border-t pt-4">
               <h3 className="mb-2 flex items-center gap-2 font-bold"><Music className="size-5" /> Opening / ending</h3>
               {themes.length === 0 ? (
-                <p className="text-sm text-muted-foreground">Aún sin canciones anunciadas. Se completan solas cuando aparezcan en MyAnimeList.</p>
+                <p className="text-sm text-muted-foreground">{mal?.failed?.length ? "No se pudo consultar " + mal.failed.join(" y ") : mal?.checkedAt ? "Sin canciones anunciadas todavía." : "Sin datos de canciones por ahora."}</p>
               ) : (
                 <ul className="space-y-2">
                   {themes.map((t, i) => (
                     <li key={`${t.kind}-${i}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 rounded-xl bg-secondary p-2.5">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold"><span className="text-primary">{t.kind}</span> · {t.title}</p>
-                        <p className="truncate text-xs text-muted-foreground">{[t.artist, t.season].filter(Boolean).join(" · ")}</p>
+                        <p className="truncate text-xs text-muted-foreground">{[t.artist, t.season, Object.keys(t.sources ?? {}).join(" + ")].filter(Boolean).join(" · ")}</p>
                       </div>
                       <div className="flex shrink-0 gap-1.5">
-                        <a aria-label={`${t.kind} ${t.title}: versión TV en YouTube`} className="flex min-h-10 items-center rounded-lg border px-2.5 text-xs font-bold" target="_blank" rel="noreferrer" href={t.tvUrl ?? youtubeSearch(`${s.title} ${t.kind} ${t.title} ${t.artist} TV size`)}>TV</a>
-                        <a aria-label={`${t.kind} ${t.title}: versión completa en YouTube`} className="flex min-h-10 items-center rounded-lg border px-2.5 text-xs font-bold" target="_blank" rel="noreferrer" href={t.fullUrl ?? youtubeSearch(`${t.title} ${t.artist} full`)}>Full</a>
+                        <a aria-label={`${t.kind} ${t.title}: versión TV`} className="flex min-h-10 items-center rounded-lg border px-2.5 text-xs font-bold" target="_blank" rel="noreferrer" href={t.tvUrl ?? youtubeSearch(`${s.title} ${t.kind} ${t.title} ${t.artist} TV size`)}>TV</a>
+                        <a aria-label={`${t.kind} ${t.title}: versión completa`} className="flex min-h-10 items-center rounded-lg border px-2.5 text-xs font-bold" target="_blank" rel="noreferrer" href={t.fullUrl ?? youtubeSearch(`${t.title} ${t.artist} full`)}>Full</a>
                       </div>
                     </li>
                   ))}

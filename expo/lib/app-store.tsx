@@ -1,3 +1,4 @@
+import { fetchTracks } from "./sources";
 import { Alert } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -11,6 +12,7 @@ import { DEFAULT_SETTINGS, type Film, type LiveInfo, type MalInfo, type Series, 
 
 type Status = "loading" | "welcome" | "ready" | "error";
 interface Store {
+  loadTracks: (mal: number | null, ani: number | null) => Promise<void>;
   status: Status;
   /** "account": guardado en tu cuenta; "local": solo en este teléfono. */
   mode: "account" | "local" | null;
@@ -134,6 +136,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     }, 600);
   }, []);
 
+  const saveMal = useCallback((batch: Record<number, MalInfo>) => {
+    const next = { ...malRef.current };
+    for (const [key, item] of Object.entries(batch)) {
+      const id = Number(key);
+      if ((item.checkedAt ?? item.at) >= (next[id]?.checkedAt ?? next[id]?.at ?? 0)) next[id] = item;
+    }
+    malRef.current = next;
+    setMal(next);
+    writeJson(K.mal, next);
+  }, []);
+
+  const loadTracks = useCallback(async (malId: number | null, ani: number | null) => {
+    const id = malId ?? -(ani ?? 0);
+    const result = await fetchTracks(malId, ani, malRef.current[id]);
+    saveMal({ [id]: result });
+  }, [saveMal]);
+
   const refresh = useCallback(async () => {
     const base = stateRef.current;
     if (running.current || !base) return;
@@ -144,17 +163,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (r.added.length || r.season) update((st) => applySync(st, { patches: {}, added: r.added, season: r.season }));
       setLive(r.live);
       writeJson(K.live, { at: Date.now(), data: r.live });
-      await syncMal(stateRef.current ?? base, r.live, malRef.current, (acc) => {
-        setMal(acc);
-        writeJson(K.mal, acc);
-      });
+      await syncMal(stateRef.current ?? base, r.live, malRef.current, saveMal);
     } catch (error) {
       Alert.alert("Actualización incompleta", error instanceof Error ? error.message : "Revisa tu conexión y vuelve a intentar.");
     } finally {
       running.current = false;
       setBusy(false);
     }
-  }, [today, update]);
+  }, [today, update, saveMal]);
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
 
@@ -175,6 +191,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const status: Status = session.status === "loading" || guest === null ? "loading" : !mode ? "welcome" : failed ? "error" : state ? "ready" : "loading";
   const ctx = useMemo<LiveCtx>(() => ({ live, mal }), [live, mal]);
-  const value: Store = { status, mode, state, ctx, today, busy, syncError, update, patchSeries, toggleWatched, patchFilm, refresh, enterGuest, retry: () => setAttempt((n) => n + 1) };
+  const value: Store = { loadTracks, status, mode, state, ctx, today, busy, syncError, update, patchSeries, toggleWatched, patchFilm, refresh, enterGuest, retry: () => setAttempt((n) => n + 1) };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

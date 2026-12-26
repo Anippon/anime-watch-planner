@@ -2,6 +2,7 @@ export type Block = "dia" | "manana" | "tarde" | "noche";
 export type Status = "plan" | "banca" | "descartado";
 
 export interface Theme {
+  sources?: Record<string, number>;
   kind: string;
   title: string;
   artist: string;
@@ -123,6 +124,10 @@ export interface LiveInfo {
 }
 
 export interface MalInfo {
+  tracks?: Theme[];
+  failed?: string[];
+  checkedAt?: number;
+  animeThemesAt?: number;
   members: number | null;
   score: number | null;
   openings: string[];

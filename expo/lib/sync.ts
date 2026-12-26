@@ -2,7 +2,7 @@
 import { fetchByIds, fetchSeason, searchMany } from "./anilist";
 import type { LiveCtx } from "./schedule";
 import { addSeason, pickMatch, targetSeason } from "./season";
-import { fetchMal } from "./sources";
+import { fetchTracks } from "./sources";
 import type { LiveInfo, MalInfo, Series, UserState } from "./types";
 
 export interface SyncResult {
@@ -87,7 +87,9 @@ export async function syncMal(state: UserState, live: Record<number, LiveInfo>, 
   const acc = { ...cache };
   for (const id of [...new Set(wanted)]) {
     try {
-      acc[id] = await fetchMal(id);
+      const result = await fetchTracks(id, null, acc[id]);
+      acc[id] = result;
+      if (result.failed?.includes("MyAnimeList")) failures++;
       onItem({ ...acc });
     } catch {
       failures++;

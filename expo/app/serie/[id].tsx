@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { useLocalSearchParams } from "expo-router";
 import { Linking, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -9,8 +10,8 @@ import { useToast } from "@/components/ui/Toast";
 import { useStore } from "@/lib/app-store";
 import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, shortDate, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
 import { place } from "@/lib/season";
-import { parseTheme } from "@/lib/sources";
-import type { Status, Theme } from "@/lib/types";
+import { savedTracks } from "@/lib/sources";
+import type { Status } from "@/lib/types";
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
@@ -25,8 +26,22 @@ export default function SeriesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
   const toast = useToast();
-  const { state, ctx, today, patchSeries } = useStore();
+  const { state, ctx, today, loadTracks, patchSeries } = useStore();
   const s = state?.series.find((x) => x.id === id);
+  const ani = s?.anilistId ?? null;
+  const malId = s?.malId ?? (ani ? ctx.live[ani]?.malId : null) ?? null;
+  const key = malId ?? -(ani ?? 0);
+  const songs = ctx.mal[key];
+  const [retrying, setRetrying] = useState(false);
+  const retrySongs = async () => {
+    setRetrying(true);
+    try { await loadTracks(malId, ani); } finally { setRetrying(false); }
+  };
+  const needsSongs = !!s && !s.themes.length && !!key && s.kind !== "liveaction";
+  const stale = Date.now() - (songs?.checkedAt ?? 0) > (songs?.failed?.length ? 60000 : 86400000);
+  useEffect(() => {
+    if (needsSongs && stale) void loadTracks(malId, ani);
+  }, [needsSongs, stale, loadTracks, malId, ani]);
   if (!state || !s)
     return (
       <View className="flex-1 items-center justify-center bg-background px-margin">
@@ -40,8 +55,7 @@ export default function SeriesScreen() {
   const total = s.totalEpisodes ?? live?.episodes ?? null;
   const week = weekStart(today);
   const hasDelay = s.delays.includes(week);
-  const fromMal = (list: string[], kind: string): Theme[] => list.map((raw, i) => ({ kind: list.length > 1 ? `${kind} ${i + 1}` : kind, ...parseTheme(raw), season: null, tvUrl: null, fullUrl: null }));
-  const themes = s.themes.length ? s.themes : mal ? [...fromMal(mal.openings, "OP"), ...fromMal(mal.endings, "ED")] : [];
+  const themes = s.themes.length ? s.themes : savedTracks(songs);
   const setStatus = (status: Status) => {
     const before = { status: s.status, days: s.days, block: s.block, premiere: s.premiere };
     const undo = { label: "Deshacer", onPress: () => patchSeries(s.id, before) };
@@ -111,19 +125,27 @@ export default function SeriesScreen() {
 
       <View className="gap-stack">
         <Text className="text-[17px] font-bold">Opening / ending</Text>
-        {themes.length === 0 ? <Text className="text-[15px] text-muted-foreground">Aún sin canciones anunciadas. Se completan solas cuando aparezcan en MyAnimeList.</Text> : null}
+        {needsSongs && (stale || retrying) ? (
+          <Text>Cargando canciones…</Text>
+        ) : needsSongs && songs?.failed?.length ? (
+          <Pressable accessibilityRole="button" onPress={() => void retrySongs()} className="p-item">
+            <Text>No se pudo consultar {songs.failed.join(" y ")}. Reintentar</Text>
+          </Pressable>
+        ) : !themes.length ? (
+          <Text>{needsSongs ? "Sin canciones anunciadas todavía." : "Sin datos de canciones para esta ficha."}</Text>
+        ) : null}
         {themes.map((t, i) => (
           <View key={`${t.kind}-${i}`} className="flex-row items-center gap-stack rounded-control bg-card p-item">
             <View className="flex-1">
               <Text className="text-[15px] font-semibold">
                 <Text className="text-[15px] font-semibold text-primary">{t.kind}</Text> · {t.title}
               </Text>
-              <Text className="text-[13px] text-muted-foreground">{[t.artist, t.season].filter(Boolean).join(" · ")}</Text>
+              <Text className="text-[13px] text-muted-foreground">{[t.artist, t.season, Object.keys(t.sources ?? {}).join(" + ")].filter(Boolean).join(" · ")}</Text>
             </View>
-            <Pressable accessibilityRole="link" accessibilityLabel={`${t.kind} ${t.title}: versión TV en YouTube`} className={small} onPress={() => void Linking.openURL(t.tvUrl ?? youtubeSearch(`${s.title} ${t.kind} ${t.title} ${t.artist} TV size`))}>
+            <Pressable accessibilityRole="link" accessibilityLabel={`${t.kind} ${t.title}: versión TV`} className={small} onPress={() => void Linking.openURL(t.tvUrl ?? youtubeSearch(`${s.title} ${t.kind} ${t.title} ${t.artist} TV size`))}>
               <Text className="text-[13px] font-bold">TV</Text>
             </Pressable>
-            <Pressable accessibilityRole="link" accessibilityLabel={`${t.kind} ${t.title}: versión completa en YouTube`} className={small} onPress={() => void Linking.openURL(t.fullUrl ?? youtubeSearch(`${t.title} ${t.artist} full`))}>
+            <Pressable accessibilityRole="link" accessibilityLabel={`${t.kind} ${t.title}: versión completa`} className={small} onPress={() => void Linking.openURL(t.fullUrl ?? youtubeSearch(`${t.title} ${t.artist} full`))}>
               <Text className="text-[13px] font-bold">Full</Text>
             </Pressable>
           </View>
