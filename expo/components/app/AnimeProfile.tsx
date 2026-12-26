@@ -97,7 +97,7 @@ function Aired({ id, staff, more, done, workId, ratings, onRate }: { done:boolea
           <RatingInput value={ratings?.[episodeRatingKey(workId, ep)]?.score ?? 0} max={10} half accessibilityLabel={"Nota del episodio " + ep} onChange={(score) => onRate(ep, score)} size={24} />
           <Text style={{ color: scoreColor(ratings?.[episodeRatingKey(workId, ep)]?.score) }}>{ratings?.[episodeRatingKey(workId, ep)]?.score ?? "—"}/10</Text>
         </View>
-      </View>
+      </View> : null}
       {!detail && !error ? <Copy>Cargando sinopsis…</Copy> : null}
       {detail ? <Card>
         {detail.title_japanese ? <Label>{detail.title_japanese}</Label> : null}
