@@ -196,6 +196,14 @@ export default function SeriesScreen() {
 
       <RatingPanel state={state} target="series" id={s.id} onRate={(category, score) => rate("series", s.id, score, category)} />
 
+      {!film && s.status === "plan" ? <View className="gap-stack rounded-control bg-card p-item">
+        <Text className="font-bold">Días de visionado</Text>
+        <Text className="text-[13px] text-muted-foreground">Puedes ajustar esta serie desde el teléfono. Si el cupo se supera, el calendario la mostrará como excedente sin borrar tus datos.</Text>
+        <View className="flex-row flex-wrap gap-stack">
+          {DAY_SHORT.map((label, day) => <Pressable key={day} accessibilityRole="checkbox" accessibilityState={{ checked: s.days.includes(day) }} onPress={() => patchSeries(s.id, { days: s.days.includes(day) ? s.days.filter(d => d !== day) : [...s.days, day].sort((a, b) => a - b) })} className={s.days.includes(day) ? "rounded-control bg-primary px-3 py-2" : "rounded-control bg-secondary px-3 py-2"}><Text className={s.days.includes(day) ? "text-primary-foreground font-bold" : "font-semibold"}>{label}</Text></Pressable>)}
+        </View>
+      </View> : null}
+
       {!film && <View className="gap-stack">
         {s.status === "plan" && s.kind === "simulcast" ? <View className="gap-stack rounded-control bg-card p-item">
           <Text className="font-bold">Si liberas este cupo</Text>
