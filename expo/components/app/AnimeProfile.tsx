@@ -144,7 +144,7 @@ export function AnimeProfile(props: { s: Series; fallbackMal?: number|null; hasS
   const mal = part?.malId ?? null;
   return <Stack>
     <Row>{parts.map((x,i)=><Pill key={i} label={x.name} tap={()=> (props.choose ?? setManual)(i)} active={index===i}/>)}</Row>
-    {anime || mal ? <ProfileContent key={index} s={{...props.s,anilistId:anime,malId:mal}} hasSynopsis={props.hasSynopsis}/>
+    {anime || mal ? <ProfileContent key={index} s={{...props.s,anilistId:anime,malId:mal}} hasSynopsis={props.hasSynopsis} episodeRatings={props.episodeRatings} onEpisodeRate={props.onEpisodeRate}/>
       : <Copy>Temporada pendiente de vincular.</Copy>}
   </Stack>;
 }
