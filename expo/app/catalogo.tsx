@@ -24,6 +24,7 @@ export default function CatalogScreen(){
   const [rows,setRows]=useState<Work[]>(()=>libraryPage(library,{q:"",page:1,format:"ALL",status:"all"}).rows);
   const [origin,setOrigin]=useState<StoredPage["origin"]>("library"),[more,setMore]=useState(false),[provider,setProvider]=useState<Provider>();
   const providerRef=useRef<Provider|undefined>(undefined);
+  const [resultAt,setResultAt]=useState(0);
   const [busy,setBusy]=useState(true),[error,setError]=useState("");
   const forceRef=useRef(false);
   const importingRef=useRef(false);
@@ -40,7 +41,7 @@ export default function CatalogScreen(){
     setBusy(true);setError("");
     const apply=(p:StoredPage)=>{
       if(!active)return;
-      setOrigin(p.origin);setMore(p.more);providerRef.current=p.provider;setProvider(p.provider);
+      setResultAt(p.at);setOrigin(p.origin);setMore(p.more);providerRef.current=p.provider;setProvider(p.provider);
       setRows(old=>[...new Map([...(page===1?[]:old),...p.rows].map(w=>[workKey(w),w])).values()]);
     };
     if(page===1){
@@ -51,7 +52,7 @@ export default function CatalogScreen(){
       const local=await storedPage(args);
       if(!active)return;
       if(local)apply(local);
-      if(local?.origin==="offline"&&!online||local?.origin==="saved"&&freshPage(local,args)&&!force)return;
+      if(!force&&((local?.origin==="offline"&&!online)||(local?.origin==="saved"&&freshPage(local,args))))return;
       try{apply(await onlinePage(args));}
       catch{if(active)setError("Las fuentes no respondieron. "+(local?"Se conservan los datos guardados.":"Puedes reintentar o descargar el catálogo."));}
     })().catch(()=>{if(active)setError("No fue posible consultar el catálogo.");}).finally(()=>{if(active)setBusy(false);});
@@ -89,6 +90,7 @@ export default function CatalogScreen(){
         {download?<Button variant="ghost" onPress={()=>{setOnline(v=>!v);setPage(1);setRetry(n=>n+1);}}>{online?"Usar catálogo del teléfono":"Consultar catálogo en línea"}</Button>:null}
         {origin==="offline"||download?<Pressable accessibilityRole="link" onPress={()=>void Linking.openURL(OFFLINE_SOURCE)}><Text className="text-muted-foreground text-xs">Anime Offline Database · cedya77 / manami-project · ODbL 1.0 / DbCL 1.0</Text></Pressable>:null}
         <Text className="text-muted-foreground text-[13px]">{origin==="offline"?"Catálogo descargado · edición "+download?.revision.split("-").slice(0,2).join("-"):origin==="library"?"Mi biblioteca · resultados parciales":origin==="saved"?"Datos guardados"+(provider?" · "+provider:""):provider??"Catálogo en línea"}{busy&&rows.length?" · actualizando…":""}</Text>
+        {resultAt>0?<Text className="text-muted-foreground text-xs">Datos consultados: {new Date(resultAt).toLocaleString("es-CL")}</Text>:null}
       </View>
     </View>;
   return <View className="flex-1 bg-background">
