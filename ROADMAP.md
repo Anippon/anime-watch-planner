@@ -115,3 +115,6 @@ Esta tanda se aplicó exclusivamente a `expo/` (app móvil) y a módulos compart
 - «Ponerme al día»: cálculo de atrasos y aplicación reversible de días adicionales únicamente a series finalizadas cuando existe cupo; las series en emisión conservan su día oficial.
 - Galería ampliable de las portadas y artes alternativos ya disponibles en caché/AniList, con visor persistente. La galería histórica de ilustraciones por episodio requiere todavía incorporar una fuente de publicaciones oficiales y su evidencia de autor/episodio.
 - Las pruebas reales de Android, precisión de imágenes HD, widget nativo, importación de fuentes masiva y galería histórica permanecen como verificación o trabajo nativo posterior; no se declaran completadas sin probarlas en el dispositivo.
+
+### Regresiones Android 26 dic — fases 1 y 2
+- Usuario confirma 30.974 obras locales, filtros con resultados escasos, ranking Jikan timeout e interfaz saturada. cdaea548 filtra año en SQLite antes de paginar; 5e4e24e corrige reintento y fallback de ranking; c333e887 compacta filtros y fuentes. Pendiente verificar compilación, aplicar temporada/nota/votos y orden global antes de paginar, enriquecer notas locales con fuentes autorizadas, ranking histórico completo cacheado y distinguir votos de popularidad AniList. No declarar resuelto hasta pruebas.
