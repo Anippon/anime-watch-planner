@@ -4,14 +4,18 @@ import type { SQLiteDatabase } from "expo-sqlite";
 
 let opening: Promise<SQLiteDatabase | null> | undefined;
 export function cacheDatabase(): Promise<SQLiteDatabase | null> {
-  return opening ??= (async () => {
+  if(opening)return opening;
+  opening = (async () => {
     const db = await openCacheDatabase();
     if (!db) return null;
     try {
       await db.execAsync(CACHE_SCHEMA);
       return db;
     } catch { return null; }
-  })();
+  })().catch(()=>null);
+  const job=opening;
+  void job.then(db=>{if(!db&&opening===job)opening=undefined;});
+  return job;
 }
 
 export async function getCache<T>(key:string):Promise<T|undefined> {
