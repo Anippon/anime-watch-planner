@@ -15,15 +15,17 @@ export const fmt = (n: number) => n.toLocaleString("es-CL");
 export function Cover({ src, title, className, expandable = false }: { src: string | null; title: string; className?: string; expandable?: boolean }) {
   const uri = useMemo(()=>src ? savedPoster(src) : null,[src]);
   const [open,setOpen]=useState(false);
-  if(uri && expandable)return <>
+  const [failed,setFailed]=useState(false);
+  const displayUri=failed ? src : uri;
+  if(displayUri && expandable)return <>
     <Pressable accessibilityRole="button" accessibilityLabel={"Ampliar portada de "+title} onPress={()=>setOpen(true)} className={cn("overflow-hidden rounded-control bg-secondary",className)}>
-      <Image cachePolicy="memory-disk" source={{uri}} contentFit="cover" onLoad={()=>{if(src && uri===src)void persistLoadedImage(src);}} style={{width:"100%",height:"100%"}}/>
+      <Image cachePolicy="memory-disk" source={{uri:displayUri}} contentFit="cover" onError={()=>setFailed(true)} contentFit="cover" onLoad={()=>{if(src && uri===src)void persistLoadedImage(src);}} style={{width:"100%",height:"100%"}}/>
     </Pressable>
     <ImageViewer uri={uri} label={title} open={open} onClose={()=>setOpen(false)}/>
   </>;
-  return uri ? (
+  return displayUri ? (
     <View className={cn("overflow-hidden rounded-control bg-secondary", className)}>
-      <Image cachePolicy="memory-disk" source={{ uri }} onLoad={()=>{if(src && uri===src)void persistLoadedImage(src);}} contentFit="cover" transition={200} accessible={false} style={{ width: "100%", height: "100%" }} />
+      <Image cachePolicy="memory-disk" source={{ uri: displayUri }} onError={()=>setFailed(true)} onLoad={()=>{if(src && uri===src)void persistLoadedImage(src);}} contentFit="cover" transition={200} accessible={false} style={{ width: "100%", height: "100%" }} />
     </View>
   ) : (
     <View className={cn("items-center justify-center rounded-control bg-secondary", className)}>
