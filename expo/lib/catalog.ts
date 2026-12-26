@@ -28,7 +28,7 @@ export type WorkIds = { malId: number | null; anilistId: number | null };
 export type Work = WorkIds & {
   title: string; romaji?: string; cover: string | null; format: string | null;
   episodes: number | null; status: string; startDate: string | null;
-  score?: number | null; votes?: number | null; season?: string | null;
+  score?: number | null; votes?: number | null; popularity?: number | null; season?: string | null;
   year?: number; aliases?: string[]; synopsis?: string; nextAiring?: {episode:number; at:number}; source:Provider | "Anime Offline Database" | "Mi biblioteca";
 };
 export type WorkRelation = { relation:string; work:Work };
@@ -39,7 +39,7 @@ export interface MalAnime {
   titles?:{type:string;title:string}[]; title_synonyms?:string[]; type?:string|null; episodes?:number|null;
   status?:string; airing?:boolean; aired?:{from?:string|null}; year?:number|null; rating?:string;
   synopsis?:string|null; images?:{jpg?:{large_image_url?:string;image_url?:string}};
-  score?:number|null; members?:number|null; duration?:string; source?:string;
+  score?:number|null; scored_by?:number|null; members?:number|null; duration?:string; source?:string;
   genres?:{name:string}[]; studios?:{name:string}[];
   external?:{name:string;url:string}[]; streaming?:{name:string;url:string}[];
 }
@@ -58,14 +58,14 @@ export function malWork(m:MalAnime):Work {
   return { malId:m.mal_id, anilistId:null, title:m.title_english || m.title,romaji:m.title,
     cover:m.images?.jpg?.large_image_url ?? m.images?.jpg?.image_url ?? null,format:formatMal(m.type),
     episodes:m.episodes ?? null,status:statusMal(m.status),startDate:iso(m.aired?.from),year:m.year??undefined,aliases:[m.title_japanese??"",...(m.title_synonyms??[]),...(m.titles??[]).map(t=>t.title)].filter(Boolean),
-    synopsis:plain(m.synopsis),score:m.score??null,votes:m.members??null,source:"MyAnimeList" };
+    synopsis:plain(m.synopsis),score:m.score??null,votes:m.scored_by??null,popularity:m.members??null,source:"MyAnimeList" };
 }
 export function aniWork(m:AniAnime):Work {
   const d=m.startDate;
   return {malId:positiveId(m.idMal)?m.idMal:null,anilistId:m.id,title:m.title.english || m.title.romaji || m.title.native || "Sin título",
     romaji:m.title.romaji,aliases:[m.title.native??""].filter(Boolean),year:d?.year,cover:m.coverImage?.large ?? null,format:m.format ?? null,episodes:m.episodes ?? null,
     status:m.status ?? "",startDate:d?.year && d.month && d.day ? [d.year,String(d.month).padStart(2,"0"),String(d.day).padStart(2,"0")].join("-") : null,
-    synopsis:plain(m.description),score:m.averageScore==null?null:m.averageScore/10,votes:m.popularity??null,season:m.season??null,nextAiring:m.nextAiringEpisode?{episode:m.nextAiringEpisode.episode,at:m.nextAiringEpisode.airingAt}:undefined,source:"AniList"};
+    synopsis:plain(m.description),score:m.averageScore==null?null:m.averageScore/10,votes:null,popularity:m.popularity??null,season:m.season??null,nextAiring:m.nextAiringEpisode?{episode:m.nextAiringEpisode.episode,at:m.nextAiringEpisode.airingAt}:undefined,source:"AniList"};
 }
 export function workKey(w:WorkIds) { return positiveId(w.malId) ? "mal-"+w.malId : positiveId(w.anilistId) ? "al-"+w.anilistId : ""; }
 export function fromWorkKey(key:string):WorkIds|null {
@@ -103,7 +103,7 @@ async function malPage(q:string,page:number,format:CatalogFormat,status:CatalogS
     p.set("start_date", filters.year+"-"+bounds[0]); p.set("end_date", filters.year+"-"+bounds[1]);
   }
   if(filters.minScore && Number(filters.minScore)>0) p.set("min_score", String(Number(filters.minScore)));
-  if(filters.minVotes && Number(filters.minVotes)>0) p.set("min_members", String(Number(filters.minVotes)));
+  
   const r=await publicJson<{data:MalAnime[];pagination?:{has_next_page:boolean}}>(JIKAN+"/anime?"+p.toString());
   if(!Array.isArray(r.data)) throw new Error("Respuesta de MAL incompleta");
   return {rows:r.data.filter(m=>positiveId(m.mal_id)&&allowedFormat(formatMal(m.type))).map(malWork),page,more:!!r.pagination?.has_next_page,provider:"MyAnimeList"};
