@@ -2,6 +2,7 @@ import { useEffect,useMemo,useState } from "react";
 import { Linking,Pressable,ScrollView,View } from "react-native";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { ArtworkGallery } from "@/components/app/ArtworkGallery";
+import { RatingPanel } from "@/components/app/RatingPanel";
 import { useLocalSearchParams,useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { catalogWork, cachedAiringWork, catalogRelations, crossIds, fromWorkKey, workKey, editorialSynopsis, relationLabel, findCatalogWork, addCatalogWork, type Work, type WorkRelation } from "@/lib/catalog";
@@ -17,7 +18,7 @@ import { youtubeSearch } from "@/lib/schedule";
 
 export default function WorkScreen(){
   const params=useLocalSearchParams<{key:string;title?:string}>(),router=useRouter(),insets=useSafeAreaInsets();
-  const ids=useMemo(()=>fromWorkKey(params.key??""),[params.key]),{state,update,ctx,loadTracks}=useStore();
+  const ids=useMemo(()=>fromWorkKey(params.key??""),[params.key]),{state,update,ctx,loadTracks,rate}=useStore();
   const [work,setWork]=useState<Work>(),[error,setError]=useState(""),[attempt,setAttempt]=useState(0);
   const [relations,setRelations]=useState<WorkRelation[]>([]),[relState,setRelState]=useState<"idle"|"loading"|"ready"|"error">("idle");
   const [musicBusy,setMusicBusy]=useState(false),[musicError,setMusicError]=useState(false);
@@ -85,6 +86,7 @@ export default function WorkScreen(){
     {work.status!=="FINISHED"?<Button variant="tinted" onPress={()=>setAttempt(n=>n+1)}>{lastAiringCheck?"Actualizar ficha y emisión":"Consultar de nuevo la emisión"}</Button>:null}
     {existing?<Button onPress={()=>router.push({pathname:"/serie/[id]",params:{id:existing.id}})}>Abrir mi ficha</Button>:
       state?needsRelease?<Text className="text-muted-foreground">Confirma la fecha de estreno antes de añadir esta obra a los viernes.</Text>:<Button onPress={()=>update(st=>addCatalogWork(st,work))}>{isFilm?"Añadir a la rotación de viernes":"Añadir a la banca"}</Button>:null}
+    {state ? <RatingPanel state={state} target="series" id={workKey(work)} onRate={(category, score) => rate("series", workKey(work), score, category)} /> : null}
     {editorialSynopsis(work.malId)||work.synopsis?<View className="gap-inline">
       <Text className="font-bold">Sinopsis{editorialSynopsis(work.malId)?" · resumen en español":" · texto original de "+work.source}</Text>
       <Text>{editorialSynopsis(work.malId)??work.synopsis}</Text>
