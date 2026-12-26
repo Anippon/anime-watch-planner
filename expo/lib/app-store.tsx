@@ -229,7 +229,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         malRef.current=malCache;
         refreshed.current=cached.at;
         accept(doc);
-        // La base histórica y las imágenes conocidas se preparan después de mostrar el calendario.\n        // Nunca bloquea el primer render ni reemplaza datos guardados si la red falla.\n        if (mode === "account") void startBackgroundDownload(doc.local, cached.data);\n        if (backup) void flush(true);
+        // La base histórica y las imágenes conocidas se preparan después de mostrar el calendario.
+        // Nunca bloquea el primer render ni reemplaza datos guardados si la red falla.
+        if (mode === "account") void startBackgroundDownload(doc.local, cached.data);\n        if (backup) void flush(true);
         const next = doc.local;
         needsRefresh = next.films.some(f=>f.anilistId && !cached.data[f.anilistId]) || next.series.some(s => needsLink(s) || seasons(s).some(p=>p.anilistId && !cached.data[p.anilistId]?.cover)) || next.lastSeasonCheck !== targetSeason(today).label;
         startup=setTimeout(resume,2000);
