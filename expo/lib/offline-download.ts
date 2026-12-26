@@ -41,8 +41,9 @@ async function run(progress:(p:Progress)=>void):Promise<DownloadInfo>{
     imported+=rows.length;
   };
   try {
-    // Discard incomplete downloads from previous sessions, not the currently active catalog.
-    await db.runAsync("DELETE FROM offline_catalog WHERE revision <> ?",current?.revision??"");
+    // Mantener la edición activa hasta validar por completo la nueva. Las filas de
+    // una descarga interrumpida no se exponen porque OFFLINE_KEY solo apunta a la edición activa.
+    if(current?.revision) await db.runAsync("DELETE FROM offline_catalog WHERE revision <> ?",current.revision);
     if(file.exists)file.delete();
     progress({stage:"downloading"});
     await File.downloadFileAsync(expected,file);
