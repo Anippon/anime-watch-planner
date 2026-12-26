@@ -97,7 +97,11 @@ async function malPage(q:string,page:number,format:CatalogFormat,status:CatalogS
   if(q) p.set("q",q); else {p.set("order_by","members");p.set("sort","desc");}
   if(format!=="ALL") p.set("type",format.toLowerCase());
   if(status!=="all")p.set("status",status);
-  if(filters.year && /^\d{4}$/.test(filters.year)) { p.set("start_date", filters.year+"-01-01"); p.set("end_date", filters.year+"-12-31"); }
+  if(filters.year && /^\d{4}$/.test(filters.year)) {
+    const range:Record<string,[string,string]>={WINTER:["01-01","03-31"],SPRING:["04-01","06-30"],SUMMER:["07-01","09-30"],FALL:["10-01","12-31"]};
+    const bounds=range[filters.season?.toUpperCase() ?? ""] ?? ["01-01","12-31"];
+    p.set("start_date", filters.year+"-"+bounds[0]); p.set("end_date", filters.year+"-"+bounds[1]);
+  }
   if(filters.minScore && Number(filters.minScore)>0) p.set("min_score", String(Number(filters.minScore)));
   if(filters.minVotes && Number(filters.minVotes)>0) p.set("min_members", String(Number(filters.minVotes)));
   const r=await publicJson<{data:MalAnime[];pagination?:{has_next_page:boolean}}>(JIKAN+"/anime?"+p.toString());
