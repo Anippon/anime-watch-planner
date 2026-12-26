@@ -132,6 +132,9 @@ export default function AccountScreen() {
         {!notifications.allowed ? <Button variant="tinted" onPress={() => void (notifications.state === "denied" ? notifications.openSettings() : askNotificationPermission())}>{notifications.state === "denied" ? "Abrir permisos de notificaciones" : "Activar notificaciones"}</Button> : null}
         {notification ? <Stepper label="Minutos antes" value={notification.beforeMinutes} min={0} max={180} onChange={(n) => setNotification({ beforeMinutes: n })} /> : null}
         {notification ? <Stepper label="Minutos después" value={notification.afterMinutes} min={0} max={180} onChange={(n) => setNotification({ afterMinutes: n })} /> : null}
+        {notification ? <Stepper label="Hora predeterminada de visionado" detail="Para episodios sin hora oficial" value={notification.dailyHour} min={0} max={23} onChange={(n) => setNotification({ dailyHour: n })} /> : null}
+        {notification ? <Stepper label="Inicio de hora silenciosa" value={notification.quietStart ?? 23} min={0} max={23} onChange={(n) => setNotification({ quietStart: n })} /> : null}
+        {notification ? <Stepper label="Fin de hora silenciosa" value={notification.quietEnd ?? 7} min={0} max={23} onChange={(n) => setNotification({ quietEnd: n })} /> : null}
         {notification ? <Button variant={notification.enabled ? "tinted" : "ghost"} onPress={() => setNotification({ enabled: !notification.enabled })}>{notification.enabled ? "Recordatorios activados" : "Activar recordatorios"}</Button> : null}
       </View>
 
