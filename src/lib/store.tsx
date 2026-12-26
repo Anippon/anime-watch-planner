@@ -1,3 +1,4 @@
+import { autoConnect } from "./franchise";
 import { useQuery } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -5,7 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 import { initialState, normalizeState } from "./initial";
-import { toISO, type LiveCtx } from "./schedule";
+import { toggleEpisode, toISO, type LiveCtx } from "./schedule";
 import { targetSeason } from "./season";
 import { applySync, needsLink, syncLive, syncMal } from "./sync";
 import type { Film, LiveInfo, MalInfo, Series, UserState } from "./types";
@@ -114,12 +115,12 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   );
 
   const patchSeries = useCallback((id: string, patch: Partial<Series>) => update((s) => ({ ...s, series: s.series.map((x) => (x.id === id ? { ...x, ...patch } : x)) })), [update]);
-  const patchFilm = useCallback((id: string, patch: Partial<Film>) => update((s) => ({ ...s, films: s.films.map((x) => (x.id === id ? { ...x, ...patch } : x)) })), [update]);
+  const patchFilm = useCallback((id: string, patch: Partial<Film>) => update((s) => ({ ...s, films: s.films.map((x) => (x.id === id ? { ...x, ...(patch.watched===false && !patch.seenEpisodes ? {seenEpisodes:[]} : {}), ...patch } : x)) })), [update]);
   const toggleWatched = useCallback(
     (id: string, ep: number) =>
       update((s) => {
-        const list = s.watched[id] ?? [];
-        return { ...s, watched: { ...s.watched, [id]: list.includes(ep) ? list.filter((e) => e !== ep) : [...list, ep] } };
+        const ani = s.series.find(x=>x.id===id)?.anilistId;
+        return toggleEpisode(s,id,ep,toISO(new Date()),ani ? liveRef.current.data[ani] : undefined);
       }),
     [update],
   );
@@ -144,6 +145,7 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
           onPatch: (patches) => update((st) => applySync(st, { patches, added: [], season: null })),
         });
         if (r.added.length || r.season) update((st) => applySync(st, { patches: {}, added: r.added, season: r.season }));
+        if (base.films.some(f=>f.afterId===undefined && f.anilistId && r.live[f.anilistId]?.prequels?.length)) update(st=>autoConnect(st,r.live));
         const target = targetSeason(today);
         if (r.added.length) toast.success(`${target.label}: ${r.added.length} estrenos nuevos agregados`);
         else if (opts?.season) toast(`${target.label}: no hay estrenos nuevos`);

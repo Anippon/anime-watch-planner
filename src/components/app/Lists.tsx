@@ -1,3 +1,5 @@
+import { potentialParents } from "@/lib/franchise";
+import { linkedFridays } from "@/lib/schedule";
 import { ManageAccountButton, SignOutButton } from "@lovable.dev/lovable-auth-js";
 import { useRouter } from "@tanstack/react-router";
 import { RefreshCw, Trash2 } from "lucide-react";
@@ -94,15 +96,16 @@ export function PendingView() {
 }
 
 export function CollectionView({ onAdd }: { onAdd: () => void }) {
-  const { state, today, patchFilm, update } = useStore();
+  const { state, today, patchFilm, update, ctx, openDetail } = useStore();
   const nextFriday = addDays(today, (4 - weekday(today) + 7) % 7);
-  const slot = fridaySlot(state, nextFriday);
+  const slot = fridaySlot(state, nextFriday,ctx,today);
+  const dates=linkedFridays(state,ctx,today);
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight">Colección</h1>
-          <p className="text-sm text-muted-foreground">Viernes de película: anime → OVA → live action, una por semana.</p>
+          <p className="text-sm text-muted-foreground">Las obras vinculadas tienen prioridad el primer viernes después del final.</p>
         </div>
         <Button onClick={onAdd}>Agregar</Button>
       </div>
@@ -121,9 +124,16 @@ export function CollectionView({ onAdd }: { onAdd: () => void }) {
             {list.length === 0 && <p className="rounded-2xl border border-dashed bg-card p-4 text-sm text-muted-foreground">Cola vacía.</p>}
             {list.map((f) => (
               <article key={f.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-2xl border bg-card p-2.5">
-                <Cover src={f.cover} title={f.title} className="h-16 w-12" />
+                <Cover src={(f.anilistId ? ctx.live[f.anilistId]?.cover : null) ?? f.cover} title={f.title} className="h-16 w-12" />
                 <div className="min-w-0">
-                  <p className="font-bold leading-snug">{f.title}</p>
+                  <button className="text-left font-bold leading-snug underline" onClick={()=>openDetail(f.id)}>{f.title}</button>
+                  <label className="mt-2 block text-xs">Ver después de
+                    <select className="my-1 block w-full min-w-0 rounded border bg-background p-2" value={f.afterId ?? ""} onChange={e=>patchFilm(f.id,{afterId:e.target.value || null})}>
+                      <option value="">Sin vínculo · rotación normal</option>
+                      {potentialParents(state,f.id).map(x=><option key={x.id} value={x.id}>{x.title}</option>)}
+                    </select>
+                  </label>
+                  {f.afterId && !f.watched && <p className="text-xs text-primary">{dates.get(f.id) ? "Viernes previsto · "+dates.get(f.id) : "Pendiente de finalizar la obra anterior"}</p>}
                   <p className="truncate text-xs text-muted-foreground">{[f.studio, f.director, f.releaseDate ? `estreno ${shortDate(f.releaseDate)} ${f.releaseDate.slice(0, 4)}` : null].filter(Boolean).join(" · ")}</p>
                   {f.notes && <p className="truncate text-xs text-muted-foreground">{f.notes}</p>}
                 </div>

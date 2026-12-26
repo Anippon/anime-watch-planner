@@ -299,8 +299,8 @@ export function youtubeSearch(q: string): string {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
 }
 
-export const FILM_ORDER: FilmType[] = ["anime", "ova", "live"];
-export const FILM_LABEL: Record<FilmType, string> = { anime: "Película anime", ova: "OVA", live: "Película live action" };
+export const FILM_ORDER: FilmType[] = ["anime", "ova", "live", "ona", "special"];
+export const FILM_LABEL: Record<FilmType, string> = { anime: "Película anime", ova: "OVA", ona: "ONA", special: "Especial", live: "Película live action" };
 const FIRST_FRIDAY = "2027-01-08";
 
 /** Qué tipo toca cada viernes: película anime → OVA → película live action, y se repite. */
@@ -314,16 +314,106 @@ export interface FridaySlot {
   type: FilmType;
   film: Film | null;
 }
-/** La franja de los viernes: lo que se vio ese día o lo primero sin ver de la cola del tipo que toca. */
-export function fridaySlot(state: UserState, date: string): FridaySlot | null {
+/** Primer viernes estrictamente posterior. El viernes de finalización nunca cuenta. */
+export function nextFridayAfter(date: string) {
+  return addDays(date, (4 - weekday(date) + 7) % 7 || 7);
+}
+
+export function toggleEpisode(state: UserState, id: string, ep: number, today: string, live?: LiveInfo): UserState {
+  const before = state.watched[id] ?? [];
+  const list = before.includes(ep) ? before.filter(n=>n!==ep) : [...before,ep];
+  const series = state.series.map(s=>{
+    if (s.id !== id) return s;
+    const total = totalFor(s,live);
+    if (!total) return s;
+    const finishedOn = complete(s,list,total) ? s.finishedOn ?? today : null;
+    return { ...s, finishedOn };
+  });
+  return { ...state, series, watched: { ...state.watched, [id]:list } };
+}
+
+function totalFor(s:Series, live?:LiveInfo) {
+  return s.totalEpisodes ?? (s.parts.length ? s.parts.reduce((n,p)=>n+p.episodes,0) : live?.episodes);
+}
+
+function complete(s:Series, list:number[], total:number) {
+  const first = s.kind==="finalizado" ? 1 : s.startEpisode;
+  const seen = new Set(list);
+  if (first>total || total-first+1>seen.size) return false;
+  for(let n=first;n<=total;n++) if(!seen.has(n)) return false;
+  return true;
+}
+
+function seriesEnd(s:Series, state:UserState, ctx:LiveCtx, today:string) {
+  const live = liveOf(s,ctx);
+  const total = totalFor(s,live);
+  const list = state.watched[s.id] ?? [];
+  if (s.finishedOn && (!total || complete(s,list,total))) return s.finishedOn;
+  if (!total || s.status!=="plan" || !s.days.length) return null;
+  const first = effectivePremiere(s,live);
+  if (!first) return null;
+  let end:string;
+  if (s.kind === "finalizado") {
+    const order = [...new Set(s.days)].map(d=>(d-weekday(first)+7)%7).sort((a,b)=>a-b);
+    end = addDays(first, Math.floor((total-1)/order.length)*7 + (order[(total-1)%order.length] ?? 0));
+  } else {
+    const last = live?.schedule.find(e=>e.episode===total);
+    const air = last ? isoFromUnix(last.at) : addDays(first,7*(total-s.startEpisode+s.delays.length));
+    end = addDays(air,Math.min(...s.days.map(d=>(d-weekday(air)+7)%7)));
+  }
+  if (end < today && !complete(s,list,total)) return null;
+  return end;
+}
+
+export function linkedFridays(state:UserState,ctx:LiveCtx,today:string) {
+  const scheduled = new Map<string,string>();
+  const occupied = new Set<string>();
+  const dates = new Map<string,string>();
+  for (const s of state.series) {
+    const end = seriesEnd(s,state,ctx,today);
+    if (end) dates.set(s.id,end);
+  }
+  for (const film of state.films) {
+    if (film.watched && film.date) {
+      occupied.add(film.date);
+      dates.set(film.id,film.date);
+    }
+  }
+  const pending = state.films.filter(f=>!f.watched && f.afterId);
+  for (;;) {
+    const ready = pending.flatMap(f=>{
+      const end = dates.get(f.afterId!);
+      if (!end) return [];
+      let date = nextFridayAfter(end);
+      const release = f.releaseDate ?? (f.anilistId ? ctx.live[f.anilistId]?.startDate : null);
+      const min = release && release > today ? release : today;
+      if (date < min) date = nextFridayAfter(addDays(min,-1));
+      while(occupied.has(date)) date=addDays(date,7);
+      return [{f,date,end}];
+    }).sort((a,b)=>a.date.localeCompare(b.date) || a.end.localeCompare(b.end));
+    const entry = ready[0];
+    if (!entry) break;
+    const {f,date} = entry;
+    pending.splice(pending.indexOf(f),1);
+    occupied.add(date);
+    scheduled.set(f.id,date);
+    dates.set(f.id,date);
+  }
+  return scheduled;
+}
+
+export function fridaySlot(state:UserState,date:string,ctx:LiveCtx={live:{},mal:{}},today=toISO(new Date())):FridaySlot|null {
   const type = fridayType(date);
-  if (!type) return null;
-  const ofType = state.films.filter((f) => f.type === type);
-  const film =
-    ofType.find((f) => f.date === date) ??
-    ofType.find((f) => !f.watched && (f.releaseDate == null || f.releaseDate <= date)) ??
-    null;
-  return { type, film };
+  if(!type) return null;
+  const done = state.films.find(f=>f.watched && f.date===date);
+  if(done) return { type:done.type,film:done };
+  const schedule = linkedFridays(state,ctx,today);
+  const linked = state.films.find(f=>schedule.get(f.id)===date);
+  if(linked) return {type:linked.type,film:linked};
+  const film = state.films.find(f=>!f.afterId && !f.watched &&
+    (f.type===type || (type==="ova" && (f.type==="ona" || f.type==="special"))) &&
+    (!f.releaseDate || f.releaseDate<=date)) ?? null;
+  return {type:film?.type ?? type, film};
 }
 
 export function openUrl(platform: string, title: string): string {

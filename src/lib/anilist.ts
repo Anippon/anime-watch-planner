@@ -1,12 +1,13 @@
 import type { LiveInfo } from "./types";
 
-const FIELDS = `id idMal title{romaji english} synonyms description(asHtml:false) coverImage{large} popularity averageScore status episodes duration format source genres startDate{year month day} siteUrl studios(isMain:true){nodes{name}} all:airingSchedule(perPage:50){nodes{episode airingAt}} up:airingSchedule(notYetAired:true,perPage:25){nodes{episode airingAt}} externalLinks{site url type}`;
+const FIELDS = `id idMal relations{edges{relationType node{id type}}} title{romaji english} synonyms description(asHtml:false) coverImage{large} popularity averageScore status episodes duration format source genres startDate{year month day} siteUrl studios(isMain:true){nodes{name}} all:airingSchedule(perPage:50){nodes{episode airingAt}} up:airingSchedule(notYetAired:true,perPage:25){nodes{episode airingAt}} externalLinks{site url type}`;
 
 interface Node {
   episode: number;
   airingAt: number;
 }
 interface Raw {
+  relations?: {edges?: {relationType:string; node?:{id:number;type:string}}[]};
   synonyms?: string[];
   description?: string | null;
   id: number;
@@ -46,6 +47,7 @@ function toLive(m: Raw): LiveInfo {
   const p = (n: number) => String(n).padStart(2, "0");
   return {
     anilistId: m.id,
+    prequels: (m.relations?.edges ?? []).flatMap(e=>e.relationType==="PREQUEL" && e.node?.type==="ANIME" ? [e.node.id] : []),
     aliases: [m.title.romaji, m.title.english, ...(m.synonyms ?? [])].filter((x): x is string => !!x),
     synopsis: (m.description ?? "").replace(/<br\s*\/?>/gi, "\n").replace(/<[^>]+>/g, "")
       .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").trim(),

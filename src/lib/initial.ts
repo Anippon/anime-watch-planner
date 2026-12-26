@@ -1,3 +1,4 @@
+import { connectFilm } from "./franchise";
 import { SEED_MOVIES, SEED_SERIES } from "@/data/seed";
 
 import { slug } from "./season";
@@ -9,7 +10,7 @@ function isoFromDMY(s: string): string | null {
 }
 
 export function initialState(): UserState {
-  const films: Film[] = SEED_MOVIES.map((m) => ({
+  const films: Film[] = SEED_MOVIES.map((m) => connectFilm({
     id: `film-${slug(m.title)}`,
     title: m.title,
     type: "anime",
@@ -34,7 +35,7 @@ export function normalizeState(raw: unknown): UserState {
   return {
     version: 1,
     series: r.series ?? base.series,
-    films: Array.isArray(r.films) ? r.films : base.films,
+    films: Array.isArray(r.films) ? r.films.map(connectFilm) : base.films,
     watched: r.watched ?? {},
     settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) },
     lastSeasonCheck: r.lastSeasonCheck ?? base.lastSeasonCheck,

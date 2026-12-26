@@ -58,6 +58,7 @@ export async function syncLive(
   const linked = applySync(state, { patches, added: [], season: null });
   const ids = [...new Set(linked.series.filter(s=>s.status!=="descartado").flatMap(s =>
     [s.anilistId,...seasons(s).map(p=>p.anilistId)].filter((id):id is number=>!!id)))];
+  for (const f of state.films) if (f.anilistId && !ids.includes(f.anilistId)) ids.push(f.anilistId);
   const live: Record<number, LiveInfo> = { ...ctx.live };
   const due = ids.filter(id=>{
     const item = ctx.live[id];

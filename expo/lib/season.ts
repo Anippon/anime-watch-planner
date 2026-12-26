@@ -139,7 +139,8 @@ export function place(state: UserState, s: Series, today: string, ctx: LiveCtx):
 /** Suma los estrenos de una temporada que aún no están, de mayor a menor hype, hasta llenar el cupo. */
 export function addSeason(state: UserState, medias: LiveInfo[], today: string, ctx: LiveCtx): { state: UserState; added: number } {
   const ids = new Set(state.series.map((s) => s.anilistId).filter((x) => x != null));
-  const names = new Set(state.series.map((s) => norm(s.title)));
+  for (const film of state.films) if (film.anilistId) ids.add(film.anilistId);
+  const names = new Set([...state.series,...state.films].map((s) => norm(s.title)));
   const fresh = medias
     .filter((m) => !ids.has(m.anilistId) && !names.has(norm(m.title)) && m.status !== "FINISHED" && m.status !== "CANCELLED")
     .sort((a, b) => b.popularity - a.popularity);

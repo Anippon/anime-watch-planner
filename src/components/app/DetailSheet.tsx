@@ -1,9 +1,11 @@
+import { asSeries } from "@/lib/franchise";
+import { Connections } from "@/components/app/Connections";
 import { hasMusic, seasonFor, seasonMedia } from "@/lib/artwork";
 import { AnimeProfile } from "@/components/app/AnimeProfile";
 import { replacement, changeSlot } from "@/lib/replacement";
 import { displayTracks } from "@/lib/credits";
 import { ExternalLink, Music, Pencil, Play, Trash2, Users } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -182,7 +184,8 @@ export function DetailSheet({ date }: { date: string }) {
   const [selectedPart,selectPart] = useState<number>();
   const [artIndex,selectArt] = useState(0);
   const [editing, setEditing] = useState(false);
-  const s = state.series.find((x) => x.id === detailId);
+  const film = state.films.find(x=>x.id===detailId);
+  const s = useMemo(()=>film && state ? asSeries(film,state,ctx.live) : state.series.find(x=>x.id===detailId),[film,state,ctx.live,detailId]);
   useEffect(() => {
     setEditing(false);
     selectPart(undefined);
@@ -232,7 +235,7 @@ export function DetailSheet({ date }: { date: string }) {
   const total = s.totalEpisodes ?? live?.episodes ?? null;
   const week = weekStart(date);
   const hasDelay = s.delays.includes(week);
-  const themes = displayTracks(s, savedTracks(songs));
+  const themes = displayTracks(s, savedTracks(songs)).filter(t=>s.id!=="fruits-basket" || t.season!=="-prelude-");
   const links = streamLinks(s, live);
   const seen = state.watched[s.id] ?? [];
   const pick = replacement(state, s, ctx, today, rating);
@@ -263,7 +266,7 @@ export function DetailSheet({ date }: { date: string }) {
               <DialogDescription>
                 {[s.category, s.premiere ? (s.kind === "finalizado" ? `la empiezo el ${shortDate(s.premiere)}` : `estrena ${shortDate(s.premiere)}`) : s.premiereNote].filter(Boolean).join(" · ")}
               </DialogDescription>
-              <p className="mt-1 text-sm text-muted-foreground">{total ? `${total} episodios` : "Episodios por confirmar"} · {seen.length} vistos</p>
+              <p className="mt-1 text-sm text-muted-foreground">{film ? (film.watched ? "Vista" : "Pendiente") : <>{total ? `${total} episodios` : "Episodios por confirmar"} · {seen.length} vistos</>}</p>
             </div>
           </div>
         </DialogHeader>
@@ -273,11 +276,12 @@ export function DetailSheet({ date }: { date: string }) {
           <p>{preview}</p>
           <Button size="sm" variant="outline" onClick={()=>setRating(v=>!v)}>{rating ? "Usar popularidad MAL" : "Preferir nota MAL"}</Button>
         </div>}
-        {editing ? (
+        {editing && !film ? (
           <EditForm pick={pick} series={s} onDone={() => setEditing(false)} />
         ) : (
           <div className="space-y-5">
-            <div className="flex flex-wrap gap-2">
+            <Connections key={s.id+"-"+part} s={s} ani={live?.anilistId ?? s.anilistId}/>
+            {!film && <><div className="flex flex-wrap gap-2">
               <Button size="sm" variant="secondary" onClick={() => setEditing(true)}><Pencil /> Editar</Button>
               {s.status !== "plan" && <Button size="sm" onClick={() => setStatus("plan")}>Al calendario</Button>}
               {s.status !== "banca" && <Button size="sm" variant="secondary" onClick={() => setStatus("banca")}>A la banca</Button>}
@@ -306,13 +310,13 @@ export function DetailSheet({ date }: { date: string }) {
                   {hasDelay ? "Quitar retraso de esta semana" : "Anotar retraso esta semana"}
                 </Button>
               )}
-            </section>
+            </section></>}
 
             <section className="grid grid-cols-2 gap-x-4 gap-y-3 border-t pt-4">
               <Field label="Estudio">{s.studio || live?.studio || "Por confirmar"}</Field>
               <Field label="Director">{s.director || "Por confirmar"}</Field>
-              <Field label="Días">{s.days.length ? s.days.map((d) => DAY_SHORT[d]).join(", ") : "Sin asignar"}</Field>
-              <Field label="Bloque">{BLOCK_LABEL[s.block]}</Field>
+              {!film && <><Field label="Días">{s.days.length ? s.days.map((d) => DAY_SHORT[d]).join(", ") : "Sin asignar"}</Field>
+              <Field label="Bloque">{BLOCK_LABEL[s.block]}</Field></>}
               <Field label="Estado">{live?.status ? (STATUS_ES[live.status] ?? live.status) : KIND_ES[s.kind]}</Field>
               <Field label="Obra original">{live?.source ? live.source.replace(/_/g, " ").toLowerCase() : "—"}</Field>
               <Field label="Nota">{mal?.score ? `${mal.score} MAL` : live?.score ? `${live.score}/100 AniList` : "—"}</Field>

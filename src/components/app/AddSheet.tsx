@@ -1,3 +1,4 @@
+import { connectFilm, extraType, findWork, predecessor } from "@/lib/franchise";
 import { Plus, Search } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -49,16 +50,16 @@ export function AddSheet({ open, onClose }: { open: boolean; onClose: () => void
     onClose();
   };
   const addFilm = (f: Omit<Film, "watched" | "date">) => {
-    if (state.films.some((x) => x.id === f.id)) {
+    if ((f.anilistId && findWork(state,f.anilistId)) || state.films.some((x) => x.id === f.id)) {
       toast("Ya está en tu colección.");
       return;
     }
-    update((st) => ({ ...st, films: [...st.films, { ...f, watched: false, date: null }] }));
+    update((st) => ({ ...st, films: [...st.films, connectFilm({ ...f, watched: false, date: null })] }));
     toast.success(`Agregada a la cola de ${FILM_LABEL[f.type].toLowerCase()}`);
     onClose();
   };
   const animeHit = (l: LiveInfo): Hit => {
-    const film = l.format === "MOVIE" ? "anime" : l.format === "OVA" || l.format === "SPECIAL" ? "ova" : null;
+    const film = l.format==="ONA" && l.episodes!==1 ? null : extraType(l.format);
     return {
       key: `a${l.anilistId}`,
       title: l.title,
@@ -66,7 +67,9 @@ export function AddSheet({ open, onClose }: { open: boolean; onClose: () => void
       cover: l.cover,
       add: () => {
         if (film) {
-          addFilm({ id: `al-${l.anilistId}`, title: l.title, type: film, studio: l.studio ?? "", director: "", notes: l.genres.join(", "), platform: l.links[0]?.site ?? "Otra", cover: l.cover, releaseDate: l.startDate, url: l.links[0]?.url ?? l.siteUrl });
+          putLive(l);
+          const entry: Film = { watched:false, date:null, anilistId:l.anilistId, malId:l.malId, episodes:l.episodes, id: `al-${l.anilistId}`, title: l.title, type: film, studio: l.studio ?? "", director: "", notes: l.genres.join(", "), platform: l.links[0]?.site ?? "Otra", cover: l.cover, releaseDate: l.startDate, url: l.links[0]?.url ?? l.siteUrl };
+          addFilm({...entry, afterId:predecessor(state,entry,l) ?? undefined});
           return;
         }
         putLive(l);

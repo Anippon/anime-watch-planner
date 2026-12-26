@@ -61,7 +61,7 @@ export default function HomeScreen() {
   const weekSeen = plans.reduce((n, p) => n + p.watched, 0);
   const pct = plan.total ? Math.round((plan.watched / plan.total) * 100) : 0;
   const future = date > today;
-  const slot = fridaySlot(state, date);
+  const slot = fridaySlot(state, date,ctx,today);
 
   const rows: Row[] = [];
   for (const g of plan.groups) {
@@ -186,10 +186,10 @@ export default function HomeScreen() {
       if (!f) return <Text className="rounded-card bg-card p-inset text-[15px] text-muted-foreground">No hay nada en la cola de {FILM_LABEL[row.type].toLowerCase()}. Agrégala desde la web.</Text>;
       return (
         <View className="flex-row items-center gap-item rounded-card bg-card p-item">
-          <Cover src={f.cover} title={f.title} className="h-[96px] w-[64px]" />
+          <Cover src={(f.anilistId ? ctx.live[f.anilistId]?.cover : null) ?? f.cover} title={f.title} className="h-[96px] w-[64px]" />
           <View className="flex-1 gap-inline">
             <Chip tone="warn">{f.platform}</Chip>
-            <Text className="text-[17px] font-bold leading-[22px]">{f.title}</Text>
+            <Pressable accessibilityRole="button" onPress={()=>router.push(`/serie/${f.id}`)}><Text className="text-[17px] font-bold leading-[22px] underline">{f.title} ›</Text></Pressable>
             <Text className="text-[13px] text-muted-foreground">{[f.studio, f.director].filter(Boolean).join(" · ")}</Text>
             <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(f.url ?? openUrl(f.platform, f.title))} className="min-h-[44px] self-start justify-center rounded-control bg-primary px-4 active:opacity-80">
               <Text className="text-[15px] font-bold text-primary-foreground">Buscar</Text>

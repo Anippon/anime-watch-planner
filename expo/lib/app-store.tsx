@@ -1,3 +1,5 @@
+import { autoConnect } from "./franchise";
+import { connectFilm } from "./franchise";
 import { seasons } from "./artwork";
 import { reconcile, snapshot, type Snapshot } from "./offline";
 import { storePoster } from "./disk";
@@ -8,7 +10,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 
 import { getStarter, getState, saveState } from "./api.gen";
 import { useLovableSession } from "./lovable-auth-phone";
-import { toISO, type LiveCtx } from "./schedule";
+import { toggleEpisode, toISO, type LiveCtx } from "./schedule";
 import { targetSeason } from "./season";
 import { applySync, needsLink, syncLive, syncMal } from "./sync";
 import { DEFAULT_SETTINGS, type Film, type LiveInfo, type MalInfo, type Series, type UserState } from "./types";
@@ -50,7 +52,7 @@ function normalize(raw: unknown): UserState {
   return {
     version: 1,
     series: Array.isArray(r.series) ? r.series : [],
-    films: Array.isArray(r.films) ? r.films : [],
+    films: Array.isArray(r.films) ? r.films.map(connectFilm) : [],
     watched: r.watched ?? {},
     settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) },
     lastSeasonCheck: r.lastSeasonCheck ?? null,
@@ -204,10 +206,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           readJson<Record<number,MalInfo>>(K.mal,{}),
         ]);
         if (tag !== generation.current) return;
-        const doc = account
+        const loaded = account
           ? backup ?? snapshot(normalize((await getState()).state))
           : snapshot(normalize((await readJson<unknown>(K.local,null)) ?? (await getStarter()).state));
         if (tag !== generation.current) return;
+        const doc = { ...loaded, local:normalize(loaded.local), base:normalize(loaded.base) };
         setLive(cached.data);
         setMal(malCache);
         liveRef.current=cached.data;
@@ -218,7 +221,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         for (const item of Object.values(cached.data)) if (item.cover) void storePoster(item.cover);
         if (backup) void flush(true);
         const next = doc.local;
-        needsRefresh = next.series.some(s => needsLink(s) || seasons(s).some(p=>p.anilistId && !cached.data[p.anilistId]?.cover)) || next.lastSeasonCheck !== targetSeason(today).label;
+        needsRefresh = next.films.some(f=>f.anilistId && !cached.data[f.anilistId]) || next.series.some(s => needsLink(s) || seasons(s).some(p=>p.anilistId && !cached.data[p.anilistId]?.cover)) || next.lastSeasonCheck !== targetSeason(today).label;
         resume();
       } catch {
         if (tag === generation.current) setFailed(true);
@@ -263,6 +266,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const r = await syncLive(base, today, { live: liveRef.current, mal: malRef.current }, { onPatch: (patches) => tag === generation.current && update((st) => applySync(st, { patches, added: [], season: null })) });
       if (tag !== generation.current) return;
       if (r.added.length || r.season) update((st) => applySync(st, { patches: {}, added: r.added, season: r.season }));
+      if (base.films.some(f=>f.afterId===undefined && f.anilistId && r.live[f.anilistId]?.prequels?.length)) update(st=>autoConnect(st,r.live));
       refreshed.current = Date.now();
       liveRef.current = r.live;
       setLive(r.live);
@@ -280,12 +284,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   refreshRef.current = refresh;
 
   const patchSeries = useCallback((id: string, patch: Partial<Series>) => update((s) => ({ ...s, series: s.series.map((x) => (x.id === id ? { ...x, ...patch } : x)) })), [update]);
-  const patchFilm = useCallback((id: string, patch: Partial<Film>) => update((s) => ({ ...s, films: s.films.map((x) => (x.id === id ? { ...x, ...patch } : x)) })), [update]);
+  const patchFilm = useCallback((id: string, patch: Partial<Film>) => update((s) => ({ ...s, films: s.films.map((x) => (x.id === id ? { ...x, ...(patch.watched===false && !patch.seenEpisodes ? {seenEpisodes:[]} : {}), ...patch } : x)) })), [update]);
   const toggleWatched = useCallback(
     (id: string, ep: number) =>
       update((s) => {
-        const list = s.watched[id] ?? [];
-        return { ...s, watched: { ...s.watched, [id]: list.includes(ep) ? list.filter((e) => e !== ep) : [...list, ep] } };
+        const ani = s.series.find(x=>x.id===id)?.anilistId;
+        return toggleEpisode(s,id,ep,toISO(new Date()),ani ? liveRef.current[ani] : undefined);
       }),
     [update],
   );

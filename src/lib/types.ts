@@ -20,6 +20,8 @@ export interface SeasonPart {
 }
 
 export interface Series {
+  relatedTo?: string;
+  finishedOn?: string | null;
   id: string;
   title: string;
   kind: "simulcast" | "finalizado" | "liveaction";
@@ -64,10 +66,16 @@ export interface Movie {
   notes: string;
 }
 
-export type FilmType = "anime" | "ova" | "live";
+export type FilmType = "anime" | "ova" | "live" | "ona" | "special";
 
 /** Película u OVA para la franja de los viernes. */
 export interface Film {
+  seenEpisodes?: number[];
+  afterId?: string | null;
+  anilistId?: number | null;
+  malId?: number | null;
+  episodes?: number | null;
+  themes?: Theme[];
   id: string;
   title: string;
   type: FilmType;
@@ -104,6 +112,7 @@ export interface UserState {
 
 export interface LiveInfo {
   checkedAtLive?: number;
+  prequels?: number[];
   previousCovers?: string[];
   aliases?: string[];
   synopsis?: string;

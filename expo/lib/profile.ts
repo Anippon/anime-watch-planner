@@ -156,3 +156,20 @@ export function episodeDetail(id:number,ep:number) {
     return r.data;
   });
 }
+
+export interface Relation {
+  relationType:string;
+  node: { id:number; idMal?:number; type:string; format?:string; title:{english?:string;romaji?:string};
+    coverImage?:{large?:string}; episodes?:number; status:string; isAdult:boolean;
+    startDate?:{year?:number;month?:number;day?:number} };
+}
+export function relatedWorks(id:number) {
+  return cached<Relation[]>("links:"+id,(_,age)=>age<DAY,async()=>{
+    const data = await gql<{Media:{relations:{edges:Relation[]}}}>(`query($id:Int!){
+      Media(id:$id,type:ANIME){relations{edges{relationType node{
+        id idMal type format title{english romaji} coverImage{large} episodes status isAdult startDate{year month day}
+      }}}}
+    }`,{id});
+    return data.Media.relations.edges.filter(x=>x.node?.type==="ANIME" && !x.node.isAdult && x.node.status!=="CANCELLED" && x.node.format!=="MUSIC");
+  });
+}

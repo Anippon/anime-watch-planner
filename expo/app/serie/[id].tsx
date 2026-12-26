@@ -1,8 +1,10 @@
+import { asSeries } from "@/lib/franchise";
+import { Connections } from "@/components/app/Connections";
 import { hasMusic, seasonFor, seasonMedia } from "@/lib/artwork";
 import { AnimeProfile } from "@/components/app/AnimeProfile";
 import { replacement, changeSlot } from "@/lib/replacement";
 import { displayTracks } from "@/lib/credits";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocalSearchParams } from "expo-router";
 import { Linking, Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -31,7 +33,8 @@ export default function SeriesScreen() {
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { state, ctx, today, update, loadTracks, patchSeries } = useStore();
-  const s = state?.series.find((x) => x.id === id);
+  const film = state?.films.find(x=>x.id===id);
+  const s = useMemo(()=>film && state ? asSeries(film,state,ctx.live) : state?.series.find(x=>x.id===id),[film,state,ctx.live,id]);
   const [selectedPart,selectPart] = useState<number>();
   const [artIndex,selectArt] = useState(0);
   const ani = s?.anilistId ?? null;
@@ -70,7 +73,7 @@ export default function SeriesScreen() {
   const total = s.totalEpisodes ?? live?.episodes ?? null;
   const week = weekStart(today);
   const hasDelay = s.delays.includes(week);
-  const themes = displayTracks(s, savedTracks(songs));
+  const themes = displayTracks(s, savedTracks(songs)).filter(t=>s.id!=="fruits-basket" || t.season!=="-prelude-");
   const pick = replacement(state, s, ctx, today, rating);
   const preview = pick ? pick.series.title + " · " + pick.reason : "Sin candidatas disponibles para ese día";
   const setStatus = (status: Status) => {
@@ -99,12 +102,13 @@ export default function SeriesScreen() {
           <Text className="text-[22px] font-extrabold leading-[28px]">{s.title}</Text>
           <Text className="text-[15px] text-muted-foreground">{[s.category, s.premiere ? `estrena ${shortDate(s.premiere)}` : s.premiereNote].filter(Boolean).join(" · ")}</Text>
           <Text className="text-[15px] text-muted-foreground">
-            {total ? `${total} episodios` : "Episodios por confirmar"} · {(state.watched[s.id] ?? []).length} vistos
+            {film ? (film.watched ? "Vista" : "Pendiente") : (total ? `${total} episodios` : "Episodios por confirmar")+" · "+(state.watched[s.id] ?? []).length+" vistos"}
           </Text>
         </View>
       </View>
 
-      <View className="rounded-card bg-card p-inset">
+      <Connections key={s.id+"-"+part} s={s} ani={live?.anilistId ?? s.anilistId}/>
+      {!film && <View className="rounded-card bg-card p-inset">
         <Text className={info?.delayed ? "text-[17px] font-bold text-amber-300 dark:text-amber-300" : "text-[17px] font-bold text-primary"}>
           {!info ? (s.status === "plan" ? "Hoy no toca (sin estrenar o terminada)" : "Fuera del calendario") : info.delayed ? `Retrasado esta semana${info.nextAir ? ` · vuelve el ${shortDate(info.nextAir)}` : ""}` : `Episodio ${info.ep} · ${info.estimated ? "previsto" : "confirmado por emisión"}`}
         </Text>
@@ -114,7 +118,7 @@ export default function SeriesScreen() {
             {hasDelay ? "Quitar retraso de esta semana" : "Anotar retraso esta semana"}
           </Button>
         ) : null}
-      </View>
+      </View>}
 
       <View className="flex-row flex-wrap gap-stack">
         {streamLinks(s, live).map((l) => (
@@ -129,8 +133,8 @@ export default function SeriesScreen() {
       <View className="flex-row flex-wrap">
         <Fact label="Estudio" value={s.studio || live?.studio || "Por confirmar"} />
         <Fact label="Director" value={s.director || "Por confirmar"} />
-        <Fact label="Días" value={s.days.length ? s.days.map((d) => DAY_SHORT[d]).join(", ") : "Sin asignar"} />
-        <Fact label="Bloque" value={BLOCK_LABEL[s.block]} />
+        {!film && <><Fact label="Días" value={s.days.length ? s.days.map((d) => DAY_SHORT[d]).join(", ") : "Sin asignar"} />
+        <Fact label="Bloque" value={BLOCK_LABEL[s.block]} /></>}
         <Fact label="Seguidores" value={`${fmt(hype.value)} ${hype.source}`} />
         <Fact label="Nota" value={mal?.score ? `${mal.score} MAL` : live?.score ? `${live.score}/100` : "—"} />
       </View>
@@ -179,7 +183,7 @@ export default function SeriesScreen() {
         ))}
       </View>
 
-      <View className="gap-stack">
+      {!film && <View className="gap-stack">
         {s.status === "plan" && s.kind === "simulcast" ? <View className="gap-stack rounded-control bg-card p-item">
           <Text className="font-bold">Si liberas este cupo</Text>
           <Text>{preview}</Text>
@@ -188,7 +192,7 @@ export default function SeriesScreen() {
         {s.status !== "plan" ? <Button onPress={() => setStatus("plan")}>Poner en el calendario</Button> : null}
         {s.status !== "banca" ? <Button variant="tinted" onPress={() => setStatus("banca")}>Mover a la banca</Button> : null}
         {s.status !== "descartado" ? <Button variant="ghost" onPress={() => setStatus("descartado")}>Descartar</Button> : null}
-      </View>
+      </View>}
     </ScrollView>
   );
 }

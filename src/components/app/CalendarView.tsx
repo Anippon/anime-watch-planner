@@ -80,7 +80,7 @@ const DATE_ARGS = {
 const READ_HINTS = { readOnlyHint: true, untrustedContentHint: true } as const;
 
 export function CalendarView({ date, onDate }: { date: string; onDate: (d: string) => void }) {
-  const { state, ctx, today, patchFilm } = useStore();
+  const { state, ctx, today, patchFilm, openDetail } = useStore();
   const [hide, setHide] = useState(false);
   const ws = weekStart(date);
   const plans = useMemo(() => Array.from({ length: 7 }, (_, i) => dayPlan(state, addDays(ws, i), ctx)), [state, ctx, ws]);
@@ -88,7 +88,7 @@ export function CalendarView({ date, onDate }: { date: string; onDate: (d: strin
   const weekTotal = plans.reduce((n, p) => n + p.total, 0);
   const weekSeen = plans.reduce((n, p) => n + p.watched, 0);
   const pct = plan.total ? Math.round((plan.watched / plan.total) * 100) : 0;
-  const slot = fridaySlot(state, date);
+  const slot = fridaySlot(state, date,ctx,today);
   useWebMCP({
     name: "read_calendar_day",
     description: "Lee el día que el calendario muestra ahora: qué episodios tocan, en qué plataforma y cuáles ya están vistos.",
@@ -232,10 +232,10 @@ export function CalendarView({ date, onDate }: { date: string; onDate: (d: strin
           </div>
           {slot.film ? (
             <article className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border bg-card p-3">
-              <Cover src={slot.film.cover} title={slot.film.title} className="h-24 w-16" />
+              <Cover src={(slot.film.anilistId ? ctx.live[slot.film.anilistId]?.cover : null) ?? slot.film.cover} title={slot.film.title} className="h-24 w-16" />
               <div className="min-w-0">
                 <Badge tone="warn">{slot.film.platform}</Badge>
-                <h3 className="mt-1 font-bold leading-snug">{slot.film.title}</h3>
+                <button onClick={()=>slot.film && openDetail(slot.film.id)} className="mt-1 block text-left font-bold leading-snug underline">{slot.film.title}</button>
                 <p className="truncate text-sm text-muted-foreground">{[slot.film.studio, slot.film.director].filter(Boolean).join(" · ")}</p>
                 <a href={slot.film.url ?? openUrl(slot.film.platform, slot.film.title)} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground">
                   <Play className="size-4 fill-current" /> Buscar
