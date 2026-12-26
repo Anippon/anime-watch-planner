@@ -25,6 +25,7 @@ export default function BestScreen() {
   const [rows, setRows] = useState<Work[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [retry,setRetry]=useState(0);
 
   useEffect(() => {
     let active = true;
@@ -36,7 +37,7 @@ export default function BestScreen() {
     setError("");
     (async () => {
       try {
-        const pages = await Promise.all([1, 2, 3].map(page => catalogPage("", page, "ALL", "MyAnimeList", "all", { year })));
+        const pages = [await catalogPage("", 1, "ALL", undefined, "all", { year, season })];
         if (!active) return;
         const all = pages.flatMap(p => p.rows);
         setRows([...new Map(all.map(w => [workKey(w), w])).values()]);
@@ -47,7 +48,7 @@ export default function BestScreen() {
       }
     })();
     return () => { active = false; };
-  }, [mode, year]);
+  }, [mode, year, season, retry]);
 
   const personal = useMemo(() => state ? personalRank(state, ctx).map(s => ({ series: s, score: readRating(state, "series", s.id) })) : [], [state, ctx]);
   const filtered = useMemo(() => rows
@@ -66,7 +67,7 @@ export default function BestScreen() {
         <Text className="text-[22px] font-extrabold">Lo mejor</Text>
         <Text className="text-muted-foreground">Explora rankings sin añadir nada automáticamente. Abre una ficha y decide si va a pendientes, banca o calendario.</Text>
         <View className="flex-row flex-wrap gap-stack">
-          {([["mal", "Comunidad MAL"], ["personal", "Mi registro"], ["discover", "Por descubrir"]] as const).map(([value, label]) =>
+          {([["mal", "Comunidad"], ["personal", "Mi registro"], ["discover", "Por descubrir"]] as const).map(([value, label]) =>
             <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: mode === value }} onPress={() => setMode(value)} className={mode === value ? "rounded-control bg-primary px-3 py-2" : "rounded-control bg-secondary px-3 py-2"}><Text className={mode === value ? "text-primary-foreground font-bold" : "font-semibold"}>{label}</Text></Pressable>)}
         </View>
         {mode !== "personal" ? <View className="flex-row gap-stack">
@@ -75,8 +76,8 @@ export default function BestScreen() {
             {[["all", "Todas"], ["WINTER", "Inv"], ["SPRING", "Prim"], ["SUMMER", "Ver"], ["FALL", "Oto"]].map(([value, label]) => <Pressable key={value} onPress={() => setSeason(value)} className={season === value ? "rounded-control bg-primary px-3 py-2" : "rounded-control bg-secondary px-3 py-2"}><Text className={season === value ? "text-primary-foreground" : ""}>{label}</Text></Pressable>)}
           </View>
         </View> : null}
-        {busy ? <View className="flex-row gap-stack"><ActivityIndicator /><Text>Cargando ranking MAL…</Text></View> : null}
-        {error ? <View className="gap-stack"><Text className="text-destructive">{error}</Text><Button variant="tinted" onPress={() => setMode("mal")}>Reintentar</Button></View> : null}
+        {busy ? <View className="flex-row gap-stack"><ActivityIndicator /><Text>Cargando ranking…</Text></View> : null}
+        {error ? <View className="gap-stack"><Text className="text-destructive">{error}</Text><Button variant="tinted" onPress={() => setRetry(n=>n+1)}>Reintentar</Button></View> : null}
         {!busy && mode === "personal" && !list.length ? <Text className="text-muted-foreground">Aún no has valorado series.</Text> : null}
         {!busy && mode === "discover" && !list.length ? <Text className="text-muted-foreground">No hay coincidencias sin agregar en este filtro.</Text> : null}
       </View>}
@@ -91,7 +92,7 @@ export default function BestScreen() {
         const w = item as Work;
         return <Pressable className="flex-row gap-item rounded-card bg-card p-item" onPress={() => router.push({ pathname: "/obra/[key]", params: { key: workKey(w), title: w.title } })}>
           <Cover src={w.cover} title={w.title} className="h-[92px] w-[62px]" />
-          <View className="flex-1 justify-center gap-inline"><Text className="font-bold">{w.romaji ?? w.title} ›</Text><Text className="text-primary font-bold">{w.score != null ? "★ " + w.score + "/10" : "Sin nota"}{w.votes ? " · " + w.votes.toLocaleString("es-CL") + " votos" : ""}</Text><Text className="text-muted-foreground">{[w.format, w.startDate?.slice(0, 4), seasonOf(w)].filter(Boolean).join(" · ")}</Text></View>
+          <View className="flex-1 justify-center gap-inline"><Text className="font-bold">{w.romaji ?? w.title} ›</Text><Text className="text-primary font-bold">{w.score != null ? "★ " + w.score + "/10 · " + w.source : "Sin nota"}{w.votes ? " · " + w.votes.toLocaleString("es-CL") + " votos" : ""}</Text><Text className="text-muted-foreground">{[w.format, w.startDate?.slice(0, 4), seasonOf(w)].filter(Boolean).join(" · ")}</Text></View>
         </Pressable>;
       }}
     />
