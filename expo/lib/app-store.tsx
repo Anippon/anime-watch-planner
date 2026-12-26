@@ -14,7 +14,8 @@ import { useLovableSession } from "./lovable-auth-phone";
 import { toggleEpisode, toISO, type LiveCtx } from "./schedule";
 import { targetSeason } from "./season";
 import { applySync, needsLink, syncLive, syncMal } from "./sync";
-import { DEFAULT_SETTINGS, type Film, type LiveInfo, type MalInfo, type Series, type UserState } from "./types";
+import { DEFAULT_NOTIFICATION_SETTINGS, DEFAULT_SETTINGS, type Film, type LiveInfo, type MalInfo, type Series, type UserState } from "./types";
+import { writeRating, type RatingCategory, type RatingTarget } from "./ratings";
 
 type Status = "loading" | "welcome" | "ready" | "error";
 interface Store {
@@ -33,6 +34,7 @@ interface Store {
   patchSeries: (id: string, patch: Partial<Series>) => void;
   toggleWatched: (id: string, ep: number) => void;
   patchFilm: (id: string, patch: Partial<Film>) => void;
+  rate: (target: RatingTarget, id: string, score: number, category?: RatingCategory) => void;
   refresh: () => Promise<void>;
   enterGuest: () => void;
   retry: () => void;
@@ -57,6 +59,8 @@ function normalize(raw: unknown): UserState {
     watched: r.watched ?? {},
     settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) },
     lastSeasonCheck: r.lastSeasonCheck ?? null,
+    ratings: r.ratings ?? {},
+    notificationSettings: { ...DEFAULT_NOTIFICATION_SETTINGS, ...(r.notificationSettings ?? {}) },
   };
 }
 async function readJson<T>(key: string, fallback: T): Promise<T> {
@@ -312,6 +316,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const patchSeries = useCallback((id: string, patch: Partial<Series>) => update((s) => ({ ...s, series: s.series.map((x) => (x.id === id ? { ...x, ...patch } : x)) })), [update]);
   const patchFilm = useCallback((id: string, patch: Partial<Film>) => update((s) => ({ ...s, films: s.films.map((x) => (x.id === id ? { ...x, ...(patch.watched===false && !patch.seenEpisodes ? {seenEpisodes:[]} : {}), ...patch } : x)) })), [update]);
+  const rate = useCallback((target: RatingTarget, id: string, score: number, category: RatingCategory = "general") => update((s) => writeRating(s, target, id, score, category)), [update]);
   const toggleWatched = useCallback(
     (id: string, ep: number) =>
       update((s) => {
