@@ -1,3 +1,4 @@
+import { readDisk, writeDisk } from "./profile-cache";
 import type { Series } from "./types";
 import { names } from "./names";
 
@@ -48,11 +49,42 @@ async function gql<T>(q: string, variables: Record<string, unknown>) {
   return r.data;
 }
 const norm = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-const profiles = new Map<string, { at: number; value: Media }>();
-export async function profile(s: Series, cast = 1, crew = 1): Promise<Media> {
-  const key = [s.id,s.title,s.anilistId,s.malId,cast,crew].join("|");
-  const hit = profiles.get(key);
-  if (hit && Date.now() - hit.at < 3600000) return hit.value;
+type Cached<T> = { at:number; value:T };
+const memory = new Map<string,Cached<unknown>>();
+const inflight = new Map<string,Promise<unknown>>();
+const DAY = 86400000;
+
+async function cached<T>(key:string, valid:(v:T, age:number)=>boolean, fetcher:()=>Promise<T>, onOld?:(value:T)=>void):Promise<T> {
+  const hit = (memory.get(key) as Cached<T>|undefined) ?? await readDisk<Cached<T>>(key);
+  if (hit) {
+    memory.set(key,hit);
+    if (valid(hit.value,Date.now()-hit.at)) return hit.value;
+    onOld?.(hit.value);
+  }
+  let job = inflight.get(key) as Promise<T>|undefined;
+  if (!job) {
+    job = fetcher().then(value=>{
+      const entry = {at:Date.now(), value};
+      memory.set(key,entry);
+      writeDisk(key,entry);
+      return value;
+    }).finally(()=>inflight.delete(key));
+    inflight.set(key,job);
+  }
+  try { return await job; }
+  catch (error) {
+    if (hit) return hit.value;
+    throw error;
+  }
+}
+
+export function profile(s:Series,cast=1,crew=1,onOld?:(v:Media)=>void) {
+  const key = ["profile2",s.anilistId || s.malId ? "" : s.title,s.anilistId,s.malId,cast,crew].join("|");
+  return cached<Media>(key,(v,age)=>v.status==="FINISHED" && !!v.staff?.edges.length && !!v.characters?.edges.length || age<6*3600000,
+    ()=>fetchProfile(s,cast,crew),onOld);
+}
+
+async function fetchProfile(s:Series,cast:number,crew:number):Promise<Media> {
   let id = s.anilistId;
   if (!id && !s.malId) {
     const title = s.title;
@@ -64,7 +96,6 @@ export async function profile(s: Series, cast = 1, crew = 1): Promise<Media> {
   const data = await gql<{Media:Media}>(query, { ...(id ? {id} : {mal:s.malId}), cast, crew });
   if (!data.Media) throw new Error("Serie no encontrada en AniList.");
   if (!data.Media.characters || !data.Media.staff) throw new Error("AniList devolvió una ficha incompleta. Intenta otra vez.");
-  profiles.set(key, { value:data.Media, at:Date.now() });
   return data.Media;
 }
 
@@ -109,17 +140,18 @@ export function details(s: Series, m?: Media) {
 
 export type Episode = { mal_id:number; title:string; title_japanese?:string; aired:string; score?:number; filler?:boolean; recap?:boolean; synopsis?:string; duration?:number };
 const base = "https://api.jikan.moe/v4/anime/";
-const pages = new Map<string, {at:number; value:{items:Episode[]; page:number; last:number}}>();
-export async function episodes(id:number, page=1) {
-  const key = id + ":" + page;
-  const hit = pages.get(key);
-  if (hit && Date.now()-hit.at < 900000) return hit.value;
-  const res = await request<{data:Episode[]; pagination:{last_visible_page:number}}>(base+id+"/episodes?page="+page);
-  const value = { items:res.data.filter(e => e.aired && Date.parse(e.aired) <= Date.now()).reverse(), page, last:res.pagination.last_visible_page || 1 };
-  pages.set(key,{value,at:Date.now()});
-  return value;
+type Page = { items:Episode[]; page:number; last:number };
+export function episodes(id:number, page=1, done=false, onOld?:(v:Page)=>void) {
+  return cached<Page>("aired2:"+id+":"+page,
+    (p,age)=> (done && p.items.length>0 && p.items.every(e=>!!e.title)) || age<6*3600000,
+    async()=>{
+      const res = await request<{data:Episode[]; pagination:{last_visible_page:number}}>(base+id+"/episodes?page="+page);
+      return { items:res.data.filter(e=>e.aired && Date.parse(e.aired)<=Date.now()).reverse(),page,last:res.pagination.last_visible_page||1 };
+    },onOld);
 }
-export async function episodeDetail(id:number, ep:number) {
-  const r = await request<{data:Episode}>(base+id+"/episodes/"+ep);
-  return r.data;
+export function episodeDetail(id:number,ep:number) {
+  return cached<Episode>("ep2:"+id+":"+ep,(e,age)=>!!e.synopsis || age<DAY,async()=>{
+    const r = await request<{data:Episode}>(base+id+"/episodes/"+ep);
+    return r.data;
+  });
 }

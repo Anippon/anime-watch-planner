@@ -13,6 +13,8 @@ export interface Theme {
 }
 
 export interface SeasonPart {
+  anilistId?: number;
+  malId?: number;
   name: string;
   episodes: number;
   score: number | null;
@@ -102,6 +104,8 @@ export interface UserState {
 }
 
 export interface LiveInfo {
+  checkedAtLive?: number;
+  previousCovers?: string[];
   aliases?: string[];
   synopsis?: string;
   anilistId: number;

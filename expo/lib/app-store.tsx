@@ -1,5 +1,8 @@
+import { seasons } from "./artwork";
+import { reconcile, snapshot, type Snapshot } from "./offline";
+import { storePoster } from "./disk";
 import { fetchTracks } from "./sources";
-import { Alert } from "react-native";
+import { Alert, AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -21,6 +24,8 @@ interface Store {
   today: string;
   busy: boolean;
   syncError: boolean;
+  pending: boolean;
+  diskError: boolean;
   update: (fn: (s: UserState) => UserState) => void;
   patchSeries: (id: string, patch: Partial<Series>) => void;
   toggleWatched: (id: string, ep: number) => void;
@@ -76,7 +81,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const malRef = useRef(mal);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const running = useRef(false);
-  const today = useMemo(() => toISO(new Date()), []);
+  const [today, setToday] = useState(() => toISO(new Date()));
+  const refreshed = useRef(0);
+  const disconnected = useRef(false);
   liveRef.current = live;
   malRef.current = mal;
 
@@ -85,56 +92,149 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const mode: Store["mode"] = session.status === "signedIn" ? "account" : session.status === "signedOut" && guest ? "local" : null;
-  const modeRef = useRef(mode);
-  modeRef.current = mode;
-
-  useEffect(() => {
-    if (!mode) return;
-    let alive = true;
-    stateRef.current = null;
-    setState(null);
-    setFailed(false);
-    void (async () => {
+  const account = session.status === "signedIn" ? session.user.id : null;
+  const storageKey = account ? "mi-anime:account:v2:" + account : K.local;
+  const generation = useRef(0);
+  const record = useRef<Snapshot | null>(null);
+  const writes = useRef(Promise.resolve());
+  const sending = useRef<number | null>(null);
+  const [pending, setPending] = useState(false);
+  const [diskError, setDiskError] = useState(false);
+  const [owner, setOwner] = useState("");
+  const persist = useCallback((doc: Snapshot) => {
+    const tag = generation.current;
+    const raw = JSON.stringify(account ? doc : doc.local);
+    writes.current = writes.current.then(async () => {
       try {
-        let loaded: unknown;
-        if (mode === "account") loaded = (await getState()).state;
-        else loaded = (await readJson<unknown>(K.local, null)) ?? (await getStarter()).state;
-        if (!alive) return;
-        const next = normalize(loaded);
-        stateRef.current = next;
-        setState(next);
-        const cached = await readJson<{ at: number; data: Record<number, LiveInfo> }>(K.live, { at: 0, data: {} });
-        const malCache = await readJson<Record<number, MalInfo>>(K.mal, {});
-        if (!alive) return;
-        setLive(cached.data);
-        setMal(malCache);
-        liveRef.current = cached.data;
-        malRef.current = malCache;
-        if (Date.now() - cached.at > STALE || next.series.some(needsLink) || next.lastSeasonCheck !== targetSeason(today).label) void refreshRef.current();
+        await AsyncStorage.setItem(storageKey, raw);
+        if (tag === generation.current) setDiskError(false);
       } catch {
-        if (alive) setFailed(true);
+        if (tag === generation.current) setDiskError(true);
       }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [mode, attempt, today]);
+    });
+  }, [account, storageKey]);
+
+  const accept = useCallback((doc: Snapshot) => {
+    record.current = doc;
+    stateRef.current = doc.local;
+    setState(doc.local);
+    setPending(doc.pending);
+    setOwner(storageKey);
+    persist(doc);
+  }, [persist, storageKey]);
+
+  const flush = useCallback(async (pull = false) => {
+    const tag = generation.current;
+    if (!account || sending.current === tag || !record.current || (!pull && !record.current.pending)) return;
+    sending.current = tag;
+    try {
+      const remote = normalize((await getState()).state);
+      if (tag !== generation.current) return;
+      const current = record.current;
+      if (!current) return;
+      if (!current.pending) {
+        if (JSON.stringify(current.local) !== JSON.stringify(remote)) accept(snapshot(remote));
+      } else {
+        const merged = reconcile(current.base, current.local, remote);
+        if (JSON.stringify(remote) !== JSON.stringify(merged)) {
+          await saveState({ state: JSON.parse(JSON.stringify(merged)) as Record<string,unknown> });
+        }
+        if (tag !== generation.current) return;
+        const latest = record.current;
+        // Conservar también los toques recibidos mientras el servidor respondía.
+        if (latest && latest !== current) {
+          accept({base:merged, local:reconcile(current.local,latest.local,merged), pending:true});
+        } else accept(snapshot(merged));
+      }
+      disconnected.current = false;
+      setSyncError(false);
+    } catch {
+      if (tag === generation.current) {disconnected.current=true; setSyncError(true);}
+    } finally {
+      if (sending.current === tag) sending.current = null;
+    }
+  }, [account,accept]);
 
   const update = useCallback((fn: (s: UserState) => UserState) => {
-    const cur = stateRef.current;
+    const cur = record.current;
     if (!cur) return;
-    const next = fn(cur);
-    stateRef.current = next;
-    setState(next);
+    const local = fn(cur.local);
+    if (local === cur.local) return;
+    accept(account ? { base:cur.base, local, pending:true } : snapshot(local));
     if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(() => {
-      const snap = stateRef.current;
-      if (!snap) return;
-      const doc = JSON.parse(JSON.stringify(snap)) as Record<string, unknown>;
-      if (modeRef.current === "account") saveState({ state: doc }).then(() => setSyncError(false), () => setSyncError(true));
-      else writeJson(K.local, doc);
-    }, 600);
-  }, []);
+    if (account) timer.current = setTimeout(() => void flush(), 600);
+  }, [account,accept,flush]);
+
+  useEffect(() => {
+    const tag = ++generation.current;
+    stateRef.current = null;
+    record.current = null;
+    setState(null);
+    setLive({});
+    setMal({});
+    setOwner("");
+    setFailed(false);
+    setPending(false);
+    disconnected.current = false;
+    setSyncError(false);
+    setDiskError(false);
+    if (!mode) return;
+    let needsRefresh = false;
+    let lastPull = Date.now();
+    let lastCheck = 0;
+    const resume = () => {
+      if (generation.current !== tag || !record.current || AppState.currentState === "background") return;
+      const now = toISO(new Date());
+      if (now !== today) { setToday(now); return; }
+      const pull = disconnected.current || Date.now() - lastPull > 300000;
+      if (pull) lastPull = Date.now();
+      void flush(pull);
+      if ((needsRefresh || Date.now() - refreshed.current > STALE) && Date.now()-lastCheck >= 120000) {
+        lastCheck = Date.now();
+        needsRefresh = false;
+        void refreshRef.current(true);
+      }
+    };
+    void (async () => {
+      try {
+        await writes.current;
+        const [backup, cached, malCache] = await Promise.all([
+          account ? readJson<Snapshot | null>(storageKey, null) : null,
+          readJson<{at:number;data:Record<number,LiveInfo>}>(K.live,{at:0,data:{}}),
+          readJson<Record<number,MalInfo>>(K.mal,{}),
+        ]);
+        if (tag !== generation.current) return;
+        const doc = account
+          ? backup ?? snapshot(normalize((await getState()).state))
+          : snapshot(normalize((await readJson<unknown>(K.local,null)) ?? (await getStarter()).state));
+        if (tag !== generation.current) return;
+        setLive(cached.data);
+        setMal(malCache);
+        liveRef.current=cached.data;
+        malRef.current=malCache;
+        refreshed.current=cached.at;
+        accept(doc);
+        for (const item of doc.local.series) if (item.cover) void storePoster(item.cover);
+        for (const item of Object.values(cached.data)) if (item.cover) void storePoster(item.cover);
+        if (backup) void flush(true);
+        const next = doc.local;
+        needsRefresh = next.series.some(s => needsLink(s) || seasons(s).some(p=>p.anilistId && !cached.data[p.anilistId]?.cover)) || next.lastSeasonCheck !== targetSeason(today).label;
+        resume();
+      } catch {
+        if (tag === generation.current) setFailed(true);
+      }
+    })();
+    const interval = setInterval(resume, 30000);
+    const subscription = AppState.addEventListener("change", x => {
+      if (x === "active") { lastPull = 0; lastCheck = 0; resume(); }
+    });
+    return () => {
+      generation.current++;
+      clearInterval(interval);
+      subscription.remove();
+      if (timer.current) clearTimeout(timer.current);
+    };
+  }, [mode, account, storageKey, accept, flush, attempt, today]);
 
   const saveMal = useCallback((batch: Record<number, MalInfo>) => {
     const next = { ...malRef.current };
@@ -153,19 +253,24 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     saveMal({ [id]: result });
   }, [saveMal]);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (quiet = false) => {
+    const tag = generation.current;
     const base = stateRef.current;
     if (running.current || !base) return;
     running.current = true;
     setBusy(true);
     try {
-      const r = await syncLive(base, today, { live: liveRef.current, mal: malRef.current }, { onPatch: (patches) => update((st) => applySync(st, { patches, added: [], season: null })) });
+      const r = await syncLive(base, today, { live: liveRef.current, mal: malRef.current }, { onPatch: (patches) => tag === generation.current && update((st) => applySync(st, { patches, added: [], season: null })) });
+      if (tag !== generation.current) return;
       if (r.added.length || r.season) update((st) => applySync(st, { patches: {}, added: r.added, season: r.season }));
+      refreshed.current = Date.now();
+      liveRef.current = r.live;
       setLive(r.live);
+      for (const media of Object.values(r.live)) if (media.cover) void storePoster(media.cover);
       writeJson(K.live, { at: Date.now(), data: r.live });
-      await syncMal(stateRef.current ?? base, r.live, malRef.current, saveMal);
+      await syncMal(stateRef.current ?? base, r.live, malRef.current, batch => {if (tag === generation.current) saveMal(batch);});
     } catch (error) {
-      Alert.alert("Actualización incompleta", error instanceof Error ? error.message : "Revisa tu conexión y vuelve a intentar.");
+      if (!quiet && tag === generation.current) Alert.alert("Actualización incompleta", error instanceof Error ? error.message : "Revisa tu conexión y vuelve a intentar.");
     } finally {
       running.current = false;
       setBusy(false);
@@ -189,8 +294,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     void AsyncStorage.setItem(K.guest, "1").catch(() => undefined);
   }, []);
 
-  const status: Status = session.status === "loading" || guest === null ? "loading" : !mode ? "welcome" : failed ? "error" : state ? "ready" : "loading";
+  const status: Status = session.status === "loading" || guest === null ? "loading" : !mode ? "welcome" : failed ? "error" : state && owner === storageKey ? "ready" : "loading";
   const ctx = useMemo<LiveCtx>(() => ({ live, mal }), [live, mal]);
-  const value: Store = { loadTracks, status, mode, state, ctx, today, busy, syncError, update, patchSeries, toggleWatched, patchFilm, refresh, enterGuest, retry: () => setAttempt((n) => n + 1) };
+  const value: Store = { loadTracks, status, mode, state: owner === storageKey && mode ? state : null, ctx, today, busy, syncError, pending, diskError, update, patchSeries, toggleWatched, patchFilm, refresh, enterGuest, retry: () => setAttempt((n) => n + 1) };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

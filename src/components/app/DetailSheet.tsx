@@ -1,3 +1,4 @@
+import { hasMusic, seasonFor, seasonMedia } from "@/lib/artwork";
 import { AnimeProfile } from "@/components/app/AnimeProfile";
 import { replacement, changeSlot } from "@/lib/replacement";
 import { displayTracks } from "@/lib/credits";
@@ -178,11 +179,15 @@ function EditForm({ series, onDone, pick }: { pick: ReturnType<typeof replacemen
 export function DetailSheet({ date }: { date: string }) {
   const { state, ctx, today, update, detailId, openDetail, patchSeries } = useStore();
   const [rating, setRating] = useState(false);
+  const [selectedPart,selectPart] = useState<number>();
+  const [artIndex,selectArt] = useState(0);
   const [editing, setEditing] = useState(false);
   const s = state.series.find((x) => x.id === detailId);
   useEffect(() => {
     setEditing(false);
-  }, [detailId]);
+    selectPart(undefined);
+    selectArt(0);
+  }, [detailId,date]);
   const ani = s?.anilistId ?? null;
   const mid = s?.malId ?? (ani ? ctx.live[ani]?.malId : null) ?? null;
   const key = mid ?? -(ani ?? 0);
@@ -193,9 +198,10 @@ export function DetailSheet({ date }: { date: string }) {
   const recent = detail?.key === key ? detail.data : undefined;
   const songs = (recent?.checkedAt ?? 0) > (cached?.checkedAt ?? 0) ? recent : cached;
   const checked = songs?.checkedAt ?? 0;
+  const complete = !!s && hasMusic(s,songs);
   const ttl = songs?.failed?.length ? 60000 : savedTracks(songs).length ? 86400000 : 900000;
   useEffect(() => {
-    if (!key || (Date.now() - checked < ttl && attempt === 0)) {
+    if (!key || ((complete || Date.now() - checked < ttl) && attempt === 0)) {
       setLoading(false);
       return;
     }
@@ -209,12 +215,20 @@ export function DetailSheet({ date }: { date: string }) {
       }
     });
     return () => { active = false; };
-  }, [key, checked, ttl, attempt, mid, ani, songs]);
+  }, [key, checked, ttl, attempt, mid, ani, songs, complete]);
   if (!s) return null;
-  const live = liveOf(s, ctx);
-  const mal = malOf(s, ctx);
+  const baseLive = liveOf(s, ctx);
+  const watchedEps = state.watched[s.id] ?? [];
+  const progress = Math.max(0,...watchedEps)+1;
+  const episode = episodeFor(s,date,baseLive)?.ep ?? progress;
+  const part = selectedPart ?? seasonFor(s,episode);
+  const live = seasonMedia(s,ctx.live,part) ?? (part === 0 ? baseLive : undefined);
+  const posters = [...new Set([live?.cover,...(live?.previousCovers ?? []),part===0 ? s.cover : null].filter((u):u is string=>!!u))];
+  const picture = posters[artIndex] ?? posters[0] ?? null;
+  const chooseSeason = (index:number) => {selectPart(index);selectArt(0);};
+  const mal = part === 0 ? malOf(s, ctx) : live?.malId ? ctx.mal[live.malId] : undefined;
   const hype = hypeOf(s, ctx);
-  const info = episodeFor(s, date, live);
+  const info = episodeFor(s, date, baseLive);
   const total = s.totalEpisodes ?? live?.episodes ?? null;
   const week = weekStart(date);
   const hasDelay = s.delays.includes(week);
@@ -242,7 +256,7 @@ export function DetailSheet({ date }: { date: string }) {
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader className="text-left">
           <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-3 pr-6">
-            <Cover src={s.cover ?? live?.cover ?? null} title={s.title} className="h-32 w-24" />
+            <Cover src={picture} title={s.title} className="h-32 w-24" />
             <div className="min-w-0">
               <Badge tone="warn">{s.platform}</Badge>
               <DialogTitle className="mt-1 text-xl leading-snug">{s.title}</DialogTitle>
@@ -308,7 +322,8 @@ export function DetailSheet({ date }: { date: string }) {
             {live && live.genres.length > 0 && (
               <div className="flex flex-wrap gap-1.5">{live.genres.map((g) => <Badge key={g}>{g}</Badge>)}</div>
             )}
-            {s.kind !== "liveaction" && <AnimeProfile key={s.id} s={s} fallbackMal={live?.malId}/>}
+            {posters.length > 1 && <Button size="sm" variant="outline" onClick={()=>selectArt(i=>(i+1)%posters.length)}>Portada {artIndex+1} de {posters.length} · Ver otra</Button>}
+            {s.kind !== "liveaction" && <AnimeProfile season={part} choose={chooseSeason} key={s.id} s={s} fallbackMal={live?.malId}/>}
             {s.notes && <p className="text-sm text-muted-foreground">{s.notes}</p>}
 
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">

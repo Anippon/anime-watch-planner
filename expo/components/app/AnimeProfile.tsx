@@ -1,3 +1,4 @@
+import { seasons } from "@/lib/artwork";
 import { Image } from "expo-image";
 import { Alert, Linking, Pressable, View } from "react-native";
 import { Text } from "@/components/ui/Text";
@@ -15,7 +16,7 @@ const Label=({children}:Child)=><Text className="text-[13px] text-muted-foregrou
 const Copy=({children}:Child)=><Text className="text-[15px] leading-6">{children}</Text>;
 const Pill=({label,tap,active}:Action)=><Pressable accessibilityRole="button" accessibilityState={{selected:!!active}} onPress={tap} className={active?"rounded-control bg-primary px-3 py-3":"rounded-control bg-secondary px-3 py-3"}><Text className={active?"text-[13px] font-bold text-primary-foreground":"text-[13px] font-bold"}>{label}</Text></Pressable>;
 const Link=({label,url}:{label:string;url:string})=>/^https?:\/\//i.test(url)?<Pressable accessibilityRole="link" onPress={()=>void Linking.openURL(url).catch(()=>Alert.alert("No se pudo abrir el enlace"))}><Text className="text-[14px] font-semibold text-primary">{label} ↗</Text></Pressable>:null;
-const Portrait=({label,src}:{label:string;src?:string})=>src?<Image style={{width:"100%",aspectRatio:0.8,borderRadius:12}} contentFit="cover" contentPosition="top" accessibilityLabel={label} source={{uri:src}}/>:<Copy>Sin foto</Copy>;
+const Portrait=({label,src}:{label:string;src?:string})=>src?<Image cachePolicy="memory-disk" style={{width:"100%",aspectRatio:0.8,borderRadius:12}} contentFit="cover" contentPosition="top" accessibilityLabel={label} source={{uri:src}}/>:<Copy>Sin foto</Copy>;
 type Media = Awaited<ReturnType<typeof profile>>;
 type Member = NonNullable<Media["staff"]>["edges"][number]["node"];
 type Credit = NonNullable<Media["staff"]>["edges"][number];
@@ -46,7 +47,7 @@ function Crew({ rows }: { rows: Credit[] }) {
   ))}</Stack>;
 }
 
-function Aired({ id, staff, more }: { id:number; staff:Credit[]; more?:()=>void }) {
+function Aired({ id, staff, more, done }: { done:boolean; id:number; staff:Credit[]; more?:()=>void }) {
   const [page, setPage] = useState(1);
   const [list, setList] = useState<Awaited<ReturnType<typeof episodes>>>();
   const [ep, select] = useState<number>();
@@ -62,13 +63,13 @@ function Aired({ id, staff, more }: { id:number; staff:Credit[]; more?:()=>void 
         .catch(()=>{if(active) fail("No se pudo cargar la sinopsis de este episodio.");});
     } else {
       setList(undefined);
-      void episodes(id,page).then(d=>{
+      void episodes(id,page,done,old=>{ if(active) setList(old); }).then(d=>{
         if (!active) return;
         setList(d);
       }).catch(()=>{if(active) fail("No se pudieron consultar los episodios en MAL.");});
     }
     return ()=>{ active=false; };
-  },[id,page,ep,attempt]);
+  },[id,page,ep,attempt,done]);
   const credits = ep ? episodeStaff(staff,ep) : [];
   return <Stack>
     {ep ? <Pill label="‹ Volver a episodios" tap={()=>select(undefined)} /> : null}
@@ -106,14 +107,18 @@ function Aired({ id, staff, more }: { id:number; staff:Credit[]; more?:()=>void 
   </Stack>;
 }
 
-export function AnimeProfile(props: { s: Series; fallbackMal?: number|null; hasSynopsis?: boolean }) {
-  const [season, choose] = useState(0);
-  if (props.s.id !== "fruits-basket") return <ProfileContent {...props} />;
-  const anime = [105334,111762,124194][season] ?? 105334;
-  const mal = [38680,40417,42938][season] ?? 38680;
+export function AnimeProfile(props: { s: Series; fallbackMal?: number|null; hasSynopsis?: boolean; season?:number; choose?:(index:number)=>void }) {
+  const [manual, setManual] = useState(0);
+  const parts = seasons(props.s);
+  if (parts.length < 2 || !parts.some(x=>x.anilistId || x.malId)) return <ProfileContent {...props}/>;
+  const index = props.season ?? manual;
+  const part = parts[index];
+  const anime = part?.anilistId ?? null;
+  const mal = part?.malId ?? null;
   return <Stack>
-    <Row>{["T1","T2","Final"].map((label,i)=><Pill key={label} label={label} tap={()=>choose(i)} active={season===i}/>)}</Row>
-    <ProfileContent key={anime} s={{...props.s, anilistId:anime,malId:mal}} hasSynopsis={season===0 && props.hasSynopsis}/>
+    <Row>{parts.map((x,i)=><Pill key={i} label={x.name} tap={()=> (props.choose ?? setManual)(i)} active={index===i}/>)}</Row>
+    {anime || mal ? <ProfileContent key={index} s={{...props.s,anilistId:anime,malId:mal}} hasSynopsis={props.hasSynopsis}/>
+      : <Copy>Temporada pendiente de vincular.</Copy>}
   </Stack>;
 }
 
@@ -131,12 +136,13 @@ function ProfileContent({ s, fallbackMal, hasSynopsis }: { s: Series; fallbackMa
     let active = true;
     loading(true);
     fail("");
-    void profile(s,cp,sp).then(data=>{
+    const showData = (data:Media)=>{
       if (!active) return;
       setMedia(data);
       setStaff(prev => Array.from(new Map([...prev,...(data.staff?.edges ?? [])].map(x=>[x.node.id+"|"+x.role,x])).values()));
       setCast(prev => Array.from(new Map([...prev,...(data.characters?.edges ?? [])].map(x=>[x.node.id,x])).values()));
-    }).catch((e:unknown)=>{ if(active) fail(e instanceof Error ? e.message : "No se pudo consultar AniList."); })
+    };
+    void profile(s,cp,sp,showData).then(showData).catch((e:unknown)=>{ if(active) fail(e instanceof Error ? e.message : "No se pudo consultar AniList."); })
       .finally(()=>{if(active) loading(false);});
     return ()=>{active=false;};
   },[s,cp,sp,attempt]);
@@ -145,7 +151,7 @@ function ProfileContent({ s, fallbackMal, hasSynopsis }: { s: Series; fallbackMa
   const links = networks(m,s.id==="fruits-basket");
   return <Stack>
     <Row>{["Ficha","Seiyūs","Equipo","Episodios"].map(t=><Pill key={t} active={tab===t} label={t} tap={()=>show(t)} />)}</Row>
-    {busy ? <Copy>Consultando AniList…</Copy> : null}
+    {busy && !m ? <Copy>Consultando AniList…</Copy> : null}
     {error ? <Card><Copy>{error}</Copy><Pill label="Reintentar AniList" tap={()=>retry(n=>n+1)} /></Card> : null}
     {tab==="Ficha" ? <>
       <Card>{details(s,m).map(([label,value,url])=><Stack key={label}>
@@ -166,6 +172,6 @@ function ProfileContent({ s, fallbackMal, hasSynopsis }: { s: Series; fallbackMa
       {!staff.length && !busy ? <Copy>Sin créditos disponibles.</Copy> : null}
       <Crew rows={staff}/>
       {more ? <Pill label="Más equipo" tap={more} /> : null}
-    </> : id ? <Aired key={id} id={id} staff={staff} more={more}/> : <Copy>Falta el identificador de MyAnimeList para consultar los episodios.</Copy>}
+    </> : id ? <Aired done={m?.status==="FINISHED" || s.kind==="finalizado"} key={id} id={id} staff={staff} more={more}/> : <Copy>Falta el identificador de MyAnimeList para consultar los episodios.</Copy>}
   </Stack>;
 }

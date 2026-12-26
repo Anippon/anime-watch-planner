@@ -15,7 +15,7 @@ const ISSUER = (process.env.EXPO_PUBLIC_LOVABLE_AUTH_ISSUER ?? "").replace(/\/+$
 export default function AccountScreen() {
   const insets = useSafeAreaInsets();
   const session = useLovableSession();
-  const { state, update, refresh, busy } = useStore();
+  const { state, update, refresh, busy, syncError, pending, diskError } = useStore();
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [accountURL, setAccountURL] = useState<string | null>(null);
@@ -43,7 +43,7 @@ export default function AccountScreen() {
         {session.status === "signedIn" ? (
           <>
             <Text className="text-[17px] font-bold">{session.user.name ?? session.user.email ?? "Sesión iniciada"}</Text>
-            <Text className="text-[15px] text-muted-foreground">Tu avance se guarda en tu cuenta y es el mismo en la web.</Text>
+            <Text className="text-[15px] text-muted-foreground">{diskError ? "No se pudo escribir la copia local. Comprueba el espacio del teléfono." : pending ? "Cambios en el teléfono pendientes de subir. Abre la app con conexión antes de cerrar sesión." : syncError ? "Estás usando la copia del teléfono. Reintentaremos la sincronización." : "Tu avance se guarda en este teléfono y se sincroniza con tu cuenta."}</Text>
             {accountURL ? (
               <Button variant="tinted" onPress={() => void WebBrowser.openBrowserAsync(accountURL)}>
                 Administrar cuenta

@@ -1,3 +1,4 @@
+import { poster } from "@/lib/artwork";
 import { CalendarDays, ChevronLeft, ChevronRight, Clapperboard, Play, Star } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useWebMCP } from "use-webmcp-tool";
@@ -21,7 +22,7 @@ export function SeriesCard({ item, date }: { item: PlanItem; date: string }) {
   const future = date > today;
   return (
     <article className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-3 rounded-2xl border bg-card p-3">
-      <Cover src={s.cover ?? live?.cover ?? null} title={s.title} className="h-28 w-20" />
+      <Cover src={poster(s, ctx.live, info.ep ?? 1)} title={s.title} className="h-28 w-20" />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Badge tone="warn">{s.platform}</Badge>

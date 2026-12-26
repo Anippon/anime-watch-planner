@@ -1,3 +1,4 @@
+import { hasMusic, seasonFor, seasonMedia } from "@/lib/artwork";
 import { AnimeProfile } from "@/components/app/AnimeProfile";
 import { replacement, changeSlot } from "@/lib/replacement";
 import { displayTracks } from "@/lib/credits";
@@ -26,11 +27,13 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 export default function SeriesScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, ep } = useLocalSearchParams<{ id: string; ep?: string }>();
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { state, ctx, today, update, loadTracks, patchSeries } = useStore();
   const s = state?.series.find((x) => x.id === id);
+  const [selectedPart,selectPart] = useState<number>();
+  const [artIndex,selectArt] = useState(0);
   const ani = s?.anilistId ?? null;
   const malId = s?.malId ?? (ani ? ctx.live[ani]?.malId : null) ?? null;
   const key = malId ?? -(ani ?? 0);
@@ -42,7 +45,7 @@ export default function SeriesScreen() {
     try { await loadTracks(malId, ani); } finally { setRetrying(false); }
   };
   const needsSongs = !!s && !!key && s.kind !== "liveaction";
-  const stale = Date.now() - (songs?.checkedAt ?? 0) > (songs?.failed?.length ? 60000 : savedTracks(songs).length ? 86400000 : 900000);
+  const stale = !!s && !hasMusic(s,songs) && Date.now() - (songs?.checkedAt ?? 0) > (songs?.failed?.length ? 60000 : savedTracks(songs).length ? 86400000 : 900000);
   useEffect(() => {
     if (needsSongs && stale) void loadTracks(malId, ani);
   }, [needsSongs, stale, loadTracks, malId, ani]);
@@ -52,10 +55,18 @@ export default function SeriesScreen() {
         <Text className="text-center text-muted-foreground">Esta serie ya no está en tu lista.</Text>
       </View>
     );
-  const live = liveOf(s, ctx);
-  const mal = malOf(s, ctx);
+  const baseLive = liveOf(s, ctx);
+  const watchedEps = state.watched[s.id] ?? [];
+  const progress = Math.max(0,...watchedEps)+1;
+  const episode = Number(ep) || progress;
+  const part = selectedPart ?? seasonFor(s,episode);
+  const live = seasonMedia(s,ctx.live,part) ?? (part === 0 ? baseLive : undefined);
+  const posters = [...new Set([live?.cover,...(live?.previousCovers ?? []),part===0 ? s.cover : null].filter((u):u is string=>!!u))];
+  const picture = posters[artIndex] ?? posters[0] ?? null;
+  const chooseSeason = (index:number) => {selectPart(index);selectArt(0);};
+  const mal = part === 0 ? malOf(s, ctx) : live?.malId ? ctx.mal[live.malId] : undefined;
   const hype = hypeOf(s, ctx);
-  const info = episodeFor(s, today, live);
+  const info = episodeFor(s, today, baseLive);
   const total = s.totalEpisodes ?? live?.episodes ?? null;
   const week = weekStart(today);
   const hasDelay = s.delays.includes(week);
@@ -82,7 +93,7 @@ export default function SeriesScreen() {
   return (
     <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 16 }}>
       <View className="flex-row gap-item">
-        <Cover src={s.cover ?? live?.cover ?? null} title={s.title} className="h-[150px] w-[104px]" />
+        <Cover src={picture} title={s.title} className="h-[150px] w-[104px]" />
         <View className="flex-1 gap-inline">
           <Chip tone="warn">{s.platform}</Chip>
           <Text className="text-[22px] font-extrabold leading-[28px]">{s.title}</Text>
@@ -130,7 +141,8 @@ export default function SeriesScreen() {
         </View>
       ) : null}
       {live?.genres.length ? <Text className="text-[15px] text-muted-foreground">{live.genres.join(" · ")}</Text> : null}
-      {s.kind !== "liveaction" ? <AnimeProfile key={s.id} s={s} fallbackMal={live?.malId} hasSynopsis={!!live?.synopsis}/> : null}
+      {posters.length > 1 ? <Button variant="tinted" onPress={()=>selectArt(i=>(i+1)%posters.length)}>{"Portada "+(artIndex+1)+" de "+posters.length+" · Ver otra"}</Button> : null}
+      {s.kind !== "liveaction" ? <AnimeProfile season={part} choose={chooseSeason} key={s.id} s={s} fallbackMal={live?.malId} hasSynopsis={!!live?.synopsis}/> : null}
       {s.notes ? <Text className="text-[15px] text-muted-foreground">{s.notes}</Text> : null}
 
       <View className="gap-stack">

@@ -1,3 +1,4 @@
+import { poster } from "@/lib/artwork";
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useMemo, useState } from "react";
@@ -84,7 +85,7 @@ export default function HomeScreen() {
         <View>
           <Text className="text-[22px] font-extrabold">Mi anime</Text>
           <Text className="text-[13px] font-semibold uppercase tracking-widest text-muted-foreground">
-            {store.mode === "local" ? "Solo en este teléfono" : store.syncError ? "Sin guardar: revisa tu conexión" : store.busy ? "Actualizando…" : "Guardado en tu cuenta"}
+            {store.diskError ? "No se pudo guardar en el teléfono" : store.mode === "local" ? "Solo en este teléfono" : store.pending ? "Guardado en el teléfono · pendiente de sincronizar" : store.syncError ? "Sin conexión · copia del teléfono" : store.busy ? "Actualizando…" : "Guardado en tu cuenta"}
           </Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Cuenta y ajustes" onPress={() => router.push("/cuenta")} className="min-h-[44px] justify-center rounded-control bg-secondary px-4 active:opacity-70">
@@ -170,7 +171,7 @@ export default function HomeScreen() {
       const { it } = row;
       return (
         <View className="flex-row items-center gap-item rounded-card bg-card p-item">
-          <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ficha de ${it.series.title}`} onPress={() => router.push(`/serie/${it.series.id}`)} className="min-h-[44px] flex-1 justify-center active:opacity-70">
+          <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ficha de ${it.series.title}`} onPress={() => router.push(`/serie/${it.series.id}?ep=${it.info.ep ?? 1}`)} className="min-h-[44px] flex-1 justify-center active:opacity-70">
             <Text className="text-[15px] font-bold">{it.series.title}</Text>
             <Text className="text-[13px] text-muted-foreground">
               Episodio {it.info.ep} · tocaba el {DAY_SHORT[weekday(it.date)]} {shortDate(it.date)}
@@ -204,8 +205,8 @@ export default function HomeScreen() {
     const link = streamLinks(s, live)[0];
     return (
       <View className="flex-row gap-item rounded-card bg-card p-item">
-        <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ficha de ${s.title}`} onPress={() => router.push(`/serie/${s.id}`)} className="flex-1 flex-row gap-item active:opacity-70">
-          <Cover src={s.cover ?? live?.cover ?? null} title={s.title} className="h-[112px] w-[76px]" />
+        <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ficha de ${s.title}`} onPress={() => router.push(`/serie/${s.id}?ep=${info.ep ?? 1}`)} className="flex-1 flex-row gap-item active:opacity-70">
+          <Cover src={poster(s, ctx.live, info.ep ?? 1)} title={s.title} className="h-[112px] w-[76px]" />
           <View className="flex-1 gap-inline">
             <View className="flex-row flex-wrap gap-inline">
               <Chip tone="warn">{s.platform}</Chip>

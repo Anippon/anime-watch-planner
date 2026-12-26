@@ -216,3 +216,12 @@ export function fetchTracks(mal: number | null, ani: number | null, old?: MalInf
   pending.set(key, task);
   return task;
 }
+
+/** El endpoint básico no solicita la ficha ampliada de canciones. */
+export async function refreshRanking(id:number, old?:MalInfo):Promise<MalInfo> {
+  const res = await timedFetch("https://api.jikan.moe/v4/anime/"+id);
+  if (!res.ok) throw new Error("MAL respondió "+res.status);
+  const {data} = await res.json() as { data: Pick<MalInfo,"members"|"score"|"url"> };
+  return { openings:[], endings:[], ...old, members:data.members ?? old?.members ?? null,
+    score:data.score ?? old?.score ?? null, url:data.url ?? old?.url ?? null, at:Date.now() };
+}
