@@ -18,11 +18,12 @@ export function offlineWork(raw:unknown):Work|null {
   if(["MUSIC","PV","CM"].includes(format??""))return null;
   const status=r.status==="FINISHED"?"FINISHED":r.status==="ONGOING"?"RELEASING":r.status==="UPCOMING"?"NOT_YET_RELEASED":"";
   const year=(r.animeSeason as {year?:number}|undefined)?.year;
+  const season=(r.animeSeason as {season?:string}|undefined)?.season;
   const aliases=Array.isArray(r.synonyms)?r.synonyms.filter((x):x is string=>typeof x==="string"&&!!x.trim()):[];
   return {malId:mals[0]??null,anilistId:anis[0]??null,title:r.title,aliases,
     cover:typeof r.picture==="string"&&/^https:\/\//i.test(r.picture)?r.picture:null,
     format,episodes:typeof r.episodes==="number"&&Number.isInteger(r.episodes)&&r.episodes>0?r.episodes:null,
-    status,startDate:null,year:typeof year==="number"&&Number.isInteger(year)&&year>1900?year:undefined,source:"Anime Offline Database"};
+    status,startDate:null,season:typeof season==="string"?season.toUpperCase():null,year:typeof year==="number"&&Number.isInteger(year)&&year>1900?year:undefined,source:"Anime Offline Database"};
 }
 
 export function normalizeTitle(s:string) {
