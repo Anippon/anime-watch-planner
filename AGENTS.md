@@ -39,3 +39,6 @@ use the editor.
 - Optional native modules on the phone load behind `requireOptionalNativeModule` in a `expo/lib` file; pure logic they need goes in a separate file with no native import so `bun test` can cover it.
 - Secrets for third-party calls stay in server routes under `src/routes/api/public/`; the phone only sends the minimal, non-personal payload.
 - After each development block, update `ROADMAP.md` (panel, per-phase breakdown, tests, commits, limits, next tasks) and commit it. Why: ChatGPT and Claude continue from it.
+- MyAnimeList data comes first from the official API through `/api/public/mal*` (secret `MAL_CLIENT_ID`); phone code reaches it only via `expo/lib/mal-source.ts`, which returns `null` so callers fall back to Jikan. Why: Jikan is unreliable and the credential must not ship in the APK.
+- Translations are cached by a hash of the canonical source text (`expo/lib/translate-core.ts`); never call the translator from a screen without going through `translateText`. Why: no re-translation of unchanged text.
+- Phone tests that mock `public-api` use `expo/tests/helpers/public-api-mock.ts`. Why: bun shares module mocks across test files.

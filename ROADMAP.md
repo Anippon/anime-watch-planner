@@ -3,13 +3,15 @@ Actualizado: 2026-12-26 (intervención Lovable, commits e68f3cc y 28c0114; diagn
 
 ## Panel visual de avance — 2026-12-26
 
-Estimaciones recuperadas del análisis anterior, no mediciones de cobertura ni certificación Android. Promedio simple orientativo: **36,5 %** (antes 36,3 % y 32,2 %); no pondera complejidad. Historial de estimaciones: Fase 1 73 % → 85 % → 86 % (GitHub Issues validado con envíos reales el 26 dic), Fase 2 55 % → 68 % tras la intervención Lovable del 26 dic (código y pruebas locales; sin validación en teléfono).
+Estimaciones recuperadas del análisis anterior, no mediciones de cobertura ni certificación Android. Promedio simple orientativo: **41,2 %** (antes 36,5 %, 36,3 % y 32,2 %); no pondera complejidad. Historial de estimaciones: Fase 1 73 % → 85 % → 86 % (GitHub Issues validado con envíos reales el 26 dic), Fase 2 55 % → 68 % tras la intervención Lovable del 26 dic (código y pruebas locales; sin validación en teléfono). Segunda intervención Lovable del 26 dic (noche): Fase 1 86 % → 89 %, Fase 2 68 % → 71 %, Fase 3 20 % → 42 % (código, 32 pruebas del teléfono y recorrido en Quick view; nada validado en Android; API oficial MAL sin probar contra MAL real hasta guardar `MAL_CLIENT_ID`).
+
+Leyenda de estados usada desde esta intervención: **[Pend]** pendiente · **[Parc]** implementado parcialmente · **[C]** implementado en código · **[P]** verificado con pruebas automatizadas · **[Q]** recorrido en Quick view (web, no Android) · **[A]** verificado en Android real · **[B]** bloqueado.
 
 | Fase | Progreso estimado | Avance | Pendientes principales |
 |---|---|---|---|
-| 1 — Infraestructura | `█████████████████░░░` **86%** | SQLite, coordinador, red real, precarga de fichas, diagnóstico específico, reparación dirigida, envío GitHub confirmado por usuario con APK anterior, respaldo, tarea Android en segundo plano | Validar nuevo informe y reparación en Android; API MAL oficial pendiente; medir rendimiento; pruebas UI nativas |
-| 2 — Catálogo y fichas | `██████████████░░░░░░` **68%** | «Ponerme al día» temporal corregido, filtros género/estudio, cuadrícula pública por episodio, estrellas de canciones, añadir al calendario desde el teléfono; metadatos AniList primero | Validación Android, fichas completas auditadas, galería histórica (sin fuente autorizada), widget (bloqueado), imágenes por temporada |
-| 3 — Idioma e identificación | `████░░░░░░░░░░░░░░░░` **20%** | Avance estimado previo; cobertura no auditada | Traducción persistente, romaji y variantes oficiales |
+| 1 — Infraestructura | `██████████████████░░` **89%** | SQLite, coordinador con API oficial MAL (vía servidor) → AniList → Kitsu → Jikan solo respaldo, red real, precarga de fichas, diagnóstico por obra con estados y elección manual de ficha, informe GitHub con temporada/pantalla/fuente/detecciones/estado, respaldo, tarea en segundo plano | Guardar `MAL_CLIENT_ID` y probar contra MAL real; validar en Android reparación e informe; medir rendimiento; pruebas UI nativas |
+| 2 — Catálogo y fichas | `██████████████░░░░░░` **71%** | Lo anterior + filtros «En mi lista / Por descubrir / Solo sin nota» en SQL, galería con imágenes de la ficha oficial MAL, canciones y relaciones desde la API oficial, abrir ficha por ID o enlace | Validación Android, filtro por plataforma (sin fuente), imágenes de personaje por temporada (sin fuente), galería histórica con autoría (sin fuente), widget (bloqueado) |
+| 3 — Idioma e identificación | `████████░░░░░░░░░░░░` **42%** | Traducción automática al español (MyMemory, gratuito) con caché por huella del original, ver original, copiar, protección de nombres y precarga; rōmaji por defecto con variantes copiables; búsqueda por variantes e ID | Validar en Android la caché SQLite de traducciones; biografías y descripciones de personajes; rōmaji de artistas/seiyuus; español oficial (sin fuente con clave gratuita) |
 | 4 — Multimedia | `██████░░░░░░░░░░░░░░` **30%** | Enlaces y canciones parcialmente disponibles | Versiones exactas TV/Full, reproducción y enlaces verificados |
 | 5 — Perfiles y redes | `███░░░░░░░░░░░░░░░░░` **15%** | Avance estimado previo; cobertura no auditada | Perfiles independientes, cuentas oficiales y noticias |
 | 6 — IA integrada | `░░░░░░░░░░░░░░░░░░░░` **0%** | Planificación únicamente | Arquitectura, permisos, agente y memoria |
@@ -26,26 +28,27 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 | SQLite y catálogo histórico | 🟢 Código y pruebas locales (formato v3 con géneros y estudios; reimporta una vez) |
 | Caché, visor y precarga de imágenes | 🟡 Código y pruebas locales parciales; validar Android |
 | Precarga integral de fichas (datos, reparto, equipo, episodios, relaciones, retratos) | 🟡 Código (28c0114); incremental y con límites; validar Android |
-| Coordinador y modos de conexión | 🟡 Local → AniList → respaldo Jikan para datos generales; pruebas locales. MAL específico sigue por Jikan hasta integrar fuente oficial autorizada |
+| Coordinador y modos de conexión | 🟡 [C][P] Local → API oficial MAL (servidor, secreto `MAL_CLIENT_ID`) → AniList → Kitsu → Jikan solo respaldo; salud, pausa y recuperación por proveedor; 8 pruebas (caída de Jikan, caída de MAL oficial, ambas, sin sesión, lote). **No probado contra MAL real**: falta el secreto |
+| API oficial de MyAnimeList (nota original, votantes, seguidores, ranking, títulos alternativos, temporada, canciones, relaciones, imágenes) | 🟡 [C][P] Rutas `malAnime` y `malList`; exige sesión; sin secreto responde «no configurado» y la app usa el respaldo. Episodios, personajes y equipo no existen en la API oficial: siguen AniList → Jikan |
 | Detección real de red, reanudación y «solo Wi-Fi» | 🟡 Código y prueba unitaria (e68f3cc); requiere APK nuevo |
 | Respaldo y restauración | 🟡 Código; validar Android |
-| Diagnóstico automático diario + análisis profundo + reparación masiva verificada | 🟡 Diagnóstico y envío APK anterior comprobados por usuario; reparación dirigida corregida, prueba simulada; validar nuevo APK |
+| Diagnóstico automático diario + análisis profundo + reparación masiva verificada | 🟡 Diagnóstico y envío APK anterior comprobados por usuario [A]; reparación por obra con coincidencia por temporada («Season 3» = «3rd Season»), año y formato [C][P]; estados por incidencia (no comprobado / no disponible / revisión manual / reparable / persistente) con historial de intentos [C][P]; pantalla «Elegir la ficha a mano» para ambiguas [C][P][Q]; validar nuevo APK |
 | Diagnóstico visual (solapamientos, recortes, toques < 44 px) | 🟡 Código y 3 pruebas; solo componentes instrumentados |
-| GitHub Issues seguro | 🟢 Envío Android anterior verificado (#11–#14). 🟡 Informe detallado (títulos, IDs, intentos) implementado y probado con GitHub simulado; publicar servidor y validar APK nuevo |
+| GitHub Issues seguro | 🟢 Envío Android anterior verificado (#11–#14). 🟡 Informe detallado (títulos, IDs, intentos, y ahora temporada, pantalla, fuente, primera/última detección y estado) [C][P con GitHub simulado]; repositorio comprobado **privado** el 26 dic; el servidor rechaza informes con títulos si deja de serlo; validar APK nuevo |
 | Trabajo en segundo plano Android (WorkManager) | 🟡 Código; no ejecutable en Quick view; validar en APK |
-| Compilación y validación Android | ⚪ Pendiente (APK nuevo obligatorio: 3 módulos nativos nuevos) |
+| Compilación y validación Android | ⚪ Pendiente (APK nuevo obligatorio: 4 módulos nativos nuevos, se sumó `expo-clipboard`) |
 
 #### Fase 2 — Catálogo y fichas
 
 | Bloque | Estado |
 |---|---|
-| Filtros, orden y rankings | 🟡 Código; género y estudio añadidos en SQL antes de paginar (prueba local PASS); validar Android |
+| Filtros, orden y rankings | 🟡 [C][P] género, estudio, «En mi lista», «Por descubrir» y «Solo sin nota» en SQL antes de paginar; rankings y temporadas por API oficial MAL cuando hay consulta equivalente exacta; nota MAL original sin ponderar, votantes y seguidores separados. [B] Filtro por plataforma: el catálogo no trae plataforma de streaming por país. Validar Android |
 | Valoraciones personales y episodios | 🟡 Código; corregida la pérdida de valoraciones al sincronizar con la cuenta; validar Android |
 | «Ponerme al día» | 🟢 Código, 13 pruebas automáticas y recorrido en Quick view; falta validar en Android |
 | Edición de días y añadir al calendario desde el teléfono | 🟡 Código; validar Android |
 | Estrellas de canciones ocultas por TV/Full | 🟢 Corregido y medido en Quick view (sin solapamiento); falta confirmar en Android |
-| Galería de portadas | 🟡 Código parcial |
-| Fichas completas, relaciones y producción | 🟡 Parcial; pendiente de auditoría por tipo de obra |
+| Galería de portadas | 🟡 [C][Q] Portada + imágenes de la ficha oficial MAL de esa misma obra/temporada (requiere `MAL_CLIENT_ID`); sin autor ni fecha porque la fuente no los da |
+| Fichas completas, relaciones y producción | 🟡 Parcial; relaciones con respaldo en API oficial MAL; películas/OVA/ONA/especiales cubiertos por la misma ficha y por pruebas de formato [P]; pendiente auditoría en Android. [B] Imágenes de personaje por temporada (caso Beerus): sin fuente autorizada que distinga diseño por obra |
 | Notas públicas por episodio | 🟡 Cuadrícula con encuesta MAL por episodio (escala 1–5, vía Jikan); otras fuentes sin integrar |
 | Galería histórica de ilustraciones | ⚪ Pendiente: no hay fuente autorizada con autoría y episodio verificables |
 | Notificaciones | 🟡 Código parcial; validar Android |
@@ -55,9 +58,9 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 
 | Bloque | Estado |
 |---|---|
-| Traducción automática y caché | ⚪ Pendiente de auditoría |
-| Romaji y variantes oficiales | ⚪ Pendiente |
-| Copia y búsqueda multilingüe | ⚪ Pendiente |
+| Traducción automática y caché | 🟡 [C][P][Q] MyMemory gratuito desde el teléfono (elegido por el usuario), caché SQLite por huella del original, detección de idioma, no retraduce sin cambios, sin guardados parciales, límite propio 4.500 caracteres/día, protección de nombres, «Ver original», «Copiar original/español», precarga de sinopsis. Persistencia SQLite solo comprobable en Android (Quick view no tiene SQLite). [Pend] biografías y descripciones de personajes |
+| Romaji y variantes oficiales | 🟡 [C] Rōmaji por defecto en obras; variantes japonés / rōmaji «de la fuente, no generado» / inglés oficial / español libre / alias; canciones prefieren el título romanizado de MAL. Nunca se genera rōmaji. [Pend] artistas, seiyuus, estudios y episodios |
+| Copia y búsqueda multilingüe | 🟡 [C] Cada variante se copia por separado; búsqueda local por japonés, rōmaji, inglés y sinónimos (títulos alternativos de la API oficial incluidos); abrir ficha por «MAL 38680», «AL 105334» o enlace. [P] coincidencia sin mezclar temporadas, remakes ni películas (Fruits Basket 2001/2019/Prelude) |
 
 #### Fase 4 — Multimedia
 
@@ -354,3 +357,51 @@ Alcance: solo la integración de reportes. Leyenda: [C] código, [P] prueba auto
 - **Pendiente de infraestructura:** integrar API oficial MAL con credencial propia gestionada en Secrets, renovar de forma incremental y respetar permisos/cuotas; comprobar disponibilidad/cobertura de fuentes adicionales. Jikan sigue siendo necesario para métricas MAL específicas y episodios actualmente sin alternativa equivalente; no se ha eliminado. Música sigue con AnimeThemes + complemento Jikan. No se ha probado la disponibilidad real de nuevos endpoints ni hecho consultas masivas.
 - **Pruebas [P]**: Node con TypeScript instalado: `expo/tests/diagnostic-detail.cjs` (exactitud e IDs contradictorios, ambigüedad, formato/año, local primero, orden de red, reparación sin modificar calendario/progreso, detalle y exclusión de URL privada); `src/test/issue-report-detail.cjs` (esquema nuevo y antiguo, actualización inmediata y deduplicación, bloqueo repositorio público, saneamiento); `expo/tests/public-api.cjs` (dedup, offline, 429 persistente, GraphQL); `expo/tests/catalog-local.cjs` (31.000 registros sintéticos). Sintaxis TS/TSX comprobada; TypeScript completo, Bun, compilación, despliegue y dispositivo no disponibles en este entorno. Los tests usan datos sintéticos y GitHub/red simulados; no prueban reparación real de las 39 obras ni funcionamiento de APK actualizado.
 - **Siguiente prueba [A]:** publicar backend, instalar actualización sin desinstalar (respaldar antes), Cuenta → Análisis profundo → seleccionar todas → reparar → Enviar a GitHub. Verificar que #11–#14 reciben lista por obra, causas e intentos concretos, y que solo se cierran cuando se confirma resolución. Mantener estimaciones del panel sin subir porcentajes hasta esa validación.
+
+
+## Segunda intervención Lovable — 2026-12-26 noche (fases 1, 2 y 3)
+
+Commit de código: `38a1937`. Punto de partida: `ac870e6` (ChatGPT), conservado íntegro.
+
+### Fase 1
+- **[C][P] API oficial de MyAnimeList.** Rutas de servidor `GET /api/public/mal` (`malAnime`, hasta 20 fichas) y `GET /api/public/mal-list` (`malList`: búsqueda, rankings, temporada). Credencial solo en el servidor (secreto `MAL_CLIENT_ID`, cabecera `X-MAL-CLIENT-ID`); exigen sesión. Devuelven nota original (`mean`), votantes (`num_scoring_users`), seguidores (`num_list_users`), puesto por nota y por popularidad, títulos alternativos (inglés, japonés, sinónimos), temporada, formato, estado, estudios, géneros, canciones OP/ED, relaciones e imágenes. Sin secreto responden `configured:false`.
+- **[C][P] Jikan degradado a respaldo.** Auditoría de llamadas a Jikan en el teléfono: ficha (`fetchMalWork`), ranking/seguidores (`refreshRanking`, `fetchMal`), canciones (`fetchTracks`), búsqueda/rankings/temporada (`malPage`), relaciones (respaldo) y ficha MAL de `profile` usan ahora primero la API oficial. Siguen solo en Jikan (la API oficial no los ofrece): episodios y encuestas por episodio, reparto y equipo cuando AniList falla, y los filtros sin equivalente exacto (género, estudio, nota/votos mínimos, orden por votantes/fecha/A–Z, año sin temporada), que además ya se resuelven en el catálogo local SQLite.
+- **[C][P] Coordinador.** `providerCall` da salud, pausa progresiva y recuperación a proveedores que no pasan por `publicJson`; «sin sesión» y «sin configurar» no cuentan como caída. Las fichas pedidas a la vez viajan en un lote. Una pausa de Jikan pasa a informativa («Fuente de respaldo en pausa (sin efecto)») si otra fuente respondió en las últimas 24 h: esto atiende la #14.
+- **[C][P][Q] Reparación por obra (#11, #12, #13).** Causa confirmada en el código: las 83 series del Excel nacen sin identificador ni portada y las películas no tenían vinculador; la coincidencia exigía título idéntico, así que «X Season 3» nunca casaba con «X 3rd Season», y toda búsqueda con más de una página se descartaba. Ahora: misma obra + misma temporada + misma parte + año + formato; búsqueda truncada aceptada solo si el año acota; ante ambigüedad no vincula y ofrece «Elegir la ficha a mano» (candidatas de catálogo local, AniList y MAL, con portada, año, formato e IDs), con Deshacer, sin tocar días, progreso ni valoraciones y rechazando IDs ya usados.
+- **[C][P] Estados e historial.** Cada incidencia muestra estado y la traza del último intento (fuentes consultadas y resultado).
+- **[C][P] Informe a GitHub.** Campos nuevos opcionales por caso: temporada/estreno, pantalla, fuente consultada, primera y última detección, estado. Compatibles con APK anteriores. Repositorio comprobado privado.
+- **No hecho:** medición de apertura < 1 s, safe area y uso de almacenamiento en Android (requieren teléfono); reintento automático dentro de una misma consulta (los reintentos siguen siendo por pasada de sincronización y por pausa del proveedor).
+
+### Fase 2
+- **[C][P]** Filtros «En mi lista», «Por descubrir» y «Solo sin nota» en SQL antes de paginar.
+- **[C][Q]** Galería con las imágenes de la ficha oficial MAL; el texto ya no afirma autoría.
+- **[C][P]** Canciones OP/ED y relaciones desde la API oficial (antes dependían de Jikan, que no respondía).
+- **[C]** Catálogo: escribir «MAL 38680», «AL 105334» o pegar un enlace abre la ficha exacta.
+- **No tocado (ya existía, sin regresión en pruebas):** calendario y cupos, «Ponerme al día» (13 pruebas en verde), valoraciones, notificaciones, cuadrícula por episodio.
+- **[B]** Widget (extensiones no compilables en Lovable; queda para ChatGPT con compilación propia). Galería histórica con autor/fecha/episodio, imágenes de personaje por temporada (Beerus) y notas por episodio de IMDb: sin fuente autorizada; no se inventan.
+
+### Fase 3
+- **[C][P][Q] Traducción.** `expo/lib/translate-core.ts` (puro), `translate.ts` (MyMemory + caché `tr1:es:<huella>` en SQLite), `components/app/TranslatedText.tsx` en sinopsis de ficha de serie, ficha de catálogo, ficha ampliada y sinopsis de episodio. Orden: español propio/oficial → traducción guardada → traducir una vez. Ajustes → Idioma: activar/desactivar y consumo del día. La precarga traduce las sinopsis de la biblioteca sin abrir fichas. Sin servicios de pago.
+- **[C] Rōmaji y variantes**, **[C] copia individual** (`expo-clipboard`, con compartir como alternativa en APK anteriores), **[C][P] identificación** sin mezclar temporadas, remakes ni películas.
+
+### Pruebas ejecutadas (entorno Lovable; ninguna en Android)
+- `bun test` en `expo/`: **32/32** (antes 15): `mal-source` 8 (Fruits Basket: nota/votantes/seguidores, caída de Jikan, caída de MAL oficial, ambas, sin sesión, lote, sin nota, filtros), `translate` 5 (idioma, no retraducir, cambio del original, error sin parciales, nombres, troceo), `link` 4 (temporadas, Fruits Basket 2001/2019/Prelude, vincular a mano, estados).
+- `node expo/tests/*.cjs`: catálogo local (+ PASS library/unscored), diagnóstico detallado (ajustado: búsqueda truncada con año), public-api: PASS. `node src/test/issue-report-detail.cjs`: PASS.
+- `bunx vitest run`: 45/45. TypeScript web y teléfono: sin errores. `oxlint`: 0 avisos.
+- Real: `api.myanimelist.net` responde desde el servidor de pruebas (400 «Invalid client id» sin credencial válida); la ruta `mal` responde 401 sin sesión; MyMemory tradujo conservando las marcas de nombres.
+- **[Q]** Quick view 390×844: ficha de catálogo traducida con «Ver original»; Ajustes → Diagnóstico → «Elegir la ficha a mano» con Fruits Basket mostró 2001, 1st/2nd Season, The Final y Prelude; al vincular se conservaron días y episodios vistos; sin errores de página. En Quick view la traducción se volvió a pedir tras recargar porque ahí no hay SQLite: la persistencia queda por validar en Android.
+
+### Limitaciones y bloqueos
+- **Falta el secreto `MAL_CLIENT_ID`**: hasta guardarlo, la app usa el respaldo (Jikan). Nada de la API oficial se probó contra datos reales.
+- La API oficial solo se usa con sesión iniciada; el modo sin cuenta sigue con el respaldo.
+- La web (`src/lib/sources.ts`, `catalog.ts`, `profile.ts`) no usa aún la API oficial: las copias de `expo/lib` ya habían divergido de `src/lib` en lotes anteriores. Pendiente reunificar.
+- MyMemory: ~5.000 caracteres/día por IP sin cuenta; la app se limita a 4.500 y continúa al día siguiente. Textos japoneses de una sola frase de más de 450 caracteres pueden ser rechazados.
+- APK nuevo obligatorio (`expo-clipboard`); el servidor y el APK deben actualizarse juntos para los campos nuevos del informe (el servidor acepta los informes del APK anterior).
+
+### Próximas tareas (responsable propuesto)
+1. **Usuario:** guardar `MAL_CLIENT_ID`; luego **Lovable/ChatGPT:** probar `malAnime` con Fruits Basket (38680, 40417, 42938, 49310) y confirmar nota, votantes, canciones e imágenes.
+2. **Usuario:** instalar APK nuevo y validar [A]: reparación de las 39 obras (#11–#13), «Elegir la ficha a mano», informe detallado, traducción sin conexión tras traducir, copia, filtros nuevos.
+3. **ChatGPT/Claude:** cerrar #11–#14 solo cuando el teléfono confirme la resolución.
+4. **Claude:** revisar `titleKey`/`safeMatch` con títulos reales de la temporada y reunificar `src/lib` ↔ `expo/lib`.
+5. **ChatGPT:** widget Android con compilación propia; fuente autorizada para galería histórica e imágenes por temporada.
+6. **Lovable/ChatGPT:** traducir biografías y descripciones de personajes; rōmaji de artistas y seiyuus; reintento único por consulta en el coordinador.
