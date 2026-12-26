@@ -1,6 +1,7 @@
 import { useEffect,useMemo,useState } from "react";
 import { Linking,Pressable,ScrollView,View } from "react-native";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
+import { ArtworkGallery } from "@/components/app/ArtworkGallery";
 import { useLocalSearchParams,useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { catalogWork, cachedAiringWork, catalogRelations, crossIds, fromWorkKey, workKey, editorialSynopsis, relationLabel, findCatalogWork, addCatalogWork, type Work, type WorkRelation } from "@/lib/catalog";
@@ -80,6 +81,7 @@ export default function WorkScreen(){
     </View>
     {error?<View className="gap-stack"><Text className="text-muted-foreground">{error}</Text><Button variant="tinted" onPress={()=>setAttempt(n=>n+1)}>Reintentar</Button></View>:null}
     {work.nextAiring?<AiringCountdown {...work.nextAiring}/>:work.status!=="FINISHED"?<Text className="text-muted-foreground">Próxima emisión sin horario confirmado.</Text>:null}
+    <ArtworkGallery uris={work.cover ? [work.cover] : []} title={work.title} />
     {work.status!=="FINISHED"?<Button variant="tinted" onPress={()=>setAttempt(n=>n+1)}>{lastAiringCheck?"Actualizar ficha y emisión":"Consultar de nuevo la emisión"}</Button>:null}
     {existing?<Button onPress={()=>router.push({pathname:"/serie/[id]",params:{id:existing.id}})}>Abrir mi ficha</Button>:
       state?needsRelease?<Text className="text-muted-foreground">Confirma la fecha de estreno antes de añadir esta obra a los viernes.</Text>:<Button onPress={()=>update(st=>addCatalogWork(st,work))}>{isFilm?"Añadir a la rotación de viernes":"Añadir a la banca"}</Button>:null}
