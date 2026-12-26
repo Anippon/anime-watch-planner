@@ -7,7 +7,7 @@ import { Stepper } from "@/components/native";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { cacheDatabaseUsage } from "@/lib/cache-db";
-import { persistentImageUsage } from "@/lib/disk";
+import { availableDeviceBytes, persistentImageUsage } from "@/lib/disk";
 import { useStore } from "@/lib/app-store";
 import { signIn, signOut, useLovableSession } from "@/lib/lovable-auth-phone";
 
@@ -18,7 +18,8 @@ export default function AccountScreen() {
   const { state, update, refresh, busy, syncError, pending, diskError } = useStore();
   const [imageUsage,setImageUsage]=useState<ReturnType<typeof persistentImageUsage>>();
   const [dbUsage,setDbUsage]=useState<number>();
-  const measureStorage=()=>{setImageUsage(persistentImageUsage());void cacheDatabaseUsage().then(setDbUsage);};
+  const [freeBytes,setFreeBytes]=useState<number>();
+  const measureStorage=()=>{setFreeBytes(availableDeviceBytes());setImageUsage(persistentImageUsage());void cacheDatabaseUsage().then(setDbUsage);};
   useEffect(()=>{measureStorage();},[]);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -85,6 +86,7 @@ export default function AccountScreen() {
         <Text>{imageUsage?`${imageUsage.count.toLocaleString("es-CL")} imágenes · ${(imageUsage.bytes/1048576).toLocaleString("es-CL",{maximumFractionDigits:2})} MiB`:"Medición no disponible"}</Text>
         <Text className="text-[13px] text-muted-foreground">Imágenes persistentes y tamaño lógico de SQLite. No incluye archivos temporales ni auxiliares de SQLite.</Text>
         <Text>SQLite: {dbUsage===undefined?"Medición no disponible":`${(dbUsage/1048576).toLocaleString("es-CL",{maximumFractionDigits:2})} MiB`}</Text>
+        <Text>Espacio libre del teléfono: {freeBytes===undefined?"Medición no disponible":`${(freeBytes/1073741824).toLocaleString("es-CL",{maximumFractionDigits:2})} GiB`}</Text>
         <Button variant="tinted" onPress={measureStorage}>Actualizar medición</Button>
       </View>
       <View className="gap-item">
