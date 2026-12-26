@@ -1,8 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { persistLoadedImage, savedPoster } from "@/lib/disk";
 import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
-import { Pressable, View } from "react-native";
+import { Modal, Pressable, View } from "react-native";
 
 import { Text } from "@/components/ui/Text";
 import { symbolProps } from "@/lib/symbols";
@@ -11,8 +11,21 @@ import { cn } from "@/lib/utils";
 
 export const fmt = (n: number) => n.toLocaleString("es-CL");
 
-export function Cover({ src, title, className }: { src: string | null; title: string; className?: string }) {
+export function Cover({ src, title, className, expandable = false }: { src: string | null; title: string; className?: string; expandable?: boolean }) {
   const uri = useMemo(()=>src ? savedPoster(src) : null,[src]);
+  const [open,setOpen]=useState(false);
+  if(uri && expandable)return <>
+    <Pressable accessibilityRole="button" accessibilityLabel={"Ampliar portada de "+title} onPress={()=>setOpen(true)} className={cn("overflow-hidden rounded-control bg-secondary",className)}>
+      <Image cachePolicy="memory-disk" source={{uri}} contentFit="cover" onLoad={()=>{if(src && uri===src)void persistLoadedImage(src);}} style={{width:"100%",height:"100%"}}/>
+    </Pressable>
+    <Modal visible={open} onRequestClose={()=>setOpen(false)} animationType="fade">
+      <View style={{flex:1,backgroundColor:"#000",padding:16}}>
+        <Pressable accessibilityRole="button" onPress={()=>setOpen(false)} style={{paddingVertical:20,alignItems:"flex-end"}}><Text style={{color:"#fff",fontSize:18}}>Cerrar ✕</Text></Pressable>
+        <Image accessibilityLabel={title} cachePolicy="memory-disk" source={{uri}} contentFit="contain" style={{flex:1,width:"100%"}}/>
+        <Text style={{color:"#fff",textAlign:"center",paddingVertical:16}}>{title}</Text>
+      </View>
+    </Modal>
+  </>;
   return uri ? (
     <View className={cn("overflow-hidden rounded-control bg-secondary", className)}>
       <Image cachePolicy="memory-disk" source={{ uri }} onLoad={()=>{if(src && uri===src)void persistLoadedImage(src);}} contentFit="cover" transition={200} accessible={false} style={{ width: "100%", height: "100%" }} />
