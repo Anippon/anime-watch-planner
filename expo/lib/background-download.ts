@@ -80,7 +80,8 @@ async function run(state: UserState, live: Record<number, LiveInfo>): Promise<Ba
       }
     });
   } catch (error) {
-    if (previousCatalog) catalogCheckError = error instanceof Error ? error.message : "No se pudo comprobar una edición nueva.";\n    else catalogError = error instanceof Error ? error.message : "No se pudo descargar el catálogo.";
+    if (previousCatalog) catalogCheckError = error instanceof Error ? error.message : "No se pudo comprobar una edición nueva.";
+    else catalogError = error instanceof Error ? error.message : "No se pudo descargar el catálogo.";
   }
   if (catalog) current = { ...current, catalog, stage: "images", message: "Guardando imágenes conocidas…" };
   else current = { ...current, stage: "images", message: catalogError || "Catálogo no disponible; se conserva la información anterior." };
