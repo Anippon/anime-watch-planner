@@ -5,9 +5,11 @@ import { persistLoadedImage,savedPoster } from "@/lib/disk";
 import { Image } from "expo-image";
 import { Alert, Linking, Pressable, View } from "react-native";
 import { Text } from "@/components/ui/Text";
+import { RatingInput } from "@/components/ui/RatingInput";
+import { episodeRatingKey, scoreColor } from "@/lib/ratings";
 import { Children, useEffect, useState, type ReactNode } from "react";
 import { details, episodeDetail, episodes, episodeStaff, networks, profile, social, type Episode } from "@/lib/profile";
-import type { Series } from "@/lib/types";
+import type { Series, UserState } from "@/lib/types";
 type Child = {children: ReactNode};
 type Action = {label:string;tap:()=>void;active?:boolean};
 const Stack=({children}:Child)=><View style={{gap:7}}>{children}</View>;
@@ -60,7 +62,7 @@ function Crew({ rows }: { rows: Credit[] }) {
   ))}</Stack>;
 }
 
-function Aired({ id, staff, more, done }: { done:boolean; id:number; staff:Credit[]; more?:()=>void }) {
+function Aired({ id, staff, more, done, workId, ratings, onRate }: { done:boolean; id:number; staff:Credit[]; more?:()=>void; workId?:string; ratings?:UserState["ratings"]; onRate?:(episode:number,score:number)=>void }) {
   const [page, setPage] = useState(1);
   const [list, setList] = useState<Awaited<ReturnType<typeof episodes>>>();
   const [ep, select] = useState<number>();
@@ -89,6 +91,13 @@ function Aired({ id, staff, more, done }: { done:boolean; id:number; staff:Credi
     {error ? <Card><Copy>{error}</Copy><Pill label="Reintentar" tap={()=>retry(n=>n+1)} /></Card> : null}
     {ep ? <>
       <Title>Episodio {ep} · {list?.items.find(x=>x.mal_id===ep)?.title}</Title>
+      {workId && onRate ? <View className="gap-inline">
+        <Label>Mi nota</Label>
+        <View className="flex-row items-center gap-stack">
+          <RatingInput value={ratings?.[episodeRatingKey(workId, ep)]?.score ?? 0} max={10} half accessibilityLabel={"Nota del episodio " + ep} onChange={(score) => onRate(ep, score)} size={24} />
+          <Text style={{ color: scoreColor(ratings?.[episodeRatingKey(workId, ep)]?.score) }}>{ratings?.[episodeRatingKey(workId, ep)]?.score ?? "—"}/10</Text>
+        </View>
+      </View>
       {!detail && !error ? <Copy>Cargando sinopsis…</Copy> : null}
       {detail ? <Card>
         {detail.title_japanese ? <Label>{detail.title_japanese}</Label> : null}
@@ -114,13 +123,18 @@ function Aired({ id, staff, more, done }: { done:boolean; id:number; staff:Credi
       {list.items.map(e=><Card key={e.mal_id}>
         <Label>{[e.aired?.slice(0,10) || "Fecha sin confirmar", e.score && "MAL " + e.score, e.filler && "Relleno", e.recap && "Resumen"].filter(Boolean).join(" · ")}</Label>
         <Title>{e.mal_id} · {e.title || e.title_japanese || "Sin título"}</Title>
+        {workId && onRate ? <View className="flex-row items-center gap-stack">
+          <Text className="text-[13px]">Mi nota</Text>
+          <RatingInput value={ratings?.[episodeRatingKey(workId, e.mal_id)]?.score ?? 0} max={10} half accessibilityLabel={"Nota del episodio " + e.mal_id} onChange={(score) => onRate(e.mal_id, score)} size={18} gap={2} />
+          <Text style={{ color: scoreColor(ratings?.[episodeRatingKey(workId, e.mal_id)]?.score) }}>{ratings?.[episodeRatingKey(workId, e.mal_id)]?.score ?? "—"}</Text>
+        </View> : null}
         <Pill label="Sinopsis y producción" tap={()=>select(e.mal_id)} />
       </Card>)}
     </> : !error ? <Copy>Consultando emisiones…</Copy> : null}
   </Stack>;
 }
 
-export function AnimeProfile(props: { s: Series; fallbackMal?: number|null; hasSynopsis?: boolean; season?:number; choose?:(index:number)=>void }) {
+export function AnimeProfile(props: { s: Series; fallbackMal?: number|null; hasSynopsis?: boolean; season?:number; choose?:(index:number)=>void; episodeRatings?:UserState["ratings"]; onEpisodeRate?:(episode:number,score:number)=>void }) {
   const [manual, setManual] = useState(0);
   const parts = seasons(props.s);
   if (parts.length < 2 || !parts.some(x=>x.anilistId || x.malId)) return <ProfileContent {...props}/>;
@@ -135,7 +149,7 @@ export function AnimeProfile(props: { s: Series; fallbackMal?: number|null; hasS
   </Stack>;
 }
 
-function ProfileContent({ s, fallbackMal, hasSynopsis }: { s: Series; fallbackMal?:number|null; hasSynopsis?:boolean }) {
+function ProfileContent({ s, fallbackMal, hasSynopsis, episodeRatings, onEpisodeRate }: { s: Series; fallbackMal?:number|null; hasSynopsis?:boolean; episodeRatings?:UserState["ratings"]; onEpisodeRate?:(episode:number,score:number)=>void }) {
   const [tab, show] = useState("Ficha");
   const [m, setMedia] = useState<Media>();
   const [staff, setStaff] = useState<Credit[]>([]);
@@ -199,7 +213,7 @@ function ProfileContent({ s, fallbackMal, hasSynopsis }: { s: Series; fallbackMa
       {!staff.length && !busy ? <Copy>Sin créditos disponibles.</Copy> : null}
       <Crew rows={staff}/>
       {more ? <Pill label="Más equipo" tap={more} /> : null}
-    </> : id ? <Aired done={m?.status==="FINISHED" || s.kind==="finalizado"} key={id} id={id} staff={staff} more={more}/> : <Copy>Falta el identificador de MyAnimeList para consultar los episodios.</Copy>}
+    </> : id ? <Aired done={m?.status==="FINISHED" || s.kind==="finalizado"} key={id} id={id} staff={staff} more={more} workId={s.id} ratings={episodeRatings} onRate={onEpisodeRate}/> : <Copy>Falta el identificador de MyAnimeList para consultar los episodios.</Copy>}
   </Stack>;
 }
 
