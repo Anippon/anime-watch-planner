@@ -96,7 +96,6 @@ export interface CatchUpItem {
 }
 
 export function catchUpItems(state: UserState, today: string, ctx: LiveCtx): CatchUpItem[] {
-  const { pendingItems } = require("./schedule") as typeof import("./schedule");
   const pending = pendingItems(state, today, ctx);
   const counts = new Map<string, number>();
   for (const p of pending) counts.set(p.series.id, (counts.get(p.series.id) ?? 0) + 1);
