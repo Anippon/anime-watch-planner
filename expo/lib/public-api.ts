@@ -1,6 +1,9 @@
 // Requests for public metadata only; never download audio/video here.
 const clocks = new Map<string, number>();
 const blocked = new Map<string, number>();
+const failures = new Map<string, number>();
+const lastSuccess = new Map<string, number>();
+export function providerHealth(){return [...new Set([...clocks.keys(),...lastSuccess.keys()])].map(host=>({host,lastSuccess:lastSuccess.get(host)??null,blockedUntil:blocked.get(host)??null,failures:failures.get(host)??0}));}
 const delay = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 const inFlight = new Map<string, Promise<unknown>>();
@@ -41,9 +44,17 @@ async function requestJson<T>(url: string, options: RequestInit = {}, ms = 10000
           blocked.set(host, Date.now() + 1000 * Math.max(5, Number.isFinite(seconds) ? seconds : 30));
         }
         if (!response.ok) throw new Error(host + ": HTTP " + response.status);
-        return await response.json() as T;
+        const data = await response.json() as T;
+        if (!controller.signal.aborted) { failures.delete(host); lastSuccess.set(host,Date.now()); }
+        return data;
       })()
     ]);
+  } catch (error) {
+    if (controller.signal.aborted || /HTTP 5\d\d|Network request failed|Failed to fetch/i.test(String(error))) {
+      const count=(failures.get(host)??0)+1; failures.set(host,count);
+      if(count>=2) blocked.set(host,Math.max(blocked.get(host)??0,Date.now()+Math.min(300000,15000*2**Math.min(count-2,5))));
+    }
+    throw error;
   } finally { if (timer) clearTimeout(timer); }
 }
 export async function aniQuery<T>(query: string, variables: Record<string, unknown> = {}) {
