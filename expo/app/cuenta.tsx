@@ -1,6 +1,6 @@
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useState } from "react";
-import { ScrollView, View } from "react-native";
+import { Alert, ScrollView, Share, TextInput, View } from "react-native";
 
 import { authMessage } from "@/components/app/Welcome";
 import { Stepper } from "@/components/native";
@@ -11,12 +11,18 @@ import { availableDeviceBytes, persistentImageUsage } from "@/lib/disk";
 import { backgroundDownloadStatus } from "@/lib/background-download";
 import { useStore } from "@/lib/app-store";
 import { signIn, signOut, useLovableSession } from "@/lib/lovable-auth-phone";
+import { diagnose } from "@/lib/diagnostics";
+import { parseBackup, serializeBackup } from "@/lib/backup";
+import { askNotificationPermission, useNotificationPermission } from "@/lib/anime-notifications";
 
 const ISSUER = (process.env.EXPO_PUBLIC_LOVABLE_AUTH_ISSUER ?? "").replace(/\/+$/, "");
 
 export default function AccountScreen() {
   const session = useLovableSession();
-  const { state, update, refresh, busy, syncError, pending, diskError } = useStore();
+  const { state, ctx, update, refresh, busy, syncError, pending, diskError } = useStore();
+  const notifications = useNotificationPermission();
+  const [diagnostic, setDiagnostic] = useState<ReturnType<typeof diagnose>>([]);
+  const [backupText, setBackupText] = useState("");
   const [imageUsage,setImageUsage]=useState<ReturnType<typeof persistentImageUsage>>();
   const [dbUsage,setDbUsage]=useState<number>();
   const [freeBytes,setFreeBytes]=useState<number>();
@@ -50,6 +56,21 @@ export default function AccountScreen() {
   };
   const st = state?.settings;
   const set = (patch: Partial<NonNullable<typeof st>>) => update((s) => ({ ...s, settings: { ...s.settings, ...patch } }));
+  const notification = state?.notificationSettings;
+  const setNotification = (patch: Partial<NonNullable<typeof notification>>) => update((s) => ({ ...s, notificationSettings: { enabled: false, beforeMinutes: 30, afterMinutes: 15, dailyHour: 20, dailyMinute: 0, quietStart: 23, quietEnd: 7, ...(s.notificationSettings ?? {}), ...patch } }));
+  const exportBackup = async () => {
+    if (!state) return;
+    try { await Share.share({ message: serializeBackup(state), title: "Respaldo de Mi anime" }); }
+    catch { Alert.alert("Respaldo", "No se pudo abrir la opción para compartir."); }
+  };
+  const importBackup = () => {
+    try {
+      const next = parseBackup(backupText);
+      update(() => next);
+      setBackupText("");
+      Alert.alert("Respaldo restaurado", "Se cargó el calendario y las valoraciones locales.");
+    } catch (e) { Alert.alert("Respaldo inválido", e instanceof Error ? e.message : "Revisa el texto pegado."); }
+  };
 
   return (
     <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: 16, paddingBottom: 24, gap: 32 }}>
@@ -105,6 +126,34 @@ export default function AccountScreen() {
             background?.state==="unsupported" ? "requiere la compilación móvil" : "pendiente de iniciar sesión"}
         </Text>
       </View>
+      <View className="gap-item rounded-card bg-card p-inset">
+        <Text className="text-[17px] font-bold">Recordatorios de episodios</Text>
+        <Text className="text-[13px] text-muted-foreground">Avisos locales antes, al momento y después del episodio. Se calculan en este teléfono y respetan la hora silenciosa.</Text>
+        {!notifications.allowed ? <Button variant="tinted" onPress={() => void askNotificationPermission()}>{notifications.state === "denied" ? "Abrir permisos de notificaciones" : "Activar notificaciones"}</Button> : null}
+        {notification ? <Stepper label="Minutos antes" value={notification.beforeMinutes} min={0} max={180} onChange={(n) => setNotification({ beforeMinutes: n })} /> : null}
+        {notification ? <Stepper label="Minutos después" value={notification.afterMinutes} min={0} max={180} onChange={(n) => setNotification({ afterMinutes: n })} /> : null}
+        {notification ? <Button variant={notification.enabled ? "tinted" : "ghost"} onPress={() => setNotification({ enabled: !notification.enabled })}>{notification.enabled ? "Recordatorios activados" : "Activar recordatorios"}</Button> : null}
+      </View>
+
+      <View className="gap-item rounded-card bg-card p-inset">
+        <Text className="text-[17px] font-bold">Respaldo local</Text>
+        <Text className="text-[13px] text-muted-foreground">Incluye calendario, progreso, banca, colección, valoraciones y preferencias. No incluye credenciales.</Text>
+        <Button variant="tinted" disabled={!state} onPress={() => void exportBackup()}>Compartir / guardar respaldo</Button>
+        <TextInput value={backupText} onChangeText={setBackupText} multiline placeholder="Pega aquí un respaldo JSON para restaurarlo" className="min-h-[100px] rounded-control bg-secondary p-item text-foreground" />
+        <Button variant="ghost" disabled={!backupText.trim()} onPress={importBackup}>Restaurar respaldo pegado</Button>
+      </View>
+
+      <View className="gap-item rounded-card bg-card p-inset">
+        <Text className="text-[17px] font-bold">Diagnóstico</Text>
+        <Text className="text-[13px] text-muted-foreground">Revisa portadas, identificadores, plataformas y días sin modificar datos.</Text>
+        <Button variant="tinted" disabled={!state} onPress={() => setDiagnostic(diagnose(state, ctx))}>Ejecutar diagnóstico</Button>
+        {diagnostic.map(item => <View key={item.id} className="rounded-control bg-secondary p-item">
+          <Text className="font-bold">{item.severity === "error" ? "Error" : item.severity === "warning" ? "Aviso" : "Correcto"} · {item.title}</Text>
+          <Text>{item.detail}</Text>
+          {item.fix ? <Text className="text-muted-foreground">{item.fix}</Text> : null}
+        </View>)}
+      </View>
+
       <View className="gap-item">
         <Text className="text-[17px] font-bold">Datos en vivo</Text>
         <Text className="text-[15px] text-muted-foreground">Emisión, retrasos, portadas y estrenos de temporada se actualizan solos al abrir la app. Temporada revisada: {state?.lastSeasonCheck ?? "ninguna"}.</Text>
