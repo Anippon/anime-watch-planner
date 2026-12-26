@@ -6,6 +6,7 @@ import { authMessage } from "@/components/app/Welcome";
 import { Stepper } from "@/components/native";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
+import { cacheDatabaseUsage } from "@/lib/cache-db";
 import { persistentImageUsage } from "@/lib/disk";
 import { useStore } from "@/lib/app-store";
 import { signIn, signOut, useLovableSession } from "@/lib/lovable-auth-phone";
@@ -16,7 +17,9 @@ export default function AccountScreen() {
   const session = useLovableSession();
   const { state, update, refresh, busy, syncError, pending, diskError } = useStore();
   const [imageUsage,setImageUsage]=useState<ReturnType<typeof persistentImageUsage>>();
-  useEffect(()=>{setImageUsage(persistentImageUsage());},[]);
+  const [dbUsage,setDbUsage]=useState<number>();
+  const measureStorage=()=>{setImageUsage(persistentImageUsage());void cacheDatabaseUsage().then(setDbUsage);};
+  useEffect(()=>{measureStorage();},[]);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [accountURL, setAccountURL] = useState<string | null>(null);
@@ -80,8 +83,9 @@ export default function AccountScreen() {
       <View className="gap-item">
         <Text className="text-[17px] font-bold">Almacenamiento local</Text>
         <Text>{imageUsage?`${imageUsage.count.toLocaleString("es-CL")} imágenes · ${(imageUsage.bytes/1048576).toLocaleString("es-CL",{maximumFractionDigits:2})} MiB`:"Medición no disponible"}</Text>
-        <Text className="text-[13px] text-muted-foreground">Solo imágenes persistentes. No incluye SQLite ni la caché temporal del sistema.</Text>
-        <Button variant="tinted" onPress={()=>setImageUsage(persistentImageUsage())}>Actualizar medición</Button>
+        <Text className="text-[13px] text-muted-foreground">Imágenes persistentes y tamaño lógico de SQLite. No incluye archivos temporales ni auxiliares de SQLite.</Text>
+        <Text>SQLite: {dbUsage===undefined?"Medición no disponible":`${(dbUsage/1048576).toLocaleString("es-CL",{maximumFractionDigits:2})} MiB`}</Text>
+        <Button variant="tinted" onPress={measureStorage}>Actualizar medición</Button>
       </View>
       <View className="gap-item">
         <Text className="text-[17px] font-bold">Datos en vivo</Text>
