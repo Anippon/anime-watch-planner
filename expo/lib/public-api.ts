@@ -3,7 +3,17 @@ const clocks = new Map<string, number>();
 const blocked = new Map<string, number>();
 const delay = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
-export async function publicJson<T>(url: string, options: RequestInit = {}, ms = 10000): Promise<T> {
+const inFlight = new Map<string, Promise<unknown>>();
+export function publicJson<T>(url: string, options: RequestInit = {}, ms = 10000): Promise<T> {
+  if ((options.method ?? "GET").toUpperCase() !== "GET" || options.signal || options.headers || options.body) return requestJson<T>(url, options, ms);
+  const key = JSON.stringify([url, options, ms]);
+  const existing = inFlight.get(key);
+  if (existing) return existing as Promise<T>;
+  const job = requestJson<T>(url, options, ms).finally(() => inFlight.delete(key));
+  inFlight.set(key, job);
+  return job;
+}
+async function requestJson<T>(url: string, options: RequestInit = {}, ms = 10000): Promise<T> {
   const host = /^https:\/\/([^/]+)/.exec(url)?.[1] ?? "";
   const interval = host === "api.jikan.moe" ? 400 : host === "graphql.anilist.co" ? 2100 : 0;
   const now = Date.now();
@@ -26,8 +36,9 @@ export async function publicJson<T>(url: string, options: RequestInit = {}, ms =
         if ((blocked.get(host) ?? 0) > Date.now()) throw new Error(host + ": límite temporal de consultas");
         const response = await fetch(url, { ...options, signal: controller.signal });
         if (response.status === 429) {
-          const seconds = Number(response.headers.get("retry-after"));
-          blocked.set(host, Date.now() + 1000 * Math.max(5, Math.min(120, seconds || 30)));
+          const raw = response.headers.get("retry-after");
+          const seconds = raw && /^\d+$/.test(raw) ? Number(raw) : raw ? (Date.parse(raw)-Date.now())/1000 : 30;
+          blocked.set(host, Date.now() + 1000 * Math.max(5, Number.isFinite(seconds) ? seconds : 30));
         }
         if (!response.ok) throw new Error(host + ": HTTP " + response.status);
         return await response.json() as T;
