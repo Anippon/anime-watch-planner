@@ -22,6 +22,7 @@ import { ToastHost } from "../components/ui/Toast";
 import { LovableApiGate } from "../components/lovable-api-gate";
 import { BottomNav } from "../components/app/BottomNav";
 import { StoreProvider } from "../lib/app-store";
+import { AnimeNotificationBridge } from "../components/app/AnimeNotificationBridge";
 
 // Only Quick view has a document; the phone's type check has no DOM types.
 declare const document: {
@@ -89,6 +90,7 @@ export default function RootLayout() {
                 <OSBridge />
                 <StatusBar style="auto" />
                 <StoreProvider>
+                  <AnimeNotificationBridge />
                   <LovableApiGate>
                     <ExpandHost>
                       <View style={{flex:1}}>
