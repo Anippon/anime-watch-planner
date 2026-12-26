@@ -59,3 +59,5 @@ Actualizado: 2026-12-26. Proyecto Lcr. Aplicación móvil personal para Chile.
 - Commit anterior bb4d2d78bb2a2b254e77fd99b065f8c5640e0b91: integración inicial y fichas; pruebas simuladas no equivalen a verificación en Android ni fuentes reales.
 - Regresiones reportadas: menú inferior desaparecido, cabecera bajo barra Android, catálogo 5–8 s, fichas incompletas, capítulos no funcionales, sinopsis inglés, canciones repetidas y enlaces de búsqueda, imágenes borrosas, diseño de personajes incorrecto. Verificar explícitamente al cerrar cada fase.
 - No usar hojas Excel manuales por anime como estrategia principal. Priorizar automatización fiable, datos locales, fuentes verificadas y ausencia de datos inventados.
+
+- Avances Instantáneo: recuperación de inicialización SQLite (953e7fa), actualización manual y fecha de consulta catálogo (01bbb29), límite de concurrencia de imágenes y espacio libre (7f55f4f, 00defb4), reinicio y accesibilidad del visor (6add835). Compilación y pruebas pendientes. No se han implementado descarga completa, pinch zoom ni sincronización incremental completa.
