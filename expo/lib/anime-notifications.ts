@@ -7,7 +7,7 @@ type AnimeKind = "anime-before" | "anime-at" | "anime-after";
 export const animeNotifications = defineNotifications<AnimeKind>({
   "anime-before": { label: "Anime · antes del episodio", thread: "anime", interruption: "active" },
   "anime-at": { label: "Anime · episodio disponible", thread: "anime", interruption: "timeSensitive" },
-  "anime-after": { label: "Anime · seguimiento", thread: "anime", interruption: "passive", sound: false },
+  "anime-after": { label: "Anime · seguimiento", thread: "anime", interruption: "passive", sound: false, actions: [{ id: "watched", title: "Marcar visto", opensApp: true }, { id: "snooze", title: "Recordar en 30 min", snoozeMinutes: 30 }] },
 });
 
 function inQuietHour(date: Date, start: number | null, end: number | null) {
@@ -55,9 +55,14 @@ export function plannedAnimeNotifications(state: UserState, today: string, ctx: 
   return result.slice(0, 120);
 }
 
-export function useAnimeNotifications(state: UserState | null, today: string, ctx: LiveCtx) {
+export function useAnimeNotifications(state: UserState | null, today: string, ctx: LiveCtx, onWatched?: (seriesId: string, episode: number) => void) {
   const list = state ? plannedAnimeNotifications(state, today, ctx) : [];
   animeNotifications.useSchedule(list, { scope: "anime" });
+  animeNotifications.useAction("anime-after", event => {
+    const seriesId = typeof event.data.seriesId === "string" ? event.data.seriesId : "";
+    const episode = Number(event.data.episode);
+    if (event.action === "watched" && seriesId && Number.isInteger(episode) && episode > 0) onWatched?.(seriesId, episode);
+  });
   return animeNotifications;
 }
 
