@@ -1,4 +1,4 @@
-import { File, Paths } from "expo-file-system";
+import { Directory, File, Paths } from "expo-file-system";
 import { Platform } from "react-native";
 import { getCache, putCache } from "./cache-db";
 import { Image } from "expo-image";
@@ -87,4 +87,16 @@ export async function persistLoadedImage(url:string) {
     const dest=new File(Paths.document,filename(url)+".img");
     if(src.exists&&src.size>0&&!dest.exists)src.copy(dest);
   }catch{/* The regular image disk cache still works. */}
+}
+
+// Count only persistent public image files owned by this app; not SQLite or OS caches.
+export function persistentImageUsage(): {bytes:number;count:number}|undefined {
+  if(Platform.OS==="web")return;
+  try {
+    let bytes=0,count=0;
+    for(const entry of new Directory(Paths.document).list()){
+      if(entry instanceof File && /^awp-.*\.img$/.test(entry.name)){bytes+=entry.size;count++;}
+    }
+    return {bytes,count};
+  }catch{return;}
 }
