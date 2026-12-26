@@ -13,7 +13,7 @@ import type { Series, UserState } from "@/lib/types";
 type Child = {children: ReactNode};
 type Action = {label:string;tap:()=>void;active?:boolean};
 const Stack=({children}:Child)=><View style={{gap:7}}>{children}</View>;
-const Card=({children}:Child)=><View className="rounded-control bg-card p-item" style={{gap:12}}>{children}</View>;
+const Card=({children,style}:Child & {style?:any})=><View className="rounded-control bg-card p-item" style={[{gap:12},style]}>{children}</View>;
 const Pair=({children}:Child)=><View style={{flexDirection:"row",gap:12}}>{Children.map(children,c=><View style={{flex:1}}>{c}</View>)}</View>;
 const Row=({children}:Child)=><View style={{flexDirection:"row",flexWrap:"wrap",alignItems:"center",gap:8}}>{children}</View>;
 const Title=({children}:Child)=><Text className="text-[15px] font-bold">{children}</Text>;
@@ -120,7 +120,7 @@ function Aired({ id, staff, more, done, workId, ratings, onRate }: { done:boolea
         {page + 1 < list.last ? <Pill label="Más recientes" tap={()=>setPage(list.last)} /> : null}
       </Row>
       {!list.items.length ? <Copy>Sin emisiones con fecha confirmada en esta página.</Copy> : null}
-      {list.items.map(e=><Card key={e.mal_id}>
+      {list.items.map(e=><Card key={e.mal_id} style={{ borderLeftWidth: ratings?.[workId ? episodeRatingKey(workId, e.mal_id) : ""]?.score ? 4 : 0, borderLeftColor: scoreColor(ratings?.[workId ? episodeRatingKey(workId, e.mal_id) : ""]?.score) }}>
         <Label>{[e.aired?.slice(0,10) || "Fecha sin confirmar", e.score && "MAL " + e.score, e.filler && "Relleno", e.recap && "Resumen"].filter(Boolean).join(" · ")}</Label>
         <Title>{e.mal_id} · {e.title || e.title_japanese || "Sin título"}</Title>
         {workId && onRate ? <View className="flex-row items-center gap-stack">
