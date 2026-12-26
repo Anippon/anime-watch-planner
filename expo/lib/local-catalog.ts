@@ -14,7 +14,7 @@ const SIZE=20;
 const mem=new Map<string,StoredPage>();
 const workMemory=new Map<string,Work>();
 const active=new Map<string,Promise<StoredPage>>();
-const key=(q:Query)=>"catalog-page-v1:"+JSON.stringify([normalizeTitle(q.q),q.page,q.format,q.status,q.provider??"auto",q.year??"",q.season??"",q.minScore??"",q.minVotes??"",q.order??""]);
+const key=(q:Query)=>"catalog-page-v2:"+JSON.stringify([normalizeTitle(q.q),q.page,q.format,q.status,q.provider??"auto",q.year??"",q.season??"",q.minScore??"",q.minVotes??"",q.order??""]);
 const rememberRows=(rows:Work[])=>{for(const w of rows){workMemory.set(workKey(w),w);if(workMemory.size>300)workMemory.delete(workMemory.keys().next().value!);}};
 const remember=(k:string,p:StoredPage)=>{mem.set(k,p);rememberRows(p.rows);if(mem.size>100)mem.delete(mem.keys().next().value!);};
 export const freshPage=(p:StoredPage,q:Query)=>Date.now()-p.at<(q.status==="all"?86400000:15*60000);
@@ -26,7 +26,8 @@ async function sqlPage(q:Query, info?:DownloadInfo):Promise<StoredPage|undefined
     if(q.year&&/^\d{4}$/.test(q.year)){criteria.push("COALESCE(json_extract(payload,'$.year'),substr(json_extract(payload,'$.startDate'),1,4))=?");params.push(Number(q.year)); criteria[criteria.length-1]="CAST("+criteria[criteria.length-1].split("=?")[0]+" AS INTEGER)=?";}
     if(q.season&&q.season!=="all"){criteria.push("UPPER(COALESCE(json_extract(payload,'$.season'),''))=?");params.push(q.season.toUpperCase());}
     if(q.minScore&&Number(q.minScore)>0){criteria.push("CAST(json_extract(payload,'$.score') AS REAL)>=?");params.push(Number(q.minScore));}
-    const rows=await db.getAllAsync<{payload:string}>(`SELECT payload FROM ${info?"offline_catalog":"catalog_seen"} ${criteria.length?"WHERE "+criteria.join(" AND "):""} ORDER BY ${q.order==="score"?"CAST(json_extract(payload,'$.score') AS REAL) DESC,":""} title,key LIMIT ? OFFSET ?`,...params,SIZE+1,(q.page-1)*SIZE);
+    if(q.minVotes&&Number(q.minVotes)>0){criteria.push("CAST(json_extract(payload,'$.votes') AS INTEGER)>=?");params.push(Number(q.minVotes));}
+    const rows=await db.getAllAsync<{payload:string}>(`SELECT payload FROM ${info?"offline_catalog":"catalog_seen"} ${criteria.length?"WHERE "+criteria.join(" AND "):""} ORDER BY ${q.order==="score"?"CAST(json_extract(payload,'$.score') AS REAL) DESC,":q.order==="popularity"?"CAST(json_extract(payload,'$.popularity') AS INTEGER) DESC,":""} title,key LIMIT ? OFFSET ?`,...params,SIZE+1,(q.page-1)*SIZE);
     if(!info&&!rows.length)return;
     const parsed=rows.slice(0,SIZE).map(r=>JSON.parse(r.payload) as Work);rememberRows(parsed);
     return {rows:parsed,more:rows.length>SIZE,page:q.page,origin:info?"offline":"saved",at:info?.downloadedAt??0};
