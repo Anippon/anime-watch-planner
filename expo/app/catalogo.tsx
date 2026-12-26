@@ -17,7 +17,7 @@ export default function CatalogScreen(){
   const library=useMemo(()=>libraryWorks(state,ctx.live),[state,ctx.live]);
   const libraryRef=useRef(library);libraryRef.current=library;
   const [input,setInput]=useState(""),[query,setQuery]=useState("");
-  const [yearFilter,setYearFilter]=useState(""),[seasonFilter,setSeasonFilter]=useState("all"),[scoreFilter,setScoreFilter]=useState(""),[votesFilter,setVotesFilter]=useState(""),[sort,setSort]=useState<"popularity"|"score"|"date"|"alpha">("popularity");
+  const [yearFilter,setYearFilter]=useState(""),[seasonFilter,setSeasonFilter]=useState("all"),[scoreFilter,setScoreFilter]=useState(""),[votesFilter,setVotesFilter]=useState(""),[sort,setSort]=useState<"popularity"|"followers"|"score"|"date"|"alpha">("popularity");
   const [status,setStatus]=useState<CatalogStatus>("all"),[format,setFormat]=useState<CatalogFormat>("ALL");
   const [online,setOnline]=useState(false),[download,setDownload]=useState<DownloadInfo>(),[progress,setProgress]=useState<Progress>(),[downloadError,setDownloadError]=useState("");
   const [sqlite,setSqlite]=useState<boolean>();
@@ -38,7 +38,7 @@ export default function CatalogScreen(){
     if(sort==="score") return (b.score??-1)-(a.score??-1) || (b.votes??-1)-(a.votes??-1);
     if(sort==="date") return String(b.startDate??"").localeCompare(String(a.startDate??""));
     if(sort==="alpha") return String(a.romaji??a.title).localeCompare(String(b.romaji??b.title),"es");
-    return (b.popularity??-1)-(a.popularity??-1);
+    return sort==="followers"?(b.popularity??-1)-(a.popularity??-1):(b.votes??-1)-(a.votes??-1);
   }),[rows,yearFilter,seasonFilter,scoreFilter,votesFilter,sort]);
   const [showFilters,setShowFilters]=useState(false),[showStorage,setShowStorage]=useState(false);
   const forceRef=useRef(false);
@@ -52,7 +52,7 @@ export default function CatalogScreen(){
   useEffect(()=>{
     if(yearFilter&&!/^\d{4}$/.test(yearFilter)){setBusy(false);return;}
     let active=true;
-    const args:Query={q:query,page,format,status,provider:page>1?providerRef.current:undefined,online,year:yearFilter,season:seasonFilter,minScore:scoreFilter,minVotes:votesFilter,order:sort==="score"||sort==="popularity"?sort:undefined};
+    const args:Query={q:query,page,format,status,provider:page>1?providerRef.current:undefined,online,year:yearFilter,season:seasonFilter,minScore:scoreFilter,minVotes:votesFilter,order:sort==="score"||sort==="popularity"||sort==="followers"?sort:undefined};
     const force=forceRef.current;forceRef.current=false;
     setBusy(true);setError("");
     const apply=(p:StoredPage)=>{
@@ -101,7 +101,7 @@ export default function CatalogScreen(){
         <TextInput className="min-w-[110px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Votos mínimos" value={votesFilter} onChangeText={v=>{setPage(1);setVotesFilter(v);}} placeholder="Votos mínimos" keyboardType="number-pad" />
       </View>
       <View className="flex-row flex-wrap gap-stack">
-        {([["popularity","Popularidad"],["score","Nota"],["date","Fecha"],["alpha","A–Z"]] as const).map(([value,label])=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:sort===value}} onPress={()=>{setPage(1);setSort(value);}} className={sort===value?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}><Text className={sort===value?"text-primary-foreground":"text-foreground"}>{label}</Text></Pressable>)}
+        {([["popularity","Votantes"],["followers","Seguidores"],["score","Nota"],["date","Fecha"],["alpha","A–Z"]] as const).map(([value,label])=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:sort===value}} onPress={()=>{setPage(1);setSort(value);}} className={sort===value?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}><Text className={sort===value?"text-primary-foreground":"text-foreground"}>{label}</Text></Pressable>)}
       </View>
       <View className="flex-row flex-wrap gap-stack">
         {[["all","Todas"],["WINTER","Invierno"],["SPRING","Primavera"],["SUMMER","Verano"],["FALL","Otoño"]].map(([value,label])=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:seasonFilter===value}} onPress={()=>{setPage(1);setSeasonFilter(value);}} className={seasonFilter===value?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}><Text className={seasonFilter===value?"text-primary-foreground":"text-foreground"}>{label}</Text></Pressable>)}
