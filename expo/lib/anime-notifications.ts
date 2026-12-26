@@ -1,0 +1,64 @@
+import { addDays, episodeFor, liveOf, toISO } from "./schedule";
+import type { LiveCtx, UserState } from "./types";
+import { defineNotifications, type Planned } from "./os/notifications";
+
+type AnimeKind = "anime-before" | "anime-at" | "anime-after";
+
+export const animeNotifications = defineNotifications<AnimeKind>({
+  "anime-before": { label: "Anime · antes del episodio", thread: "anime", interruption: "active" },
+  "anime-at": { label: "Anime · episodio disponible", thread: "anime", interruption: "timeSensitive" },
+  "anime-after": { label: "Anime · seguimiento", thread: "anime", interruption: "passive", sound: false },
+});
+
+function inQuietHour(date: Date, start: number | null, end: number | null) {
+  if (start == null || end == null || start === end) return false;
+  const hour = date.getHours();
+  return start < end ? hour >= start && hour < end : hour >= start || hour < end;
+}
+
+function episodeMoment(state: UserState, id: string, ep: number, date: string, ctx: LiveCtx) {
+  const series = state.series.find(s => s.id === id);
+  const live = series ? liveOf(series, ctx) : undefined;
+  const air = live?.schedule.find(x => x.episode === ep);
+  if (air) return new Date(air.at * 1000);
+  const moment = new Date(date + "T00:00:00");
+  const settings = state.notificationSettings;
+  moment.setHours(settings?.dailyHour ?? 20, settings?.dailyMinute ?? 0, 0, 0);
+  return moment;
+}
+
+export function plannedAnimeNotifications(state: UserState, today: string, ctx: LiveCtx): Planned<AnimeKind>[] {
+  const settings = state.notificationSettings;
+  if (!settings?.enabled) return [];
+  const result: Planned<AnimeKind>[] = [];
+  const now = Date.now();
+  for (let offset = 0; offset < 14; offset++) {
+    const date = addDays(today, offset);
+    for (const series of state.series) {
+      if (series.status !== "plan" || !series.days.includes((new Date(date + "T12:00:00").getDay() + 6) % 7)) continue;
+      const info = episodeFor(series, date, liveOf(series, ctx));
+      if (!info?.ep || (state.watched[series.id] ?? []).includes(info.ep)) continue;
+      const moment = episodeMoment(state, series.id, info.ep, date, ctx);
+      const before = new Date(moment.getTime() - settings.beforeMinutes * 60_000);
+      const after = new Date(moment.getTime() + settings.afterMinutes * 60_000);
+      const base = `${series.id}:${info.ep}`;
+      const entries: Planned<AnimeKind>[] = [
+        { id: base + ":before", kind: "anime-before", title: `En ${settings.beforeMinutes} min · ${series.title}`, subtitle: `Episodio ${info.ep}`, at: before, data: { seriesId: series.id, episode: info.ep } },
+        { id: base + ":at", kind: "anime-at", title: `${series.title} · episodio ${info.ep}`, subtitle: "Ya corresponde verlo", at: moment, data: { seriesId: series.id, episode: info.ep } },
+        { id: base + ":after", kind: "anime-after", title: `¿Viste ${series.title}?`, subtitle: `Episodio ${info.ep}`, at: after, data: { seriesId: series.id, episode: info.ep } },
+      ];
+      for (const entry of entries) {
+        if (entry.at instanceof Date && entry.at.getTime() > now && !inQuietHour(entry.at, settings.quietStart, settings.quietEnd)) result.push(entry);
+      }
+    }
+  }
+  return result.slice(0, 120);
+}
+
+export function useAnimeNotifications(state: UserState | null, today: string, ctx: LiveCtx) {
+  const list = state ? plannedAnimeNotifications(state, today, ctx) : [];
+  animeNotifications.useSchedule(list, { scope: "anime" });
+  return animeNotifications;
+}
+
+export { askNotificationPermission, useNotificationPermission } from "./os/notifications";
