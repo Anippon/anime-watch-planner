@@ -317,3 +317,6 @@ Leyenda: **[C]** código implementado · **[P]** prueba local superada · **[Q]*
 4. Instrumentar más componentes para el diagnóstico visual (chips de días, filtros del catálogo, fichas).
 5. Auditoría de fichas completas por tipo (película, OVA, ONA, especial) e imágenes por temporada correcta (caso Dragon Ball Super: Beerus).
 6. Medir rendimiento real (apertura < 1 s) y safe area en Android.
+
+### Revisión independiente de código (26 dic)
+- Hallazgo alto corregido: `reportIssues` permitía repetir un mismo tipo en una petición y comentar sin límite. Ahora el servidor agrupa por tipo, recuerda las incidencias creadas en la misma petición y añade como mucho un comentario al día por incidencia (límite leído de GitHub, no del teléfono). Riesgo residual documentado: dos peticiones simultáneas con un tipo aún inexistente podrían crear dos incidencias; el total sigue acotado por la lista cerrada de tipos.
