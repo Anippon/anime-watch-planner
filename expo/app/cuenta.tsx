@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { cacheDatabaseUsage } from "@/lib/cache-db";
 import { availableDeviceBytes, persistentImageUsage } from "@/lib/disk";
+import { backgroundDownloadStatus } from "@/lib/background-download";
 import { useStore } from "@/lib/app-store";
 import { signIn, signOut, useLovableSession } from "@/lib/lovable-auth-phone";
 
@@ -19,8 +20,16 @@ export default function AccountScreen() {
   const [imageUsage,setImageUsage]=useState<ReturnType<typeof persistentImageUsage>>();
   const [dbUsage,setDbUsage]=useState<number>();
   const [freeBytes,setFreeBytes]=useState<number>();
+  const [background,setBackground]=useState<Awaited<ReturnType<typeof backgroundDownloadStatus>>>();
   const measureStorage=()=>{setFreeBytes(availableDeviceBytes());setImageUsage(persistentImageUsage());void cacheDatabaseUsage().then(setDbUsage);};
   useEffect(()=>{measureStorage();},[]);
+  useEffect(()=>{
+    let active=true;
+    const read=()=>void backgroundDownloadStatus().then(value=>{if(active)setBackground(value);});
+    read();
+    const timer=setInterval(read,1500);
+    return()=>{active=false;clearInterval(timer);};
+  },[]);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [accountURL, setAccountURL] = useState<string | null>(null);
@@ -88,6 +97,13 @@ export default function AccountScreen() {
         <Text>SQLite: {dbUsage===undefined?"Medición no disponible":`${(dbUsage/1048576).toLocaleString("es-CL",{maximumFractionDigits:2})} MiB`}</Text>
         <Text>Espacio libre del teléfono: {freeBytes===undefined?"Medición no disponible":`${(freeBytes/1073741824).toLocaleString("es-CL",{maximumFractionDigits:2})} GiB`}</Text>
         <Button variant="tinted" onPress={measureStorage}>Actualizar medición</Button>
+        <Text className="text-[13px] text-muted-foreground">
+          Descarga en segundo plano: {background?.state==="running" ? (background.message ?? "Preparando…") + (background.total ? ` · ${background.done ?? 0}/${background.total}` : "") :
+            background?.state==="complete" ? "completada" :
+            background?.state==="partial" ? "parcial; se conservaron los datos anteriores" :
+            background?.state==="blocked" ? "pausada para proteger el espacio libre" :
+            background?.state==="unsupported" ? "requiere la compilación móvil" : "pendiente de iniciar sesión"}
+        </Text>
       </View>
       <View className="gap-item">
         <Text className="text-[17px] font-bold">Datos en vivo</Text>
