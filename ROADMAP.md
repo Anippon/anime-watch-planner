@@ -45,6 +45,8 @@ Actualizado: 2026-12-26. Proyecto Lcr. Aplicación móvil personal para Chile.
 
 - Modo ponerme al día: propuesta reversible de redistribución de atrasos, máximo configurable, respetar 4 espacios laborables (1–3 simulcast, 4 no simulcast), 12 por día de fin de semana, orden de franquicias y fechas disponibles; confirmar antes de aplicar. Widget nativo Android Hoy: episodios previstos, progreso, acceso directo a ficha/calendario, actualización local y al sincronizar; evaluar soporte nativo y compilación.
 
+- Valoraciones personales independientes de notas públicas: obra/temporada, episodio y canción individual (OP, ED, insert), categorías opcionales animación, dirección, guion, personajes, OST, actuación vocal y extensibles; escala 0–10 con medios puntos y sin nota diferenciada, nota general manual independiente del promedio. Rankings personales «Lo mejor» por temporada/año/histórico y categoría, actualizar al editar, distinguir en emisión/finalizado, empates y sin valorar. Persistencia local, sincronización de cuenta y respaldo.
+
 ## Fase 3 — Idioma e identificación (pendiente)
 - Sinopsis, episodios y biografías en español automático, traducción cacheada por versión de texto, botón traducir y ver original. Proveedor por decidir.
 - Nombres oficiales: romaji por defecto, japonés original, inglés/español si oficiales; no inventar traducciones de títulos. Aplicar a obras, episodios, canciones, artistas, personajes, seiyuus y estudios.
@@ -55,6 +57,8 @@ Actualizado: 2026-12-26. Proyecto Lcr. Aplicación móvil personal para Chile.
 - Revisar diariamente enlaces de streaming de Chile, incluso obras ya disponibles con botón Buscar; revalidar al estreno, guardar deep link confirmado, distinguir Abrir serie, Buscar y Próximamente; no inventar enlaces ni confundir licencia con disponibilidad.
 
 - Corrección manual de enlaces de streaming por obra/plataforma: validar URL, guardar prioridad manual persistente sobre actualización automática, permitir restablecer enlace automático; incluir en respaldo.
+
+- Integración MyAnimeList autenticada mediante API oficial y consentimiento: sincronizar nota general compatible (entero 1–10 o sin nota), progreso/estado según preferencias, previsualizar redondeo y conflictos, conservar precisión y valoraciones detalladas locales; no asumir soporte MAL para notas por episodio/canción/aspecto. No sobrescribir sin política explícita, proteger credenciales.
 
 ## Fase 5 — Perfiles y redes oficiales (pendiente)
 - Fichas internas independientes de artistas y seiyuus, roles/personajes interpretados, biografía, discografía, canciones/animes relacionados y favoritos; identidad única y relaciones cruzadas.
@@ -70,6 +74,8 @@ Actualizado: 2026-12-26. Proyecto Lcr. Aplicación móvil personal para Chile.
 - Arquitectura híbrida: consultas locales sin tokens cuando sea posible, recuperación selectiva de contexto, API de IA para razonamiento y modelo local opcional sujeto a capacidad del dispositivo. Evaluar proveedor, privacidad, credenciales seguras, costes, límites y permisos antes de implementar; Plus no incluye automáticamente API. Consolidar fases 1–5 primero.
 - Agente operativo, no solo informativo: ejecutar acciones disponibles al usuario mediante funciones autorizadas de la app (agregar a pendientes/colección/calendario, marcar episodios vistos, favoritos musicales, reorganizar slots respetando reglas, planificar franquicias y registrar seguimientos si existen notificaciones). Solicitudes explícitas y reversibles pueden ejecutarse directamente; cambios masivos/destructivos requieren confirmación y vista previa. Historial, deshacer cuando sea viable, validación de reglas y permisos; sin acceso a modificar código, GitHub ni estructura interna. No afirmar ejecución sin resultado confirmado.
 - Agente de mantenimiento fase 6: detectar fallos observables (imágenes, enlaces, fichas, duplicados, sincronización, rendimiento), recibir reportes y sugerencias conversacionales, recopilar diagnóstico mínimo con consentimiento (versión, pantalla, IDs, error, pasos, captura opcional; excluir secretos y datos privados), deduplicar, clasificar por fase y prioridad, registrar en bandeja local y opcionalmente GitHub Issues mediante servicio seguro de permisos mínimos. Vincular incidencias al ROADMAP y permitir consolidación revisada por asistente de desarrollo; no editar código ni dar acceso directo a credenciales GitHub. Estados, seguimiento y confirmación de resolución; no prometer envío automático a una conversación ChatGPT ni reparación autónoma sin integración autorizada.
+- Memoria persistente del agente fase 6 desde activación: historial conversacional según preferencias, hechos y preferencias editables, acceso a datos estructurados previos de calendario/progreso/notas/rankings, recuperación selectiva con fechas y procedencia, continuidad entre sesiones/dispositivos según sincronización, exportación/borrado, límites de contexto y almacenamiento, no prometer recuerdo perfecto ni enviar historial completo al proveedor en cada consulta.
+
 ## Desarrollo posterior — Live action (pendiente)
 - Pendiente heredado: utilizar fechas reales de emisión para avisar retrasos en series live action; el registro original indicaba cálculo semanal desde el estreno. Verificar estado actual. No ampliar este alcance hasta consolidar la prioridad anime.
 ## Fuentes y calidad transversal
