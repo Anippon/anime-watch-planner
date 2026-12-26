@@ -1,5 +1,5 @@
 import { ImageViewer } from "./ImageViewer";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { persistLoadedImage, savedPoster } from "@/lib/disk";
 import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
@@ -16,12 +16,13 @@ export function Cover({ src, title, className, expandable = false }: { src: stri
   const uri = useMemo(()=>src ? savedPoster(src) : null,[src]);
   const [open,setOpen]=useState(false);
   const [failed,setFailed]=useState(false);
+  useEffect(()=>setFailed(false),[src]);
   const displayUri=failed ? src : uri;
   if(displayUri && expandable)return <>
     <Pressable accessibilityRole="button" accessibilityLabel={"Ampliar portada de "+title} onPress={()=>setOpen(true)} className={cn("overflow-hidden rounded-control bg-secondary",className)}>
-      <Image cachePolicy="memory-disk" source={{uri:displayUri}} contentFit="cover" onError={()=>setFailed(true)} contentFit="cover" onLoad={()=>{if(src && uri===src)void persistLoadedImage(src);}} style={{width:"100%",height:"100%"}}/>
+      <Image cachePolicy="memory-disk" source={{uri:displayUri}} contentFit="cover" onError={()=>setFailed(true)} onLoad={()=>{if(src && uri===src)void persistLoadedImage(src);}} style={{width:"100%",height:"100%"}}/>
     </Pressable>
-    <ImageViewer uri={uri} label={title} open={open} onClose={()=>setOpen(false)}/>
+    <ImageViewer uri={displayUri ?? ""} label={title} open={open} onClose={()=>setOpen(false)}/>
   </>;
   return displayUri ? (
     <View className={cn("overflow-hidden rounded-control bg-secondary", className)}>
