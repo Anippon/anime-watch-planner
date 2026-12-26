@@ -1,6 +1,7 @@
 // Local catalogue query: merge only compatible, exact external identifiers.
 // Keep unknown vote counts unknown; older cache versions stored followers in votes.
 import type { CatalogFilters, CatalogFormat, CatalogStatus } from "./catalog";
+import { genreOf } from "./catalog-genres";
 import { catalogWhere } from "./catalog-record";
 type LocalQuery = CatalogFilters & { q:string; format:CatalogFormat; status:CatalogStatus; page:number; provider?:string };
 const compatible = (a:string,b:string) => `(${a}.mal IS NULL OR ${b}.mal IS NULL OR ${a}.mal=${b}.mal) AND (${a}.ani IS NULL OR ${b}.ani IS NULL OR ${a}.ani=${b}.ani)`;
@@ -48,6 +49,9 @@ export function localCatalogQuery(q:LocalQuery, revision?:string, size=20) {
   if(q.season&&q.season!=="all"){criteria.push(season+"=?");params.push(q.season.toUpperCase());}
   if(Number(q.minScore)>0){criteria.push(`CAST(${metric("score")} AS REAL)>=?`);params.push(Number(q.minScore));}
   if(Number(q.minVotes)>0){criteria.push(`CAST(${metric("votes")} AS INTEGER)>=?`);params.push(Number(q.minVotes));}
+  const genre=genreOf(q.genre);
+  if(genre){criteria.push(`EXISTS (SELECT 1 FROM json_each(payload,'$.genres') WHERE lower(value) IN (${genre.tags.map(()=>"?").join(",")}))`);params.push(...genre.tags);}
+  if(q.studio?.trim()){criteria.push(`instr(lower(COALESCE(json_extract(payload,'$.studios'),'')),?)>0`);params.push(q.studio.trim().toLowerCase());}
   if(q.provider){criteria.push(metric("source")+"=?");params.push(q.provider);}
   const order=q.order==="score"?`CAST(${metric("score")} AS REAL) DESC,`:q.order==="popularity"?`CAST(${metric("votes")} AS INTEGER) DESC,`:q.order==="followers"?`CAST(${metric("popularity")} AS INTEGER) DESC,`:q.order==="date"?`${year} DESC,${metric("startDate")} DESC,`:"";
   return {sql:`${cte} SELECT payload FROM ${revision?"seen":"records"} ${criteria.length?"WHERE "+criteria.join(" AND "):""} ORDER BY ${order} title,key LIMIT ? OFFSET ?`,params:[...prefix,...params,size+1,(q.page-1)*size]};

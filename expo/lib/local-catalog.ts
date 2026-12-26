@@ -15,7 +15,7 @@ const SIZE=20;
 const mem=new Map<string,StoredPage>();
 const workMemory=new Map<string,Work>();
 const active=new Map<string,Promise<StoredPage>>();
-const key=(q:Query)=>"catalog-page-v4:"+JSON.stringify([normalizeTitle(q.q),q.page,q.format,q.status,q.provider??"auto",q.year??"",q.season??"",q.minScore??"",q.minVotes??"",q.order??""]);
+const key=(q:Query)=>"catalog-page-v5:"+JSON.stringify([normalizeTitle(q.q),q.page,q.format,q.status,q.provider??"auto",q.year??"",q.season??"",q.minScore??"",q.minVotes??"",q.order??"",q.genre??"",q.studio??""]);
 const rememberRows=(rows:Work[])=>{for(const w of rows){workMemory.set(workKey(w),w);if(workMemory.size>300)workMemory.delete(workMemory.keys().next().value!);}};
 const remember=(k:string,p:StoredPage)=>{mem.set(k,p);rememberRows(p.rows);if(mem.size>100)mem.delete(mem.keys().next().value!);};
 export const freshPage=(p:StoredPage,q:Query)=>Date.now()-p.at<(q.status==="all"?86400000:15*60000);
@@ -62,7 +62,7 @@ export function onlinePage(q:Query):Promise<StoredPage>{
   const k=key(q);
   let job=active.get(k);
   if(!job){
-    job=catalogPage(q.q,q.page,q.format,q.provider,q.status,{year:q.year,season:q.season,minScore:q.minScore,minVotes:q.minVotes,order:q.order}).then(async r=>{
+    job=catalogPage(q.q,q.page,q.format,q.provider,q.status,{year:q.year,season:q.season,minScore:q.minScore,minVotes:q.minVotes,order:q.order,genre:q.genre,studio:q.studio}).then(async r=>{
       const p:StoredPage={...r,at:Date.now(),origin:"online"};remember(k,p);
       writeDisk(k,p);await rememberWorks(r.rows);
       return p;

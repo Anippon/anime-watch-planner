@@ -6,7 +6,7 @@ import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { Cover } from "@/components/app/parts";
 import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
-import { workKey,type CatalogFormat,type CatalogStatus,type Provider,type Work } from "@/lib/catalog";
+import { GENRES,workKey,type CatalogFormat,type CatalogStatus,type Provider,type Work } from "@/lib/catalog";
 import { downloadInfo,freshPage,libraryPage,libraryWorks,onlinePage,storedPage,type DownloadInfo,type Query,type StoredPage } from "@/lib/local-catalog";
 import { downloadOfflineCatalog,OFFLINE_SOURCE,type Progress } from "@/lib/offline-download";
 import { getNetworkMode, networkReady, subscribeNetworkMode } from "@/lib/network-policy";
@@ -18,7 +18,7 @@ export default function CatalogScreen(){
   const library=useMemo(()=>libraryWorks(state,ctx.live),[state,ctx.live]);
   const libraryRef=useRef(library);libraryRef.current=library;
   const [input,setInput]=useState(""),[query,setQuery]=useState("");
-  const [yearFilter,setYearFilter]=useState(""),[seasonFilter,setSeasonFilter]=useState("all"),[scoreFilter,setScoreFilter]=useState(""),[votesFilter,setVotesFilter]=useState(""),[sort,setSort]=useState<"popularity"|"followers"|"score"|"date"|"alpha">("popularity");
+  const [yearFilter,setYearFilter]=useState(""),[seasonFilter,setSeasonFilter]=useState("all"),[scoreFilter,setScoreFilter]=useState(""),[votesFilter,setVotesFilter]=useState(""),[genreFilter,setGenreFilter]=useState(""),[studioFilter,setStudioFilter]=useState(""),[sort,setSort]=useState<"popularity"|"followers"|"score"|"date"|"alpha">("popularity");
   const [status,setStatus]=useState<CatalogStatus>("all"),[format,setFormat]=useState<CatalogFormat>("ALL");
   const [online,setOnline]=useState(false),[download,setDownload]=useState<DownloadInfo>(),[progress,setProgress]=useState<Progress>(),[downloadError,setDownloadError]=useState("");
   const [policy,setPolicy]=useState(getNetworkMode);
@@ -36,8 +36,11 @@ export default function CatalogScreen(){
     return (!yearFilter || String(w.year ?? w.startDate?.slice(0,4) ?? "") === yearFilter)
       && (seasonFilter==="all" || season===seasonFilter)
       && (!scoreFilter || (w.score ?? -1) >= Number(scoreFilter.replace(",",".")))
-      && (!votesFilter || (w.votes ?? -1) >= Number(votesFilter));
-  }),[rows,yearFilter,seasonFilter,scoreFilter,votesFilter,sort]);
+      && (!votesFilter || (w.votes ?? -1) >= Number(votesFilter))
+      // Género y estudio: si la fuente no los entrega para una obra, no se descarta por suposición.
+      && (!genreFilter || !w.genres || GENRES.find(g=>g.key===genreFilter)?.tags.some(t=>w.genres!.includes(t)) === true)
+      && (!studioFilter.trim() || !w.studios || w.studios.some(x=>x.toLowerCase().includes(studioFilter.trim().toLowerCase())));
+  }),[rows,yearFilter,seasonFilter,scoreFilter,votesFilter,sort,genreFilter,studioFilter]);
   const [showFilters,setShowFilters]=useState(false),[showStorage,setShowStorage]=useState(false);
   const forceRef=useRef(false);
   const importingRef=useRef(false);
@@ -50,7 +53,7 @@ export default function CatalogScreen(){
   useEffect(()=>{
     if(yearFilter&&!/^\d{4}$/.test(yearFilter)){setBusy(false);return;}
     let active=true;
-    const args:Query={q:query,page,format,status,provider:page>1?providerRef.current:undefined,online:online&&policy!=="offline",year:yearFilter,season:seasonFilter,minScore:scoreFilter.replace(",","."),minVotes:votesFilter,order:sort};
+    const args:Query={q:query,page,format,status,provider:page>1?providerRef.current:undefined,online:online&&policy!=="offline",year:yearFilter,season:seasonFilter,minScore:scoreFilter.replace(",","."),minVotes:votesFilter,order:sort,genre:genreFilter||undefined,studio:studioFilter.trim()||undefined};
     const force=forceRef.current;forceRef.current=false;
     setBusy(true);setError("");
     const apply=(p:StoredPage)=>{
@@ -72,7 +75,7 @@ export default function CatalogScreen(){
       catch{if(active)setError("Las fuentes no respondieron. "+(local?"Se conservan los datos guardados.":"Puedes reintentar o descargar el catálogo."));}
     })().catch(()=>{if(active)setError("No fue posible consultar el catálogo.");}).finally(()=>{if(active)setBusy(false);});},250);
     return()=>{active=false;clearTimeout(timer);};
-  },[query,page,format,status,retry,online,download?.revision,yearFilter,seasonFilter,scoreFilter,votesFilter,sort,policy]);
+  },[query,page,format,status,retry,online,download?.revision,yearFilter,seasonFilter,scoreFilter,votesFilter,sort,policy,genreFilter,studioFilter]);
   const reset=(q:string,f:CatalogFormat)=>{setQuery(q);setFormat(f);setPage(1);providerRef.current=undefined;setRetry(n=>n+1);};
   const retryOnline=()=>{forceRef.current=true;setOnline(true);setPage(1);setRetry(n=>n+1);};
   const importCatalog=async()=>{
@@ -87,7 +90,7 @@ export default function CatalogScreen(){
       <TextInput className="rounded-control bg-card text-foreground p-item" accessibilityLabel="Buscar anime por título" value={input} onChangeText={setInput}
         placeholder="Título original, romanizado o inglés" returnKeyType="search" onSubmitEditing={()=>reset(input.trim(),format)}/>
       <Button onPress={()=>reset(input.trim(),format)}>Buscar en el catálogo</Button>
-      <View className="flex-row gap-stack"><Button variant="tinted" onPress={()=>setShowFilters(v=>!v)}>{showFilters?"Ocultar filtros":"Filtros · "+(yearFilter||"Todos los años")}</Button><Button variant="ghost" onPress={()=>router.push("/mejor")}>Lo mejor</Button></View>
+      <View className="flex-row gap-stack"><Button variant="tinted" onPress={()=>setShowFilters(v=>!v)}>{showFilters?"Ocultar filtros":"Filtros · "+([yearFilter,GENRES.find(g=>g.key===genreFilter)?.label,studioFilter.trim()].filter(Boolean).join(" · ")||"Sin filtros")}</Button><Button variant="ghost" onPress={()=>router.push("/mejor")}>Lo mejor</Button></View>
       {showFilters?<View className="gap-stack">
       <View className="flex-row flex-wrap gap-stack">
         {filters.map(f=><Pressable key={f.value} accessibilityRole="button" accessibilityState={{selected:f.value===format}} onPress={()=>reset(query,f.value)} className={f.value===format?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}>
@@ -99,6 +102,12 @@ export default function CatalogScreen(){
         <TextInput className="min-w-[100px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Nota mínima" value={scoreFilter} onChangeText={v=>{setPage(1);setScoreFilter(v);}} placeholder="Nota mínima" keyboardType="decimal-pad" />
         <TextInput className="min-w-[110px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Votos mínimos" value={votesFilter} onChangeText={v=>{setPage(1);setVotesFilter(v);}} placeholder="Votos mínimos" keyboardType="number-pad" />
       </View>
+      <Text className="text-[13px] text-muted-foreground">Género</Text>
+      <View className="flex-row flex-wrap gap-stack">
+        {[{key:"",label:"Todos"},...GENRES].map(g=><Pressable key={g.key||"all"} accessibilityRole="button" accessibilityState={{selected:genreFilter===g.key}} onPress={()=>{setPage(1);setGenreFilter(g.key);}} className={genreFilter===g.key?"min-h-[44px] justify-center rounded-control bg-primary px-3":"min-h-[44px] justify-center rounded-control bg-secondary px-3"}><Text className={genreFilter===g.key?"text-primary-foreground font-bold":"font-semibold"}>{g.label}</Text></Pressable>)}
+      </View>
+      <TextInput className="rounded-control bg-card text-foreground p-item" accessibilityLabel="Filtrar por estudio" value={studioFilter} onChangeText={v=>{setPage(1);setStudioFilter(v);}} placeholder="Estudio (ej. Madhouse)" autoCapitalize="none" />
+      <Text className="text-[13px] text-muted-foreground">Ordenar por</Text>
       <View className="flex-row flex-wrap gap-stack">
         {([["popularity","Votantes"],["followers","Seguidores"],["score","Nota"],["date","Fecha"],["alpha","A–Z"]] as const).map(([value,label])=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:sort===value}} onPress={()=>{setPage(1);setSort(value);}} className={sort===value?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}><Text className={sort===value?"text-primary-foreground":"text-foreground"}>{label}</Text></Pressable>)}
       </View>

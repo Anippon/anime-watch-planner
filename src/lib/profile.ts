@@ -4,18 +4,18 @@ import { names } from "./names";
 import { aniQuery, JIKAN, publicJson, positiveId } from "./public-api";
 import { crossIds, formatMal, statusMal, type MalAnime } from "./catalog";
 
-type Person = { id: number; name: { full: string; native?: string }; image?: { medium?: string; large?: string }; siteUrl?: string; description?: string };
+type Person = { id: number; name: { full: string; native?: string | undefined }; image?: { medium?: string | undefined; large?: string | undefined } | undefined | undefined; siteUrl?: string | undefined; description?: string | undefined };
 type Staff = { role: string; node: Person };
 type Pair = { node: Person; voiceActors: Person[]; role: string };
 type Link = { site: string; url: string };
 type Media = {
-  id: number; idMal?: number; provider?: string; imageQualityChecked?: boolean; title: { native?: string; romaji?: string; english?: string };
-  synonyms?: string[]; description?: string; hashtag?: string; countryOfOrigin?: string;
-  format?: string; duration?: number; episodes?: number; source?: string; status?: string;
-  seasonYear?: number; genres?: string[]; averageScore?: number; popularity?: number;
-  studios?: { nodes: { name: string }[] }; externalLinks?: Link[];
-  staff?: { edges: Staff[]; pageInfo: { hasNextPage: boolean } };
-  characters?: { edges: Pair[]; pageInfo: { hasNextPage: boolean } };
+  id: number; idMal?: number | undefined; provider?: string | undefined; imageQualityChecked?: boolean | undefined; title: { native?: string | undefined; romaji?: string | undefined; english?: string | undefined };
+  synonyms?: string[] | undefined; description?: string | undefined; hashtag?: string | undefined; countryOfOrigin?: string | undefined;
+  format?: string | undefined; duration?: number | undefined; episodes?: number | undefined; source?: string | undefined; status?: string | undefined;
+  seasonYear?: number | undefined; genres?: string[] | undefined; averageScore?: number | undefined; popularity?: number | undefined;
+  studios?: { nodes: { name: string }[] } | undefined; externalLinks?: Link[] | undefined;
+  staff?: { edges: Staff[]; pageInfo: { hasNextPage: boolean } } | undefined;
+  characters?: { edges: Pair[]; pageInfo: { hasNextPage: boolean } } | undefined;
 };
 
 const person = "id name{full native} image{large medium} siteUrl";
@@ -106,7 +106,7 @@ async function aniProfile(s:Series,cast:number,crew:number,section:Section):Prom
     const d = await gql<{Page:{media:Media[]}}>(`query($q:String!){Page(perPage:8){media(search:$q,type:ANIME,isAdult:false){id title{native romaji english} synonyms}}}`, {q:s.title});
     const possible = (d.Page?.media??[]).filter(m => [...Object.values(m.title), ...(m.synonyms ?? [])].some(t => t && norm(t) === norm(s.title)));
     if (possible.length !== 1) throw new Error("No hay coincidencia única para esta temporada.");
-    id = possible[0].id;
+    id = possible[0]!.id;
   }
   const useCast=section==="all"||section==="cast",useCrew=section==="all"||section==="staff";
   const q=`query($id:Int,$mal:Int${useCast?",$cast:Int!":""}${useCrew?",$crew:Int!":""}){Media(id:$id,idMal:$mal,type:ANIME){${section==="cast"||section==="staff"?"id idMal title{romaji} status":core} ${useCast?castFields:""} ${useCrew?staffFields:""}}}`;
@@ -121,7 +121,7 @@ async function kitsuProfile(s:Series):Promise<Media>{
   const r=await request<{data:{id:string;attributes:{canonicalTitle?:string;titles?:Record<string,string>;synopsis?:string;description?:string;episodeCount?:number;episodeLength?:number;startDate?:string;subtype?:string;status?:string}}}>("https://kitsu.app/api/edge/anime/"+ids.kitsu,{headers:{Accept:"application/vnd.api+json"}});
   if(Number(r.data?.id)!==ids.kitsu)throw new Error("Kitsu no coincide");
   const a=r.data.attributes;
-  return {id:ids.anilist??s.anilistId??0,idMal:ids.myanimelist??s.malId??undefined,provider:"Kitsu",title:{romaji:a.titles?.en_jp??a.canonicalTitle??s.title,english:a.titles?.en,native:a.titles?.ja_jp},
+  return {id:ids.anilist??s.anilistId??0,idMal:ids.myanimelist??s.malId??undefined,provider:"Kitsu",title:{romaji:a.titles?.["en_jp"]??a.canonicalTitle??s.title,english:a.titles?.["en"],native:a.titles?.["ja_jp"]},
     description:a.synopsis??a.description,episodes:a.episodeCount,duration:a.episodeLength,format:formatMal(a.subtype)??undefined,
     status:a.status==="finished"?"FINISHED":a.status==="current"?"RELEASING":undefined,seasonYear:Number(a.startDate?.slice(0,4))||undefined};
 }

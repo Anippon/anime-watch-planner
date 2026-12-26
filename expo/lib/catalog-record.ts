@@ -20,7 +20,8 @@ export function offlineWork(raw:unknown):Work|null {
   const year=(r.animeSeason as {year?:number}|undefined)?.year;
   const season=(r.animeSeason as {season?:string}|undefined)?.season;
   const aliases=Array.isArray(r.synonyms)?r.synonyms.filter((x):x is string=>typeof x==="string"&&!!x.trim()):[];
-  return {malId:mals[0]??null,anilistId:anis[0]??null,title:r.title,aliases,
+  const names=(v:unknown,max:number)=>Array.isArray(v)?[...new Set(v.filter((x):x is string=>typeof x==="string"&&!!x.trim()).map(x=>x.trim().toLowerCase()))].slice(0,max):[];
+  return {malId:mals[0]??null,anilistId:anis[0]??null,title:r.title,aliases,genres:names(tags,60),studios:names(r.studios,8),
     cover:typeof r.picture==="string"&&/^https:\/\//i.test(r.picture)?r.picture:null,
     format,episodes:typeof r.episodes==="number"&&Number.isInteger(r.episodes)&&r.episodes>0?r.episodes:null,
     status,startDate:null,season:typeof season==="string"&&["WINTER","SPRING","SUMMER","FALL"].includes(season.toUpperCase())?season.toUpperCase():null,year:typeof year==="number"&&Number.isInteger(year)&&year>1900?year:undefined,source:"Anime Offline Database"};

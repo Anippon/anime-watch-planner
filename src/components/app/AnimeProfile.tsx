@@ -13,7 +13,7 @@ const Label=({children}:Child)=><p className="text-xs font-medium text-muted-for
 const Copy=({children}:Child)=><p className="whitespace-pre-line text-sm leading-relaxed">{children}</p>;
 const Pill=({label,tap,active}:Action)=><button type="button" aria-pressed={!!active} onClick={tap} className={"rounded-full px-3 py-2 text-xs font-semibold "+(active?"bg-primary text-primary-foreground":"bg-secondary text-secondary-foreground")}>{label}</button>;
 const Link=({label,url}:{label:string;url:string})=>/^https?:\/\//i.test(url)?<a href={url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-primary underline">{label} ↗</a>:null;
-const Portrait=({label,src}:{label:string;src?:string})=>src?<img className="aspect-[4/5] w-full rounded-xl object-cover object-top" loading="lazy" alt={label} src={src}/>:<Copy>Sin foto</Copy>;
+const Portrait=({label,src}:{label:string;src?:string|undefined})=>src?<img className="aspect-[4/5] w-full rounded-xl object-cover object-top" loading="lazy" alt={label} src={src}/>:<Copy>Sin foto</Copy>;
 type Media = Awaited<ReturnType<typeof profile>>;
 type Member = NonNullable<Media["staff"]>["edges"][number]["node"];
 type Credit = NonNullable<Media["staff"]>["edges"][number];
@@ -44,7 +44,7 @@ function Crew({ rows }: { rows: Credit[] }) {
   ))}</Stack>;
 }
 
-function Aired({ id, staff, more, done }: { done:boolean; id:number; staff:Credit[]; more?:()=>void }) {
+function Aired({ id, staff, more, done }: { done:boolean; id:number; staff:Credit[]; more?:(()=>void)|undefined }) {
   const [page, setPage] = useState(1);
   const [list, setList] = useState<Awaited<ReturnType<typeof episodes>>>();
   const [ep, select] = useState<number>();
@@ -104,7 +104,7 @@ function Aired({ id, staff, more, done }: { done:boolean; id:number; staff:Credi
   </Stack>;
 }
 
-export function AnimeProfile(props: { s: Series; fallbackMal?: number|null; hasSynopsis?: boolean; season?:number; choose?:(index:number)=>void }) {
+export function AnimeProfile(props: { s: Series; fallbackMal?: number|null|undefined; hasSynopsis?: boolean|undefined; season?:number|undefined; choose?:((index:number)=>void)|undefined }) {
   const [manual, setManual] = useState(0);
   const parts = seasons(props.s);
   if (parts.length < 2 || !parts.some(x=>x.anilistId || x.malId)) return <ProfileContent {...props}/>;
@@ -119,7 +119,7 @@ export function AnimeProfile(props: { s: Series; fallbackMal?: number|null; hasS
   </Stack>;
 }
 
-function ProfileContent({ s, fallbackMal, hasSynopsis }: { s: Series; fallbackMal?:number|null; hasSynopsis?:boolean }) {
+function ProfileContent({ s, fallbackMal, hasSynopsis }: { s: Series; fallbackMal?:number|null|undefined; hasSynopsis?:boolean|undefined }) {
   const [tab, show] = useState("Ficha");
   const [m, setMedia] = useState<Media>();
   const [staff, setStaff] = useState<Credit[]>([]);

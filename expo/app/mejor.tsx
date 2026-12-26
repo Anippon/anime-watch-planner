@@ -103,7 +103,7 @@ export default function BestScreen() {
         {!busy && mode === "personal" && !list.length ? <Text className="text-muted-foreground">Aún no has valorado series.</Text> : null}
         {!busy && mode === "discover" && !list.length ? <Text className="text-muted-foreground">No hay coincidencias sin agregar en este filtro.</Text> : null}
       </View>}
-      ListFooterComponent={mode!=="personal"&&more&&!busy&&!error?<Button variant="tinted" onPress={()=>setPage(n=>n+1)}>Cargar más</Button>:null}
+      ListFooterComponent={mode!=="personal"&&more&&!busy&&!error?<Button variant="tinted" onPress={()=>setPage(n=>n+1)}>Cargar más</Button>:undefined}
       renderItem={({ item }: { item: any }) => {
         if (mode === "personal") {
           const s = item.series;

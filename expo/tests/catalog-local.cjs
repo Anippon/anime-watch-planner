@@ -49,3 +49,15 @@ const start=performance.now();
 const rows=query({year:'2017',season:'SPRING',order:'alpha'});
 assert.equal(rows.length,21);
 console.log('PASS: 10 assertions + 31,000 synthetic entries; query '+Math.round(performance.now()-start)+'ms on local host, not Android');
+// Género y estudio se filtran en SQL antes de paginar; una obra sin esos datos no coincide.
+{
+ const w={malId:900,anilistId:9900,year:2011,season:'FALL',title:'Genre Work',format:'TV',status:'FINISHED',cover:null,startDate:null,genres:['action','science fiction'],studios:['madhouse'],source:'Anime Offline Database'};
+ put.run('rev','mal-900',900,9900,'genre work','genre work','TV','FINISHED',JSON.stringify(w));
+ assert.deepEqual(query({genre:'sci-fi'}).map(x=>x.malId),[900]);
+ assert.deepEqual(query({genre:'action',studio:'MadHouse'}).map(x=>x.malId),[900]);
+ assert.deepEqual(query({genre:'romance',q:'genre work'}),[]);
+ assert.deepEqual(query({studio:'bones',q:'genre work'}),[]);
+ const parsed=offlineWork({title:'X',sources:['https://myanimelist.net/anime/77'],tags:['Action','Comedy'],studios:['Bones'],type:'TV',status:'FINISHED'});
+ assert.deepEqual(parsed.genres,['action','comedy']);assert.deepEqual(parsed.studios,['bones']);
+ console.log('PASS genre/studio');
+}

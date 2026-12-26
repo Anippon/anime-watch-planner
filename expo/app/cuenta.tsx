@@ -1,6 +1,9 @@
 import * as WebBrowser from "expo-web-browser";
+import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
-import { Alert, Linking, Pressable, ScrollView, Share, TextInput, useWindowDimensions, View } from "react-native";
+import { symbolProps } from "@/lib/symbols";
+import { useThemeColors } from "@/lib/theme";
+import { Alert, Pressable, ScrollView, Share, TextInput, useWindowDimensions, View } from "react-native";
 
 import { authMessage } from "@/components/app/Welcome";
 import { Stepper } from "@/components/native";
@@ -27,6 +30,7 @@ export default function AccountScreen() {
   const session = useLovableSession();
   const { state, ctx, today, mode, update, refresh, busy, syncError, pending, diskError, offline } = useStore();
   const win = useWindowDimensions();
+  const colors = useThemeColors();
   const connectivity = useConnectivity();
   const notifications = useNotificationPermission();
   const [health,setHealth]=useState(providerHealth);
@@ -229,7 +233,7 @@ export default function AccountScreen() {
           const checked=selected.includes(item.id),pick=item.severity!=="info";
           return <View key={item.id} className="gap-inline rounded-control bg-secondary p-item">
             <Pressable accessibilityRole="checkbox" accessibilityState={{checked,disabled:!pick}} disabled={!pick} onPress={()=>setSelected(old=>checked?old.filter(id=>id!==item.id):[...old,item.id])} className="min-h-[44px] flex-row items-center gap-stack active:opacity-70">
-              {pick?<View className={checked?"h-[24px] w-[24px] items-center justify-center rounded-md bg-primary":"h-[24px] w-[24px] rounded-md border-2 border-border"}>{checked?<Text className="text-[15px] font-extrabold text-primary-foreground">✓</Text>:null}</View>:null}
+              {pick?<View className={checked?"h-[24px] w-[24px] items-center justify-center rounded-md bg-primary":"h-[24px] w-[24px] rounded-md border-2 border-border"}>{checked?<SymbolView {...symbolProps("checkmark")} size={16} tintColor={colors.primaryForeground} />:null}</View>:null}
               <View className="flex-1">
                 <Text className="font-bold">{item.severity==="error"?"Error":item.severity==="warning"?"Aviso":"Información"} · {item.title}</Text>
                 <Text>{item.detail}</Text>

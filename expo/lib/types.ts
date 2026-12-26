@@ -72,7 +72,7 @@ export type FilmType = "anime" | "ova" | "live" | "ona" | "special";
 /** Película u OVA para la franja de los viernes. */
 export interface Film {
   seenEpisodes?: number[];
-  afterId?: string | null;
+  afterId?: string | null | undefined;
   anilistId?: number | null;
   malId?: number | null;
   episodes?: number | null;
@@ -104,7 +104,7 @@ export interface Settings {
 
 export interface RatingValue {
   score: number;
-  note?: string;
+  note?: string | undefined;
   updatedAt: number;
   categories?: Record<string, number>;
 }
@@ -192,7 +192,7 @@ export interface MalInfo {
   tracks?: Theme[];
   failed?: string[];
   checkedAt?: number;
-  animeThemesAt?: number;
+  animeThemesAt?: number | undefined;
   members: number | null;
   score: number | null;
   openings: string[];

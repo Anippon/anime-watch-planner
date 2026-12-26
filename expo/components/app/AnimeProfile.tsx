@@ -64,6 +64,7 @@ function Crew({ rows }: { rows: Credit[] }) {
 
 function Aired({ id, staff, more, done, workId, ratings, onRate }: { done:boolean; id:number; staff:Credit[]; more?:()=>void; workId?:string; ratings?:UserState["ratings"]; onRate?:(episode:number,score:number)=>void }) {
   const [page, setPage] = useState(1);
+  const [grid, setGrid] = useState<"mal"|"mine">("mal");
   const [list, setList] = useState<Awaited<ReturnType<typeof episodes>>>();
   const [ep, select] = useState<number>();
   const [detail, setDetail] = useState<Episode>();
@@ -120,6 +121,28 @@ function Aired({ id, staff, more, done, workId, ratings, onRate }: { done:boolea
         {page + 1 < list.last ? <Pill label="Más recientes" tap={()=>setPage(list.last)} /> : null}
       </Row>
       {!list.items.length ? <Copy>Sin emisiones con fecha confirmada en esta página.</Copy> : null}
+      {list.items.length ? <Card>
+        <Title>Cuadrícula de notas por episodio</Title>
+        <Row>
+          <Pill label="Público · MAL" active={grid==="mal"} tap={()=>setGrid("mal")} />
+          <Pill label="Mis notas" active={grid==="mine"} tap={()=>setGrid("mine")} />
+        </Row>
+        <View style={{flexDirection:"row",flexWrap:"wrap",gap:6}}>
+          {[...list.items].sort((a,b)=>a.mal_id-b.mal_id).map(e=>{
+            const mine=workId?ratings?.[episodeRatingKey(workId,e.mal_id)]?.score:undefined;
+            // MAL publica la encuesta de cada episodio en escala 1–5; el color usa su equivalente sobre 10.
+            const shown=grid==="mal"?(e.score?e.score:undefined):mine;
+            const ten=grid==="mal"?(e.score?e.score*2:undefined):mine;
+            return <Pressable key={e.mal_id} accessibilityRole="button" accessibilityLabel={`Episodio ${e.mal_id}: ${shown!=null?"nota "+shown:"sin nota"}`} onPress={()=>select(e.mal_id)}
+              style={{width:48,height:48,borderRadius:10,alignItems:"center",justifyContent:"center",backgroundColor:scoreColor(ten)}}>
+              <Text className="text-[13px] font-extrabold text-white dark:text-white">{e.mal_id}</Text>
+              <Text className="text-[11px] font-semibold text-white dark:text-white">{shown!=null?shown:"—"}</Text>
+            </Pressable>;
+          })}
+        </View>
+        <Label>{grid==="mal"?"Fuente: encuesta de cada episodio en MyAnimeList (escala 1–5), vía Jikan. Es la opinión de quienes votaron ese episodio, distinta de la nota global de la obra. Gris: sin votos publicados.":"Tus notas personales (0–10). Gris: aún sin valorar."}</Label>
+        {grid==="mal"?<Link label="Ver votos en MyAnimeList" url={`https://myanimelist.net/anime/${id}/_/episode`}/>:null}
+      </Card> : null}
       {list.items.map(e=><Card key={e.mal_id} style={{ borderLeftWidth: ratings?.[workId ? episodeRatingKey(workId, e.mal_id) : ""]?.score ? 4 : 0, borderLeftColor: scoreColor(ratings?.[workId ? episodeRatingKey(workId, e.mal_id) : ""]?.score) }}>
         <Label>{[e.aired?.slice(0,10) || "Fecha sin confirmar", e.score && "MAL " + e.score, e.filler && "Relleno", e.recap && "Resumen"].filter(Boolean).join(" · ")}</Label>
         <Title>{e.mal_id} · {e.title || e.title_japanese || "Sin título"}</Title>

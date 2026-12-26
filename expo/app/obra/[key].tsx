@@ -7,7 +7,9 @@ import { useLocalSearchParams,useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { catalogWork, cachedAiringWork, catalogRelations, crossIds, fromWorkKey, workKey, editorialSynopsis, relationLabel, findCatalogWork, addCatalogWork, type Work, type WorkRelation } from "@/lib/catalog";
 import { savedWork,rememberWorks } from "@/lib/local-catalog";
-import { blankSeries } from "@/lib/season";
+import { blankSeries, place } from "@/lib/season";
+import { useToast } from "@/components/ui/Toast";
+import { DAY_NAMES } from "@/lib/schedule";
 import { useStore } from "@/lib/app-store";
 import { Cover } from "@/components/app/parts";
 import { AnimeProfile } from "@/components/app/AnimeProfile";
@@ -18,7 +20,8 @@ import { youtubeSearch } from "@/lib/schedule";
 
 export default function WorkScreen(){
   const params=useLocalSearchParams<{key:string;title?:string}>(),router=useRouter(),insets=useSafeAreaInsets();
-  const ids=useMemo(()=>fromWorkKey(params.key??""),[params.key]),{state,update,ctx,loadTracks,rate}=useStore();
+  const ids=useMemo(()=>fromWorkKey(params.key??""),[params.key]),{state,update,ctx,today,loadTracks,rate}=useStore();
+  const toast=useToast();
   const [work,setWork]=useState<Work>(),[error,setError]=useState(""),[attempt,setAttempt]=useState(0);
   const [relations,setRelations]=useState<WorkRelation[]>([]),[relState,setRelState]=useState<"idle"|"loading"|"ready"|"error">("idle");
   const [musicBusy,setMusicBusy]=useState(false),[musicError,setMusicError]=useState(false);
@@ -66,6 +69,17 @@ export default function WorkScreen(){
     <Text>{error||"Consultando ficha…"}</Text>
     {error?<Button onPress={()=>setAttempt(n=>n+1)}>Reintentar</Button>:null}
   </View>;
+  // Agrega la obra y le busca días según los cupos; si no hay cupo libre queda en la banca. Siempre se puede deshacer.
+  const addToCalendar=()=>{
+    if(!state)return;
+    const added=addCatalogWork(state,work);
+    const id=workKey(work);
+    const mine=added.series.find(x=>x.id===id);
+    if(!mine)return;
+    const placed=place(added,mine,today,ctx);
+    update(st=>{const next=addCatalogWork(st,work);return {...next,series:next.series.map(x=>x.id===id?place(next,x,today,ctx):x)};});
+    toast.show({message:placed.status==="plan"?`En calendario: ${placed.days.map(d=>DAY_NAMES[d]).join(", ")}`:"No hay cupo libre: quedó en la banca",action:{label:"Deshacer",onPress:()=>update(st=>({...st,series:st.series.filter(x=>x.id!==id)}))}});
+  };
   const existing=state?findCatalogWork(state,work):undefined;
   const isFilm=["MOVIE","OVA","ONA","SPECIAL","TV_SPECIAL"].includes(work.format??"");
   // A downloaded snapshot is not proof of an upcoming movie's exact release day.
@@ -85,7 +99,10 @@ export default function WorkScreen(){
     <ArtworkGallery uris={work.cover ? [work.cover] : []} title={work.title} />
     {work.status!=="FINISHED"?<Button variant="tinted" onPress={()=>setAttempt(n=>n+1)}>{lastAiringCheck?"Actualizar ficha y emisión":"Consultar de nuevo la emisión"}</Button>:null}
     {existing?<Button onPress={()=>router.push({pathname:"/serie/[id]",params:{id:existing.id}})}>Abrir mi ficha</Button>:
-      state?needsRelease?<Text className="text-muted-foreground">Confirma la fecha de estreno antes de añadir esta obra a los viernes.</Text>:<Button onPress={()=>update(st=>addCatalogWork(st,work))}>{isFilm?"Añadir a la rotación de viernes":"Añadir a la banca"}</Button>:null}
+      state?needsRelease?<Text className="text-muted-foreground">Confirma la fecha de estreno antes de añadir esta obra a los viernes.</Text>:<View className="gap-stack">
+        {!isFilm?<Button onPress={addToCalendar}>Añadir al calendario</Button>:null}
+        <Button variant={isFilm?"default":"tinted"} onPress={()=>update(st=>addCatalogWork(st,work))}>{isFilm?"Añadir a la rotación de viernes":"Añadir a la banca"}</Button>
+      </View>:null}
     {state ? <RatingPanel state={state} target="series" id={workKey(work)} onRate={(category, score) => rate("series", workKey(work), score, category)} /> : null}
     {editorialSynopsis(work.malId)||work.synopsis?<View className="gap-inline">
       <Text className="font-bold">Sinopsis{editorialSynopsis(work.malId)?" · resumen en español":" · texto original de "+work.source}</Text>

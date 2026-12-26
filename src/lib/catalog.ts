@@ -26,9 +26,9 @@ export type CatalogStatus = "all" | "airing" | "upcoming";
 export type CatalogFormat = "ALL" | "TV" | "MOVIE" | "OVA" | "ONA" | "SPECIAL";
 export type WorkIds = { malId: number | null; anilistId: number | null };
 export type Work = WorkIds & {
-  title: string; romaji?: string; cover: string | null; format: string | null;
+  title: string; romaji?: string | undefined; cover: string | null; format: string | null;
   episodes: number | null; status: string; startDate: string | null;
-  synopsis?: string; nextAiring?: {episode:number; at:number}; source:Provider;
+  synopsis?: string | undefined; nextAiring?: {episode:number; at:number} | undefined; source:Provider;
 };
 export type WorkRelation = { relation:string; work:Work };
 type Page = { rows:Work[]; page:number; more:boolean; provider:Provider };

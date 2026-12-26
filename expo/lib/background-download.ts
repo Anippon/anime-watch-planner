@@ -127,7 +127,7 @@ async function run(state: UserState, live: Record<number, LiveInfo>): Promise<Ba
   let lastWrite = 0;
   try {
     // La función comprueba la edición publicada y sale sin descargar si ya está vigente.
-    if(!catalog||catalog.formatVersion!==2||Date.now()-checkedAt>=86400000){
+    if(!catalog||catalog.formatVersion!==3||Date.now()-checkedAt>=86400000){
     catalog = await downloadOfflineCatalog((p) => {
       current = { ...current, ...progressMessage(p) };
       if (Date.now() - lastWrite > 500 || p.stage !== "importing") {
