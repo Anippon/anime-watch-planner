@@ -1,4 +1,5 @@
-import type { LiveCtx, Series, UserState } from "./types";
+import type { LiveCtx } from "./schedule";
+import type { Series, UserState } from "./types";
 import { pendingItems } from "./schedule";
 
 export const RATING_CATEGORIES = [
@@ -107,3 +108,4 @@ export function catchUpItems(state: UserState, today: string, ctx: LiveCtx): Cat
     })
     .sort((a, b) => b.overdue - a.overdue);
 }
+

@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { getNetworkMode, networkReady, subscribeNetworkMode } from "@/lib/network-policy";
+import { savedPoster } from "@/lib/disk";
 import { Image } from "expo-image";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
@@ -7,6 +9,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Text } from "@/components/ui/Text";
 
 export function ImageViewer({uri,label,open,onClose}:{uri:string;label:string;open:boolean;onClose:()=>void}){
+  const [networkMode,setNetworkMode]=useState(getNetworkMode);
+  useEffect(()=>{void networkReady().then(()=>setNetworkMode(getNetworkMode()));return subscribeNetworkMode(()=>setNetworkMode(getNetworkMode()));},[]);
+  const localUri=uri?savedPoster(uri):uri;
+  const blocked=networkMode==="offline"&&/^https?:\/\//i.test(localUri);
   const [zoom,setZoom]=useState(1);
   const [failed,setFailed]=useState(false);
   const [attempt,setAttempt]=useState(0);
@@ -45,12 +51,12 @@ export function ImageViewer({uri,label,open,onClose}:{uri:string;label:string;op
         {control(Math.round(zoom*100)+"%",()=>setZoomLevel(1))}
         {control("+",()=>setZoomLevel(zoom+0.5),zoom===4)}
       </View>
-      {failed?<View style={{flex:1,justifyContent:"center",alignItems:"center"}}><Text style={{color:"#fff"}}>No se pudo cargar la imagen.</Text>{control("Reintentar",()=>{setFailed(false);setAttempt(v=>v+1);})}</View>:
+      {blocked?<View style={{flex:1,justifyContent:"center",alignItems:"center"}}><Text style={{color:"#fff"}}>Imagen aún no guardada. Activa la conexión para consultarla.</Text></View>:failed?<View style={{flex:1,justifyContent:"center",alignItems:"center"}}><Text style={{color:"#fff"}}>No se pudo cargar la imagen.</Text>{control("Reintentar",()=>{setFailed(false);setAttempt(v=>v+1);})}</View>:
       <ScrollView style={{flex:1}} horizontal scrollEnabled={zoom>1}>
         <ScrollView scrollEnabled={zoom>1} nestedScrollEnabled style={{width:imageWidth}} contentContainerStyle={{minHeight:imageHeight,justifyContent:"center"}}>
           <GestureDetector gesture={pinch}>
             <Animated.View style={[{width:imageWidth,height:imageHeight},pinchStyle]}>
-              <Image key={attempt} accessibilityLabel={label} cachePolicy="memory-disk" source={{uri}} contentFit="contain" onError={()=>setFailed(true)} style={{width:"100%",height:"100%"}}/>
+              <Image key={attempt} accessibilityLabel={label} cachePolicy="memory-disk" source={{uri:localUri}} contentFit="contain" onError={()=>setFailed(true)} style={{width:"100%",height:"100%"}}/>
             </Animated.View>
           </GestureDetector>
         </ScrollView>
@@ -59,3 +65,4 @@ export function ImageViewer({uri,label,open,onClose}:{uri:string;label:string;op
     </SafeAreaView>
   </Modal>;
 }
+

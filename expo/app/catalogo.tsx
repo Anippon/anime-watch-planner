@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { workKey,type CatalogFormat,type CatalogStatus,type Provider,type Work } from "@/lib/catalog";
 import { downloadInfo,freshPage,libraryPage,libraryWorks,onlinePage,storedPage,type DownloadInfo,type Query,type StoredPage } from "@/lib/local-catalog";
 import { downloadOfflineCatalog,OFFLINE_SOURCE,type Progress } from "@/lib/offline-download";
+import { getNetworkMode, networkReady, subscribeNetworkMode } from "@/lib/network-policy";
 import { cacheDatabase } from "@/lib/cache-db";
 
 const filters:{label:string;value:CatalogFormat}[]=[{label:"Todas",value:"ALL"},{label:"Series",value:"TV"},{label:"Películas",value:"MOVIE"},{label:"OVA",value:"OVA"},{label:"ONA",value:"ONA"},{label:"Especiales",value:"SPECIAL"}];
@@ -20,6 +21,8 @@ export default function CatalogScreen(){
   const [yearFilter,setYearFilter]=useState(""),[seasonFilter,setSeasonFilter]=useState("all"),[scoreFilter,setScoreFilter]=useState(""),[votesFilter,setVotesFilter]=useState(""),[sort,setSort]=useState<"popularity"|"followers"|"score"|"date"|"alpha">("popularity");
   const [status,setStatus]=useState<CatalogStatus>("all"),[format,setFormat]=useState<CatalogFormat>("ALL");
   const [online,setOnline]=useState(false),[download,setDownload]=useState<DownloadInfo>(),[progress,setProgress]=useState<Progress>(),[downloadError,setDownloadError]=useState("");
+  const [policy,setPolicy]=useState(getNetworkMode);
+  useEffect(()=>{void networkReady().then(()=>{setPolicy(getNetworkMode());if(getNetworkMode()==="online")setOnline(true);});return subscribeNetworkMode(()=>{setPolicy(getNetworkMode());setOnline(getNetworkMode()==="online");setPage(1);});},[]);
   const [sqlite,setSqlite]=useState<boolean>();
   const [page,setPage]=useState(1),[retry,setRetry]=useState(0);
   const [rows,setRows]=useState<Work[]>(()=>libraryPage(library,{q:"",page:1,format:"ALL",status:"all"}).rows);
@@ -29,16 +32,11 @@ export default function CatalogScreen(){
   const [busy,setBusy]=useState(true),[error,setError]=useState("");
   const visibleRows=useMemo(()=>rows.filter(w=>{
     const month=w.startDate?Number(w.startDate.slice(5,7)):0;
-    const season=w.season?.toUpperCase() ?? (month>=1&&month<=3?"WINTER":month>=4&&month<=6?"SPRING":month>=7&&month<=9?"SUMMER":month>=10?"FALL":"");
+    const season=(w.season && w.season!=="UNDEFINED"?w.season.toUpperCase():undefined) ?? (month>=1&&month<=3?"WINTER":month>=4&&month<=6?"SPRING":month>=7&&month<=9?"SUMMER":month>=10?"FALL":"");
     return (!yearFilter || String(w.year ?? w.startDate?.slice(0,4) ?? "") === yearFilter)
       && (seasonFilter==="all" || season===seasonFilter)
-      && (!scoreFilter || (w.score ?? -1) >= Number(scoreFilter))
+      && (!scoreFilter || (w.score ?? -1) >= Number(scoreFilter.replace(",",".")))
       && (!votesFilter || (w.votes ?? -1) >= Number(votesFilter));
-  }).sort((a,b)=>{
-    if(sort==="score") return (b.score??-1)-(a.score??-1) || (b.votes??-1)-(a.votes??-1);
-    if(sort==="date") return String(b.startDate??"").localeCompare(String(a.startDate??""));
-    if(sort==="alpha") return String(a.romaji??a.title).localeCompare(String(b.romaji??b.title),"es");
-    return sort==="followers"?(b.popularity??-1)-(a.popularity??-1):(b.votes??-1)-(a.votes??-1);
   }),[rows,yearFilter,seasonFilter,scoreFilter,votesFilter,sort]);
   const [showFilters,setShowFilters]=useState(false),[showStorage,setShowStorage]=useState(false);
   const forceRef=useRef(false);
@@ -52,7 +50,7 @@ export default function CatalogScreen(){
   useEffect(()=>{
     if(yearFilter&&!/^\d{4}$/.test(yearFilter)){setBusy(false);return;}
     let active=true;
-    const args:Query={q:query,page,format,status,provider:page>1?providerRef.current:undefined,online,year:yearFilter,season:seasonFilter,minScore:scoreFilter,minVotes:votesFilter,order:sort==="score"||sort==="popularity"||sort==="followers"?sort:undefined};
+    const args:Query={q:query,page,format,status,provider:page>1?providerRef.current:undefined,online:online&&policy!=="offline",year:yearFilter,season:seasonFilter,minScore:scoreFilter.replace(",","."),minVotes:votesFilter,order:sort};
     const force=forceRef.current;forceRef.current=false;
     setBusy(true);setError("");
     const apply=(p:StoredPage)=>{
@@ -64,16 +62,17 @@ export default function CatalogScreen(){
       const seed=libraryPage(libraryRef.current,args);
       apply(seed);
     }
-    void (async()=>{
+    const timer=setTimeout(()=>{void (async()=>{
       const local=await storedPage(args);
       if(!active)return;
       if(local)apply(local);
+      if(policy==="offline")return;
       if(!force&&((local?.origin==="offline"&&!online)||(local?.origin==="saved"&&freshPage(local,args))))return;
       try{apply(await onlinePage(args));}
       catch{if(active)setError("Las fuentes no respondieron. "+(local?"Se conservan los datos guardados.":"Puedes reintentar o descargar el catálogo."));}
-    })().catch(()=>{if(active)setError("No fue posible consultar el catálogo.");}).finally(()=>{if(active)setBusy(false);});
-    return()=>{active=false;};
-  },[query,page,format,status,retry,online,download?.revision,yearFilter,seasonFilter,scoreFilter,votesFilter,sort]);
+    })().catch(()=>{if(active)setError("No fue posible consultar el catálogo.");}).finally(()=>{if(active)setBusy(false);});},250);
+    return()=>{active=false;clearTimeout(timer);};
+  },[query,page,format,status,retry,online,download?.revision,yearFilter,seasonFilter,scoreFilter,votesFilter,sort,policy]);
   const reset=(q:string,f:CatalogFormat)=>{setQuery(q);setFormat(f);setPage(1);providerRef.current=undefined;setRetry(n=>n+1);};
   const retryOnline=()=>{forceRef.current=true;setOnline(true);setPage(1);setRetry(n=>n+1);};
   const importCatalog=async()=>{
@@ -113,10 +112,10 @@ export default function CatalogScreen(){
             onPress={()=>{setStatus(f.value);setOnline(f.value!=="all");setPage(1);providerRef.current=undefined;setRetry(n=>n+1);}}><Text className={status===f.value?"text-primary-foreground":"text-foreground"}>{f.label}</Text></Pressable>)}
       </View>
       </View>:null}
-      <Text className="text-muted-foreground text-xs">{origin==="offline"?"Datos locales · las notas pueden faltar":origin==="saved"?"Datos guardados":provider??"Mi biblioteca"}</Text>
+      <Text className="text-muted-foreground text-xs">{origin==="offline"?"Datos locales · notas conocidas, sin completar toda la base":origin==="saved"?"Datos guardados":provider??"Mi biblioteca"}</Text>
       <Button variant="ghost" onPress={()=>setShowStorage(v=>!v)}>{showStorage?"Ocultar fuentes":"Fuentes y almacenamiento"}</Button>
       {showStorage?<View className="gap-inline">
-        {sqlite?<Button variant="tinted" disabled={!!progress} onPress={()=>void importCatalog()}>{progress?(progress.stage==="checking"?"Comprobando edición…":progress.stage==="downloading"?"Descargando catálogo…":`Importando ${progress.count??0} · ${progress.percent??0}%`):download?`Actualizar catálogo local (${download.count.toLocaleString("es-CL")} obras)`:"Descargar catálogo histórico (~62 MB)"}</Button>:null}
+        {sqlite?<Button variant="tinted" disabled={!!progress||policy==="offline"} onPress={()=>void importCatalog()}>{progress?(progress.stage==="checking"?"Comprobando edición…":progress.stage==="downloading"?"Descargando catálogo…":`Importando ${progress.count??0} · ${progress.percent??0}%`):download?`Actualizar catálogo local (${download.count.toLocaleString("es-CL")} obras)`:"Descargar catálogo histórico (~62 MB)"}</Button>:null}
         {sqlite===false?<Text className="text-muted-foreground text-xs">Para descargar el catálogo se necesita la compilación móvil con SQLite.</Text>:null}
         {downloadError?<Text accessibilityRole="alert" className="text-destructive">{downloadError} Puedes volver a intentar la descarga.</Text>:null}
         {download&&Number.isFinite(download.downloadedAt)?<Text className="text-muted-foreground text-xs">Última descarga del catálogo: {new Date(download.downloadedAt).toLocaleString("es-CL")}</Text>:null}
@@ -133,16 +132,17 @@ export default function CatalogScreen(){
         <View className="flex-1 justify-center gap-inline">
           <Text className="font-bold text-[16px]">{w.romaji??w.title} ›</Text>
           {w.romaji&&w.title!==w.romaji?<Text>{w.title}</Text>:null}
-          <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4)??w.year,w.episodes&&w.episodes+" ep.",w.score!=null&&"★ "+w.score,w.votes!=null&&w.votes.toLocaleString("es-CL")+" votos",w.popularity!=null&&w.popularity.toLocaleString("es-CL")+" seguidores"].filter(Boolean).join(" · ")}</Text>
+          <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4)??w.year,w.episodes&&w.episodes+" ep.",w.score!=null&&"★ "+w.score+" ("+w.source+")",w.votes!=null&&w.votes.toLocaleString("es-CL")+" votos",w.popularity!=null&&w.popularity.toLocaleString("es-CL")+" seguidores"].filter(Boolean).join(" · ")}</Text>
           {w.nextAiring?<AiringCountdown {...w.nextAiring} compact/>:null}
         </View>
       </Pressable>}
       ListFooterComponent={<View className="gap-stack py-item">
-        {busy?<View accessibilityLiveRegion="polite" className="flex-row items-center gap-stack"><ActivityIndicator/><Text>{rows.length?"Actualizando resultados…":"Consultando catálogo…"}</Text></View>:error?<><Text>{error}</Text><Button variant="tinted" onPress={retryOnline}>Reintentar en línea</Button></>:
+        {busy?<View accessibilityLiveRegion="polite" className="flex-row items-center gap-stack"><ActivityIndicator/><Text>{rows.length?"Actualizando resultados…":"Consultando catálogo…"}</Text></View>:error?<><Text>{error}</Text><Button variant="tinted" disabled={policy==="offline"} onPress={retryOnline}>Reintentar en línea</Button></>:
         !visibleRows.length?<Text>Sin coincidencias en esta página. {more?"Puedes cargar más obras o cambiar los filtros.":"Prueba otros filtros."}</Text>:null}
         {!busy&&!error&&more?<Button variant="tinted" onPress={()=>setPage(n=>n+1)}>Cargar más obras</Button>:null}
       </View>}
     />
   </View>;
 }
+
 

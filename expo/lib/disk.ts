@@ -1,6 +1,7 @@
-import { Directory, File, Paths } from "expo-file-system";
+import { Directory, File, FileMode, Paths } from "expo-file-system";
 import { Platform } from "react-native";
 import { getCache, putCache } from "./cache-db";
+import { requireNetwork } from "./network-policy";
 import { Image } from "expo-image";
 
 function filename(value: string) {
@@ -32,7 +33,7 @@ export async function writePublicDisk(key:string, value:unknown):Promise<boolean
   try {
     const file = new File(Paths.document, filename(key)+".json");
     if(!file.exists)file.create({intermediates:true});
-    file.write(JSON.stringify({key,value}));
+    await file.write(JSON.stringify({key,value}));
     return true;
   } catch { return false; }
 }
@@ -46,15 +47,19 @@ async function obtain(url:string) {
   if (file.exists && file.size > 0) return file.uri;
   if (active >= 3) await new Promise<void>(resolve=>queue.push(resolve));
   else active++;
+  const temp = new File(Paths.document,filename(url)+".part");
   try {
-    const temp = new File(Paths.document,filename(url)+".part");
+    await requireNetwork();
+    const free=availableDeviceBytes();if(free!==undefined&&free<256*1024*1024)return url;
     if (temp.exists) temp.delete();
     await File.downloadFileAsync(url,temp);
     if (!temp.exists || !temp.size) return url;
-    if (file.exists) file.delete();
-    temp.move(file);
+    if (file.exists && file.size>0)return file.uri;
+    if(file.exists)file.delete();
+    await temp.move(file);
     return file.uri;
   } finally {
+    try{if(temp.exists&&temp.uri!==file.uri)temp.delete();}catch{}
     const next=queue.shift();
     if(next)next();
     else active--;
@@ -86,7 +91,7 @@ export async function persistLoadedImage(url:string) {
     if(!path)return;
     const src=new File(path.startsWith("/")?"file://"+path:path);
     const dest=new File(Paths.document,filename(url)+".img");
-    if(src.exists&&src.size>0&&!dest.exists)src.copy(dest);
+    if(src.exists&&src.size>0&&!dest.exists)await src.copy(dest);
   }catch{/* The regular image disk cache still works. */}
 }
 
@@ -105,4 +110,31 @@ export function persistentImageUsage(): {bytes:number;count:number}|undefined {
 export function availableDeviceBytes():number|undefined {
   if(Platform.OS==="web")return;
   try {return Paths.availableDiskSpace;}catch{return;}
+}
+
+
+// Header-only integrity check; the image decoder still decides whether an image can render.
+export async function posterStatus(url:string):Promise<"missing"|"invalid"|"present"|"unchecked">{
+  if(Platform.OS==="web"||!url.startsWith("https://"))return "unchecked";
+  try{
+    const file=new File(Paths.document,filename(url)+".img");
+    if(!file.exists||!file.size)return "missing";
+    const handle=file.open(FileMode.ReadOnly);
+    try{
+      const bytes=await handle.readBytes(16);
+      if(bytes.length<8)return "invalid";
+      const text=Array.from(bytes).map(b=>String.fromCharCode(b)).join("");
+      if(bytes[0]===255&&bytes[1]===216&&bytes[2]===255||bytes[0]===137&&text.slice(1,4)==="PNG"||
+        text.startsWith("GIF8")||text.startsWith("RIFF")&&text.slice(8,12)==="WEBP"||text.slice(4,8)==="ftyp")return "present";
+      if(/^\s*</.test(text)||text.startsWith("{"))return "invalid";
+      return "unchecked";
+    }finally{handle.close();}
+  }catch{return "unchecked";}
+}
+export async function repairPoster(url:string):Promise<boolean>{
+  if((await posterStatus(url))==="invalid"){
+    try{const file=new File(Paths.document,filename(url)+".img");if(file.exists)file.delete();}catch{return false;}
+  }
+  await storePoster(url);
+  return (await posterStatus(url))==="present";
 }

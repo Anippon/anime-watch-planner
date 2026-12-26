@@ -1,0 +1,30 @@
+const assert=require('node:assert/strict');
+const ts=require('typescript'),fs=require('node:fs'),Module=require('node:module');
+require.extensions['.ts']=(m,f)=>m._compile(ts.transpile(fs.readFileSync(f,'utf8'),{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}),f);
+const cache=new Map();let offline=false,requests=0;
+const load=Module._load;
+Module._load=function(id,parent,...rest){
+ if(id==='./cache-db' && parent.filename.endsWith('public-api.ts'))return {getCache:async k=>cache.get(k),putCache:async(k,v)=>{cache.set(k,structuredClone(v));return true;}};
+ if(id==='./network-policy'&&parent.filename.endsWith('public-api.ts'))return {requireNetwork:async()=>{if(offline)throw Error('offline');}};
+ return load.call(this,id,parent,...rest);
+};
+const target=require.resolve('../lib/public-api.ts');
+(async()=>{
+ let api=require(target);
+ global.fetch=async()=>{requests++;return new Response(JSON.stringify({ok:true}));};
+ const [a,b]=await Promise.all([api.publicJson('https://example.test/a'),api.publicJson('https://example.test/a')]);
+ assert.deepEqual(a,b);assert.equal(requests,1);
+ assert.ok(api.providerHealth()[0].lastSuccess);
+ offline=true;await assert.rejects(api.publicJson('https://example.test/b'),/offline/);assert.equal(requests,1);offline=false;
+ global.fetch=async()=>{requests++;return new Response('',{status:429,headers:{'retry-after':'600'}});};
+ await assert.rejects(api.publicJson('https://limit.test/a'),/429/);
+ await assert.rejects(api.publicJson('https://limit.test/b'),/límite/);assert.equal(requests,2);
+ await new Promise(r=>setTimeout(r,10));
+ delete require.cache[target];api=require(target);
+ await assert.rejects(api.publicJson('https://limit.test/c'),/límite/);assert.equal(requests,2);
+ assert.ok(api.providerHealth().find(x=>x.host==='limit.test').blockedUntil>Date.now()+500000);
+ global.fetch=async()=>new Response(JSON.stringify({errors:[{message:'test'}]}));
+ await assert.rejects(api.aniQuery('query { test }'),/GraphQL/);
+ assert.equal(api.providerHealth().find(x=>x.host==='graphql.anilist.co').lastSuccess,null);
+ console.log('PASS: deduplication, offline gate, Retry-After, persistence, GraphQL failure');
+})().catch(e=>{console.error(e);process.exitCode=1;});

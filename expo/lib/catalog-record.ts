@@ -23,7 +23,7 @@ export function offlineWork(raw:unknown):Work|null {
   return {malId:mals[0]??null,anilistId:anis[0]??null,title:r.title,aliases,
     cover:typeof r.picture==="string"&&/^https:\/\//i.test(r.picture)?r.picture:null,
     format,episodes:typeof r.episodes==="number"&&Number.isInteger(r.episodes)&&r.episodes>0?r.episodes:null,
-    status,startDate:null,season:typeof season==="string"?season.toUpperCase():null,year:typeof year==="number"&&Number.isInteger(year)&&year>1900?year:undefined,source:"Anime Offline Database"};
+    status,startDate:null,season:typeof season==="string"&&["WINTER","SPRING","SUMMER","FALL"].includes(season.toUpperCase())?season.toUpperCase():null,year:typeof year==="number"&&Number.isInteger(year)&&year>1900?year:undefined,source:"Anime Offline Database"};
 }
 
 export function normalizeTitle(s:string) {
@@ -51,3 +51,4 @@ export function catalogWhere(q:{q:string;format:CatalogFormat;status:CatalogStat
   if(q.status!=="all"){criteria.push("status=?");params.push(q.status==="airing"?"RELEASING":"NOT_YET_RELEASED");}
   return {criteria,params};
 }
+

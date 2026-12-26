@@ -1,5 +1,6 @@
 import { ImageViewer } from "./ImageViewer";
 import { useEffect, useMemo, useState } from "react";
+import { getNetworkMode, networkReady, subscribeNetworkMode } from "@/lib/network-policy";
 import { persistLoadedImage, savedPoster } from "@/lib/disk";
 import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
@@ -13,11 +14,14 @@ import { cn } from "@/lib/utils";
 export const fmt = (n: number) => n.toLocaleString("es-CL");
 
 export function Cover({ src, title, className, expandable = false }: { src: string | null; title: string; className?: string; expandable?: boolean }) {
-  const uri = useMemo(()=>src ? savedPoster(src) : null,[src]);
+  const [networkMode,setNetworkMode]=useState(getNetworkMode);
+  useEffect(()=>{void networkReady().then(()=>setNetworkMode(getNetworkMode()));return subscribeNetworkMode(()=>setNetworkMode(getNetworkMode()));},[]);
+  const uri = useMemo(()=>src ? savedPoster(src) : null,[src,networkMode]);
   const [open,setOpen]=useState(false);
   const [failed,setFailed]=useState(false);
   useEffect(()=>setFailed(false),[src]);
-  const displayUri=failed ? src : uri;
+  const candidate=failed ? src : uri;
+  const displayUri=networkMode==="offline"&&candidate&&/^https?:\/\//i.test(candidate)?null:candidate;
   if(displayUri && expandable)return <>
     <Pressable accessibilityRole="button" accessibilityLabel={"Ampliar portada de "+title} onPress={()=>setOpen(true)} className={cn("overflow-hidden rounded-control bg-secondary",className)}>
       <Image cachePolicy="memory-disk" source={{uri:displayUri}} contentFit="cover" onError={()=>setFailed(true)} onLoad={()=>{if(src && uri===src)void persistLoadedImage(src);}} style={{width:"100%",height:"100%"}}/>
@@ -61,4 +65,5 @@ export function Check({ checked, disabled, label, onToggle }: { checked: boolean
     </Pressable>
   );
 }
+
 

@@ -2,7 +2,8 @@ import { Platform } from "react-native";
 import { getCache, putCache } from "./cache-db";
 import { downloadInfo, type DownloadInfo } from "./local-catalog";
 import { downloadOfflineCatalog, type Progress } from "./offline-download";
-import { availableDeviceBytes, storePoster } from "./disk";
+import { availableDeviceBytes, storePoster, savedPoster } from "./disk";
+import { getNetworkMode, networkReady } from "./network-policy";
 import { seasons } from "./artwork";
 import type { LiveInfo, UserState } from "./types";
 
@@ -18,6 +19,8 @@ export type BackgroundDownloadStatus = {
   message?: string;
   startedAt?: number;
   finishedAt?: number;
+  catalogCheckedAt?:number;
+  failedImages?:number;
 };
 
 let running: Promise<BackgroundDownloadStatus> | undefined;
@@ -58,6 +61,9 @@ function progressMessage(p: Progress): Partial<BackgroundDownloadStatus> {
 
 async function run(state: UserState, live: Record<number, LiveInfo>): Promise<BackgroundDownloadStatus> {
   if (Platform.OS === "web") return saveStatus({ state: "unsupported", message: "La descarga automática requiere la compilación móvil." });
+  await networkReady();
+  if(getNetworkMode()==="offline")return (await backgroundDownloadStatus())??{state:"idle",message:"Sin conexión por preferencia."};
+  const previous=await backgroundDownloadStatus();
   const free = availableDeviceBytes();
   if (free !== undefined && free < MIN_FREE_BYTES) {
     return saveStatus({ state: "blocked", message: "Se protegió el espacio libre del teléfono; hay menos de 256 MiB disponibles.", finishedAt: Date.now() });
@@ -66,12 +72,14 @@ async function run(state: UserState, live: Record<number, LiveInfo>): Promise<Ba
   const startedAt = Date.now();
   let current: BackgroundDownloadStatus = await saveStatus({ state: "running", stage: "catalog", startedAt, message: "Preparando descarga en segundo plano…" });
   let catalog: DownloadInfo | undefined = await downloadInfo();
+  let checkedAt=previous?.catalogCheckedAt??0;
   let catalogError = "";
   let catalogCheckError = "";
   const previousCatalog = catalog;
   let lastWrite = 0;
   try {
     // La función comprueba la edición publicada y sale sin descargar si ya está vigente.
+    if(!catalog||catalog.formatVersion!==2||Date.now()-checkedAt>=86400000){
     catalog = await downloadOfflineCatalog((p) => {
       current = { ...current, ...progressMessage(p) };
       if (Date.now() - lastWrite > 500 || p.stage !== "importing") {
@@ -79,6 +87,8 @@ async function run(state: UserState, live: Record<number, LiveInfo>): Promise<Ba
         void saveStatus(current);
       }
     });
+    checkedAt=Date.now();
+    }
   } catch (error) {
     if (previousCatalog) catalogCheckError = error instanceof Error ? error.message : "No se pudo comprobar una edición nueva.";
     else catalogError = error instanceof Error ? error.message : "No se pudo descargar el catálogo.";
@@ -88,22 +98,26 @@ async function run(state: UserState, live: Record<number, LiveInfo>): Promise<Ba
   await saveStatus(current);
 
   const urls = imageUrls(state, live);
-  let done = 0;
+  let done = 0,failedImages=0;
   for (let i = 0; i < urls.length; i += 3) {
-    await Promise.all(urls.slice(i, i + 3).map((url) => storePoster(url).catch(() => url)));
-    done += Math.min(3, urls.length - i);
+    if(getNetworkMode()==="offline")break;
+    const batch=urls.slice(i,i+3);
+    const results=await Promise.all(batch.map(url=>savedPoster(url)!==url?Promise.resolve(savedPoster(url)):storePoster(url).catch(()=>url)));
+    done+=results.filter((r,i)=>r!==batch[i]).length;
+    failedImages+=results.filter((r,i)=>r===batch[i]).length;
     current = { ...current, stage: "images", done, total: urls.length, message: `Guardando imágenes ${done}/${urls.length}…` };
-    if (done === urls.length || done % 9 === 0) await saveStatus(current);
+    if (i+3>=urls.length || i % 9 === 0) await saveStatus(current);
   }
 
-  const partial = !!catalogError;
+  const partial = !!catalogError||!!catalogCheckError||done!==urls.length;
   return saveStatus({
     ...current,
     state: partial ? "partial" : "complete",
     catalog,
     done,
     total: urls.length,
-    message: partial ? catalogError : catalogCheckError ? "Catálogo local disponible; no se pudo comprobar una edición nueva." : "Descarga en segundo plano completada.",
+    catalogCheckedAt:checkedAt,failedImages,
+    message: catalogError||catalogCheckError||(partial?`Imágenes guardadas: ${done}/${urls.length}; pendientes o fallidas: ${urls.length-done}.`:"Descarga en segundo plano completada."),
     finishedAt: Date.now(),
   });
 }
@@ -117,3 +131,4 @@ export function startBackgroundDownload(state: UserState, live: Record<number, L
   })).finally(() => { running = undefined; });
   return running;
 }
+

@@ -4,6 +4,7 @@ import { seasons } from "./artwork";
 import { reconcile, snapshot, type Snapshot } from "./offline";
 import { readDisk, writePublicDisk } from "./disk";
 import { fetchTracks } from "./sources";
+import { getNetworkMode, networkReady, subscribeNetworkMode } from "./network-policy";
 import { startBackgroundDownload } from "./background-download";
 import { Alert, AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -142,6 +143,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const flush = useCallback(async (pull = false) => {
     const tag = generation.current;
+    await networkReady();
+    if(getNetworkMode()==="offline")return;
     if (!account || sending.current === tag || !record.current || (!pull && !record.current.pending)) return;
     sending.current = tag;
     try {
@@ -200,14 +203,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let needsRefresh = false;
     let lastPull = Date.now();
     let lastCheck = 0;
+    let lastBackground = 0;
     const resume = () => {
       if (generation.current !== tag || !record.current || AppState.currentState === "background") return;
       const now = toISO(new Date());
       if (now !== today) { setToday(now); return; }
+      if(mode==="account"&&getNetworkMode()!=="offline"&&Date.now()-lastBackground>=86400000){lastBackground=Date.now();void startBackgroundDownload(record.current.local,liveRef.current);}
       const pull = disconnected.current || Date.now() - lastPull > 300000;
       if (pull) lastPull = Date.now();
       void flush(pull);
-      if ((needsRefresh || Date.now() - refreshed.current > STALE) && Date.now()-lastCheck >= 120000) {
+      if (getNetworkMode()!=="offline" && (needsRefresh || Date.now() - refreshed.current > STALE) && Date.now()-lastCheck >= 120000) {
         lastCheck = Date.now();
         needsRefresh = false;
         void refreshRef.current(true);
@@ -215,6 +220,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     };
     void (async () => {
       try {
+        await networkReady();
         await writes.current;
         const [backup, cached, malCache] = await Promise.all([
           account ? readJson<Snapshot | null>(storageKey, null) : null,
@@ -222,6 +228,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           readPublic<Record<number,MalInfo>>(K.mal,{}),
         ]);
         if (tag !== generation.current) return;
+        if(getNetworkMode()==="offline" && account && !backup)throw new Error("Primera carga requiere conexión");
         const loaded = account
           ? backup ?? snapshot(normalize((await getState()).state))
           : snapshot(normalize((await readJson<unknown>(K.local,null)) ?? (await getStarter()).state));
@@ -235,7 +242,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         accept(doc);
         // La base histórica y las imágenes conocidas se preparan después de mostrar el calendario.
         // Nunca bloquea el primer render ni reemplaza datos guardados si la red falla.
-        if (mode === "account") void startBackgroundDownload(doc.local, cached.data);
+        if (mode === "account"){lastBackground=Date.now();void startBackgroundDownload(doc.local,cached.data);}
         if (backup) void flush(true);
         const next = doc.local;
         needsRefresh = next.films.some(f=>f.anilistId && !cached.data[f.anilistId]) || next.series.some(s => needsLink(s) || seasons(s).some(p=>p.anilistId && !cached.data[p.anilistId]?.cover)) || next.lastSeasonCheck !== targetSeason(today).label;
@@ -245,6 +252,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       }
     })();
     const interval = setInterval(resume, 30000);
+    const networkUnsubscribe=subscribeNetworkMode(()=>{if(getNetworkMode()!=="offline"){lastPull=0;lastCheck=0;resume();if(record.current&&mode==="account")void startBackgroundDownload(record.current.local,liveRef.current);}});
     const subscription = AppState.addEventListener("change", x => {
       if (x === "active") { lastPull = 0; lastCheck = 0; resume(); }
     });
@@ -252,7 +260,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       generation.current++;
       clearInterval(interval);
       if(startup)clearTimeout(startup);
-      subscription.remove();
+      subscription.remove();networkUnsubscribe();
       if (timer.current) clearTimeout(timer.current);
     };
   }, [mode, account, storageKey, accept, flush, attempt, today]);
@@ -281,6 +289,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const refresh = useCallback(async (quiet = false) => {
     const tag = generation.current;
     const base = stateRef.current;
+    await networkReady();
+    if(getNetworkMode()==="offline"){if(!quiet)Alert.alert("Sin conexión","Activa el modo automático o en línea para actualizar.");return;}
     if (running.current || !base) return;
     running.current = true;
     setBusy(true);
@@ -335,5 +345,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const value: Store = { loadTracks, status, mode, state: owner === storageKey && mode ? state : null, ctx, today, busy, syncError, pending, diskError, update, patchSeries, toggleWatched, patchFilm, rate, refresh, enterGuest, retry: () => setAttempt((n) => n + 1) };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
+
 
 

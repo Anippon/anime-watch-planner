@@ -33,11 +33,11 @@ export type Work = WorkIds & {
 };
 export type WorkRelation = { relation:string; work:Work };
 type Page = { rows:Work[]; page:number; more:boolean; provider:Provider };
-export interface CatalogFilters { year?: string; season?: string; minScore?: string; minVotes?: string; order?: "score" | "popularity" | "followers"; }
+export interface CatalogFilters { year?: string; season?: string; minScore?: string; minVotes?: string; order?: "score" | "popularity" | "followers" | "date" | "alpha"; }
 export interface MalAnime {
   mal_id:number; title:string; title_english?:string|null; title_japanese?:string|null;
   titles?:{type:string;title:string}[]; title_synonyms?:string[]; type?:string|null; episodes?:number|null;
-  status?:string; airing?:boolean; aired?:{from?:string|null}; year?:number|null; rating?:string;
+  status?:string; airing?:boolean; aired?:{from?:string|null}; year?:number|null; season?:string|null; rating?:string;
   synopsis?:string|null; images?:{jpg?:{large_image_url?:string;image_url?:string}};
   score?:number|null; scored_by?:number|null; members?:number|null; duration?:string; source?:string;
   genres?:{name:string}[]; studios?:{name:string}[];
@@ -45,11 +45,11 @@ export interface MalAnime {
 }
 type AniAnime = {
   id:number; idMal?:number|null; title:{romaji?:string;english?:string;native?:string};
-  coverImage?:{large?:string}; format?:string; episodes?:number; status?:string; averageScore?:number; popularity?:number; season?:string; seasonYear?:number;
+  coverImage?:{large?:string;extraLarge?:string}; format?:string; episodes?:number; status?:string; averageScore?:number; popularity?:number; season?:string; seasonYear?:number;
   startDate?:{year?:number;month?:number;day?:number}; description?:string;
   nextAiringEpisode?:{episode:number;airingAt:number}; isAdult?:boolean;
 };
-const aniFields = "id idMal title{romaji english native} coverImage{large} format episodes status averageScore popularity season seasonYear isAdult startDate{year month day} nextAiringEpisode{episode airingAt}";
+const aniFields = "id idMal title{romaji english native} coverImage{extraLarge large} format episodes status averageScore popularity season seasonYear isAdult startDate{year month day} nextAiringEpisode{episode airingAt}";
 export const formatMal = (s?:string|null) => s?.toUpperCase().replace(/ /g,"_") ?? null;
 export const statusMal = (s?:string) => s==="Finished Airing" ? "FINISHED" : s==="Currently Airing" ? "RELEASING" : s==="Not yet aired" ? "NOT_YET_RELEASED" : "";
 const plain = (s?:string|null) => (s ?? "").replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]+>/g,"").replace(/&amp;/g,"&").trim();
@@ -57,13 +57,13 @@ const iso = (s?:string|null) => s && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0,10
 export function malWork(m:MalAnime):Work {
   return { malId:m.mal_id, anilistId:null, title:m.title_english || m.title,romaji:m.title,
     cover:m.images?.jpg?.large_image_url ?? m.images?.jpg?.image_url ?? null,format:formatMal(m.type),
-    episodes:m.episodes ?? null,status:statusMal(m.status),startDate:iso(m.aired?.from),year:m.year??undefined,aliases:[m.title_japanese??"",...(m.title_synonyms??[]),...(m.titles??[]).map(t=>t.title)].filter(Boolean),
+    episodes:m.episodes ?? null,status:statusMal(m.status),startDate:iso(m.aired?.from),year:m.year??undefined,season:m.season?.toUpperCase()??null,aliases:[m.title_japanese??"",...(m.title_synonyms??[]),...(m.titles??[]).map(t=>t.title)].filter(Boolean),
     synopsis:plain(m.synopsis),score:m.score??null,votes:m.scored_by??null,popularity:m.members??null,source:"MyAnimeList" };
 }
 export function aniWork(m:AniAnime):Work {
   const d=m.startDate;
   return {malId:positiveId(m.idMal)?m.idMal:null,anilistId:m.id,title:m.title.english || m.title.romaji || m.title.native || "Sin título",
-    romaji:m.title.romaji,aliases:[m.title.native??""].filter(Boolean),year:d?.year,cover:m.coverImage?.large ?? null,format:m.format ?? null,episodes:m.episodes ?? null,
+    romaji:m.title.romaji,aliases:[m.title.native??""].filter(Boolean),year:m.seasonYear??d?.year,cover:m.coverImage?.extraLarge ?? m.coverImage?.large ?? null,format:m.format ?? null,episodes:m.episodes ?? null,
     status:m.status ?? "",startDate:d?.year && d.month && d.day ? [d.year,String(d.month).padStart(2,"0"),String(d.day).padStart(2,"0")].join("-") : null,
     synopsis:plain(m.description),score:m.averageScore==null?null:m.averageScore/10,votes:null,popularity:m.popularity??null,season:m.season??null,nextAiring:m.nextAiringEpisode?{episode:m.nextAiringEpisode.episode,at:m.nextAiringEpisode.airingAt}:undefined,source:"AniList"};
 }
@@ -94,7 +94,8 @@ export function addCatalogWork(state:UserState,w:Work):UserState {
 
 async function malPage(q:string,page:number,format:CatalogFormat,status:CatalogStatus,filters:CatalogFilters={}):Promise<Page> {
   const p=new URLSearchParams({page:String(page),limit:"20",sfw:"true"});
-  if(q) p.set("q",q); else {p.set("order_by",filters.order==="score"?"score":filters.order==="popularity"?"scored_by":"members");p.set("sort","desc");}
+  if(q) p.set("q",q);
+  if(filters.order||!q){p.set("order_by",filters.order==="score"?"score":filters.order==="popularity"?"scored_by":filters.order==="date"?"start_date":filters.order==="alpha"?"title":"members");p.set("sort",filters.order==="alpha"?"asc":"desc");}
   if(format!=="ALL") p.set("type",format.toLowerCase());
   if(status!=="all")p.set("status",status);
   if(filters.year && /^\d{4}$/.test(filters.year)) {
@@ -109,8 +110,9 @@ async function malPage(q:string,page:number,format:CatalogFormat,status:CatalogS
   return {rows:r.data.filter(m=>positiveId(m.mal_id)&&allowedFormat(formatMal(m.type))).map(malWork),page,more:!!r.pagination?.has_next_page,provider:"MyAnimeList"};
 }
 async function aniPage(q:string,page:number,format:CatalogFormat,status:CatalogStatus,filters:CatalogFilters={}):Promise<Page> {
+  if(filters.order==="popularity"||Number(filters.minVotes)>0) throw new Error("AniList no ofrece cantidad de votantes; usa MAL o los datos locales.");
   const d=await aniQuery<{Page:{media:AniAnime[];pageInfo:{hasNextPage:boolean}}}>(`query($q:String,$page:Int!,$fmt:[MediaFormat],$status:MediaStatus,$season:MediaSeason,$seasonYear:Int){
-    Page(page:$page,perPage:20){pageInfo{hasNextPage} media(search:$q,type:ANIME,isAdult:false,format_in:$fmt,status:$status,season:$season,seasonYear:$seasonYear,sort:${q?"SEARCH_MATCH":filters.order==="score"?"SCORE_DESC":"POPULARITY_DESC"}){${aniFields}}}}`,
+    Page(page:$page,perPage:20){pageInfo{hasNextPage} media(search:$q,type:ANIME,isAdult:false,format_in:$fmt,status:$status,season:$season,seasonYear:$seasonYear,sort:${filters.order==="alpha"?"TITLE_ROMAJI":filters.order==="date"?"START_DATE_DESC":filters.order==="score"?"SCORE_DESC":q&&!filters.order?"SEARCH_MATCH":"POPULARITY_DESC"}){${aniFields}}}}`,
     {q:q || undefined,page,status:status==="airing"?"RELEASING":status==="upcoming"?"NOT_YET_RELEASED":undefined,season:filters.season && filters.season!=="all"?filters.season:undefined,seasonYear:filters.year && /^\d{4}$/.test(filters.year)?Number(filters.year):undefined,fmt:format==="ALL"?["TV","TV_SHORT","MOVIE","OVA","ONA","SPECIAL"]:format==="TV"?["TV","TV_SHORT"]:[format]});
   if(!d.Page?.media) throw new Error("Respuesta de AniList incompleta");
   return {rows:d.Page.media.filter(m=>positiveId(m.id)&&!m.isAdult&&allowedFormat(m.format)).map(aniWork),page,more:d.Page.pageInfo.hasNextPage,provider:"AniList"};
@@ -118,6 +120,7 @@ async function aniPage(q:string,page:number,format:CatalogFormat,status:CatalogS
 export async function catalogPage(q:string,page=1,format:CatalogFormat="ALL",provider?:Provider,status:CatalogStatus="all",filters:CatalogFilters={}):Promise<Page> {
   if(provider==="AniList")return aniPage(q,page,format,status,filters);
   if(provider==="MyAnimeList")return malPage(q,page,format,status,filters);
+  if(filters.order==="popularity"||Number(filters.minVotes)>0)return malPage(q,page,format,status,filters);
   if(status!=="all")try{return await aniPage(q,page,format,status,filters);}catch{return malPage(q,page,format,status,filters);}
   try{return await malPage(q,page,format,status,filters);}catch{return aniPage(q,page,format,status,filters);}
 }
@@ -176,7 +179,7 @@ async function loadCatalogWork(ids:WorkIds):Promise<Work>{
   }
   return fetchAniWork(ids);
 }
-export function catalogWork(ids:WorkIds,force=false):Promise<Work>{return onDemand("catalog-work:"+workKey(ids),w=>w.status==="FINISHED"?7*day:6*3600000,()=>loadCatalogWork(ids),force);}
+export function catalogWork(ids:WorkIds,force=false):Promise<Work>{return onDemand("catalog-work-v2:"+workKey(ids),w=>w.status==="FINISHED"?7*day:6*3600000,()=>loadCatalogWork(ids),force);}
 const relationName:Record<string,string>={PREQUEL:"Precuela",SEQUEL:"Secuela",SIDE_STORY:"Historia paralela",PARENT_STORY:"Historia principal",SUMMARY:"Recopilación",ALTERNATIVE:"Versión alternativa",ALTERNATIVE_VERSION:"Versión alternativa",ALTERNATIVE_SETTING:"Universo alternativo",SPIN_OFF:"Derivada",OTHER:"Otra relación",CHARACTER:"Personaje compartido",ADAPTATION:"Adaptación",COMPILATION:"Recopilación",CONTAINS:"Contiene"};
 export const relationLabel=(s:string)=>relationName[s.toUpperCase().replace(/[\s-]+/g,"_")]??s;
 async function loadCatalogRelations(ids:WorkIds):Promise<WorkRelation[]>{
@@ -208,4 +211,5 @@ const fruitsSpanish:Record<number,string>={
   49310:"Una mirada a la historia de Kyoko y Katsuya Honda, los padres de Tohru, que amplía el pasado de la familia Honda y complementa el relato principal."
 };
 export function editorialSynopsis(id:number|null|undefined){return id?fruitsSpanish[id]:undefined;}
+
 

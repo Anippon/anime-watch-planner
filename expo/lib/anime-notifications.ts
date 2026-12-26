@@ -1,5 +1,6 @@
 import { addDays, episodeFor, liveOf } from "./schedule";
-import type { LiveCtx, UserState } from "./types";
+import type { LiveCtx } from "./schedule";
+import type { UserState } from "./types";
 import { defineNotifications, type Planned } from "./os/notifications";
 
 type AnimeKind = "anime-before" | "anime-at" | "anime-after";
@@ -67,3 +68,4 @@ export function useAnimeNotifications(state: UserState | null, today: string, ct
 }
 
 export { askNotificationPermission, useNotificationPermission } from "./os/notifications";
+

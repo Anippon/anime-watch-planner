@@ -3,6 +3,8 @@ import { cacheDatabase, putCache } from "./cache-db";
 import { offlineWork, normalizeTitle, searchable, decodeUtf8 } from "./catalog-record";
 import { workKey, type Work } from "./catalog";
 import { downloadInfo, OFFLINE_KEY, type DownloadInfo } from "./local-catalog";
+import { requireNetwork } from "./network-policy";
+import { availableDeviceBytes } from "./disk";
 import { publicJson } from "./public-api";
 
 export const OFFLINE_SOURCE="https://github.com/cedya77/anime-offline-database";
@@ -26,7 +28,7 @@ async function run(progress:(p:Progress)=>void):Promise<DownloadInfo>{
   if(!asset||!/^\d{4}-\d{1,2}$/.test(release.tag_name)||asset.size<1000000||asset.size>200000000)
     throw new Error("No se encontró una edición válida del catálogo.");
   const current=await downloadInfo();
-  if(current?.revision.startsWith(release.tag_name+"-"))return current;
+  if(current?.revision.startsWith(release.tag_name+"-")&&current.formatVersion===2)return current;
   const expected=OFFLINE_SOURCE+"/releases/download/"+release.tag_name+"/"+ASSET;
   if(asset.browser_download_url!==expected)throw new Error("La URL de descarga no coincide con el repositorio.");
   const revision=release.tag_name+"-"+Date.now();
@@ -46,6 +48,8 @@ async function run(progress:(p:Progress)=>void):Promise<DownloadInfo>{
     if(current?.revision) await db.runAsync("DELETE FROM offline_catalog WHERE revision <> ?",current.revision);
     if(file.exists)file.delete();
     progress({stage:"downloading"});
+    await requireNetwork();
+    const free=availableDeviceBytes();if(free!==undefined&&free<asset.size*3+256*1024*1024)throw new Error("Espacio insuficiente para importar sin perder la edición anterior.");
     await File.downloadFileAsync(expected,file);
     if(file.size!==asset.size)throw new Error("Descarga incompleta. El catálogo anterior se conserva.");
     const handle=file.open(FileMode.ReadOnly);
@@ -78,7 +82,7 @@ async function run(progress:(p:Progress)=>void):Promise<DownloadInfo>{
     }finally{handle.close();}
     const rows=await db.getFirstAsync<{count:number}>("SELECT count(*) AS count FROM offline_catalog WHERE revision=?",revision);
     if(!rows||rows.count<1000)throw new Error("Catálogo incompleto; se conserva la edición anterior.");
-    const result:DownloadInfo={revision,count:rows.count,downloadedAt:Date.now(),skipped};
+    const result:DownloadInfo={revision,count:rows.count,downloadedAt:Date.now(),skipped,formatVersion:2};
     if(!await putCache(OFFLINE_KEY,result))throw new Error("No se pudo activar el nuevo catálogo.");
     activated=true;
     // The new revision is visible only after validation; old rows may now be removed.
@@ -89,3 +93,4 @@ async function run(progress:(p:Progress)=>void):Promise<DownloadInfo>{
     if(!activated)try{await db.runAsync("DELETE FROM offline_catalog WHERE revision=?",revision);}catch{}
   }
 }
+
