@@ -155,7 +155,7 @@ export default function SeriesScreen() {
       ) : null}
       {live?.genres.length ? <Text className="text-[15px] text-muted-foreground">{live.genres.join(" · ")}</Text> : null}
       {posters.length > 1 ? <Button variant="tinted" onPress={()=>selectArt(i=>(i+1)%posters.length)}>{"Portada "+(artIndex+1)+" de "+posters.length+" · Ver otra"}</Button> : null}
-      {s.kind !== "liveaction" ? <AnimeProfile season={part} choose={chooseSeason} key={s.id} s={s} fallbackMal={live?.malId} hasSynopsis={!!(synopsisEs||live?.synopsis)}/> : null}
+      {s.kind !== "liveaction" ? <AnimeProfile season={part} choose={chooseSeason} key={s.id} s={s} fallbackMal={live?.malId} hasSynopsis={!!(synopsisEs||live?.synopsis)} episodeRatings={state.ratings} onEpisodeRate={(episode, score) => rate("episode", `${s.id}:${episode}`, score)} /> : null}
       {s.notes ? <Text className="text-[15px] text-muted-foreground">{s.notes}</Text> : null}
 
       <View className="gap-stack">
