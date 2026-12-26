@@ -11,6 +11,7 @@ import { availableDeviceBytes, persistentImageUsage } from "@/lib/disk";
 import { backgroundDownloadStatus } from "@/lib/background-download";
 import { useStore } from "@/lib/app-store";
 import { signIn, signOut, useLovableSession } from "@/lib/lovable-auth-phone";
+import { providerHealth } from "@/lib/public-api";
 import { diagnose } from "@/lib/diagnostics";
 import { parseBackup, serializeBackup } from "@/lib/backup";
 import { askNotificationPermission, useNotificationPermission } from "@/lib/anime-notifications";
@@ -21,6 +22,8 @@ export default function AccountScreen() {
   const session = useLovableSession();
   const { state, ctx, update, refresh, busy, syncError, pending, diskError } = useStore();
   const notifications = useNotificationPermission();
+  const [health,setHealth]=useState(providerHealth);
+  useEffect(()=>{const timer=setInterval(()=>setHealth(providerHealth()),3000);return()=>clearInterval(timer);},[]);
   const [diagnostic, setDiagnostic] = useState<ReturnType<typeof diagnose>>([]);
   const [backupText, setBackupText] = useState("");
   const [imageUsage,setImageUsage]=useState<ReturnType<typeof persistentImageUsage>>();
@@ -143,7 +146,7 @@ export default function AccountScreen() {
         <Text className="text-[13px] text-muted-foreground">Incluye calendario, progreso, banca, colección, valoraciones y preferencias. No incluye credenciales.</Text>
         <Button variant="tinted" disabled={!state} onPress={() => void exportBackup()}>Compartir / guardar respaldo</Button>
         <TextInput value={backupText} onChangeText={setBackupText} multiline placeholder="Pega aquí un respaldo JSON para restaurarlo" className="min-h-[100px] rounded-control bg-secondary p-item text-foreground" />
-        <Button variant="ghost" disabled={!backupText.trim()} onPress={importBackup}>Restaurar respaldo pegado</Button>
+        <Button variant="ghost" disabled={!backupText.trim()} onPress={()=>Alert.alert("Restaurar respaldo","Esto reemplazará tus datos actuales. Guarda primero un respaldo si quieres conservarlos.",[{text:"Cancelar",style:"cancel"},{text:"Restaurar",style:"destructive",onPress:importBackup}])}>Restaurar respaldo pegado</Button>
       </View>
 
       <View className="gap-item rounded-card bg-card p-inset">
@@ -158,6 +161,8 @@ export default function AccountScreen() {
       </View>
 
       <View className="gap-item">
+        <Text className="text-[17px] font-bold">Estado de fuentes externas</Text>
+        {health.length===0?<Text className="text-muted-foreground">Sin consultas registradas en esta sesión.</Text>:health.map(h=><View key={h.host} className="rounded-control bg-card p-item"><Text className="font-bold">{h.host}</Text><Text>Última consulta exitosa: {h.lastSuccess?new Date(h.lastSuccess).toLocaleString("es-CL"):"Sin registro"}</Text><Text>{h.blockedUntil&&h.blockedUntil>Date.now()?`Pausa hasta ${new Date(h.blockedUntil).toLocaleTimeString("es-CL")}`:`Fallos consecutivos: ${h.failures}`}</Text></View>)}
         <Text className="text-[17px] font-bold">Datos en vivo</Text>
         <Text className="text-[15px] text-muted-foreground">Emisión, retrasos, portadas y estrenos de temporada se actualizan solos al abrir la app. Temporada revisada: {state?.lastSeasonCheck ?? "ninguna"}.</Text>
         <Button variant="tinted" disabled={busy || !state} onPress={() => void refresh()}>
