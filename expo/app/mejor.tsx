@@ -36,7 +36,7 @@ export default function BestScreen() {
     setError("");
     (async () => {
       try {
-        const pages = await Promise.all([1, 2, 3].map(page => catalogPage("", page, "ALL", "MyAnimeList", "all")));
+        const pages = await Promise.all([1, 2, 3].map(page => catalogPage("", page, "ALL", "MyAnimeList", "all", { year })));
         if (!active) return;
         const all = pages.flatMap(p => p.rows);
         setRows([...new Map(all.map(w => [workKey(w), w])).values()]);
@@ -47,7 +47,7 @@ export default function BestScreen() {
       }
     })();
     return () => { active = false; };
-  }, [mode]);
+  }, [mode, year]);
 
   const personal = useMemo(() => state ? personalRank(state, ctx).map(s => ({ series: s, score: readRating(state, "series", s.id) })) : [], [state, ctx]);
   const filtered = useMemo(() => rows
