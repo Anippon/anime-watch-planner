@@ -1,4 +1,5 @@
 import type { LiveCtx, Series, UserState } from "./types";
+import { pendingItems } from "./schedule";
 
 export const RATING_CATEGORIES = [
   ["general", "General"],
@@ -95,7 +96,6 @@ export interface CatchUpItem {
 }
 
 export function catchUpItems(state: UserState, today: string, ctx: LiveCtx): CatchUpItem[] {
-  const pendingItems = require("./schedule").pendingItems as typeof import("./schedule").pendingItems;
   const pending = pendingItems(state, today, ctx);
   const counts = new Map<string, number>();
   for (const p of pending) counts.set(p.series.id, (counts.get(p.series.id) ?? 0) + 1);
