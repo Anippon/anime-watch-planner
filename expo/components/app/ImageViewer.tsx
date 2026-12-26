@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Image } from "expo-image";
 import { Modal, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -9,8 +9,9 @@ export function ImageViewer({uri,label,open,onClose}:{uri:string;label:string;op
   const [failed,setFailed]=useState(false);
   const [attempt,setAttempt]=useState(0);
   const {width,height}=useWindowDimensions();
+  useEffect(()=>{setZoom(1);setFailed(false);setAttempt(0);},[uri,open]);
   const close=()=>{setZoom(1);setFailed(false);onClose();};
-  const control=(name:string,action:()=>void,disabled=false)=><Pressable accessibilityRole="button" accessibilityLabel={name} disabled={disabled} onPress={action} style={{padding:12,opacity:disabled?0.4:1}}><Text style={{color:"#fff",fontSize:16}}>{name}</Text></Pressable>;
+  const control=(name:string,action:()=>void,disabled=false)=><Pressable accessibilityRole="button" accessibilityLabel={name==="+"?"Acercar":name==="−"?"Alejar":name.endsWith("%")?"Restablecer zoom":name} accessibilityState={{disabled}} disabled={disabled} onPress={action} style={{padding:12,opacity:disabled?0.4:1}}><Text style={{color:"#fff",fontSize:16}}>{name}</Text></Pressable>;
   return <Modal visible={open} onRequestClose={close} animationType="fade">
     <SafeAreaView style={{flex:1,backgroundColor:"#000"}}>
       <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
