@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { Image } from "expo-image";
+import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import Animated, { runOnJS, useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
 import { Modal, Pressable, ScrollView, View, useWindowDimensions } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Text } from "@/components/ui/Text";
@@ -9,9 +11,28 @@ export function ImageViewer({uri,label,open,onClose}:{uri:string;label:string;op
   const [failed,setFailed]=useState(false);
   const [attempt,setAttempt]=useState(0);
   const {width,height}=useWindowDimensions();
-  useEffect(()=>{setZoom(1);setFailed(false);setAttempt(0);},[uri,open]);
-  const close=()=>{setZoom(1);setFailed(false);onClose();};
+  const pinchScale=useSharedValue(1);
+  const pinchStart=useSharedValue(1);
+  useEffect(()=>{
+    setZoom(1);
+    pinchScale.value=1;
+    setFailed(false);
+    setAttempt(0);
+  },[uri,open,pinchScale]);
+  useEffect(()=>{pinchScale.value=zoom;},[zoom,pinchScale]);
+  const pinch=Gesture.Pinch()
+    .onStart(()=>{pinchStart.value=pinchScale.value;})
+    .onUpdate(event=>{pinchScale.value=Math.min(4,Math.max(1,pinchStart.value*event.scale));})
+    .onEnd(()=>{
+      const snapped=Math.min(4,Math.max(1,Math.round(pinchScale.value*2)/2));
+      pinchScale.value=withSpring(snapped);
+      runOnJS(setZoom)(snapped);
+    });
+  const pinchStyle=useAnimatedStyle(()=>({transform:[{scale:pinchScale.value}]}));
+  const close=()=>{setZoom(1);pinchScale.value=1;setFailed(false);onClose();};
   const control=(name:string,action:()=>void,disabled=false)=><Pressable accessibilityRole="button" accessibilityLabel={name==="+"?"Acercar":name==="−"?"Alejar":name.endsWith("%")?"Restablecer zoom":name} accessibilityState={{disabled}} disabled={disabled} onPress={action} style={{padding:12,opacity:disabled?0.4:1}}><Text style={{color:"#fff",fontSize:16}}>{name}</Text></Pressable>;
+  const imageWidth=Math.max(1,width*zoom);
+  const imageHeight=Math.max(1,(height-180)*zoom);
   return <Modal visible={open} onRequestClose={close} animationType="fade">
     <SafeAreaView style={{flex:1,backgroundColor:"#000"}}>
       <View style={{flexDirection:"row",justifyContent:"space-between",alignItems:"center"}}>
@@ -22,8 +43,12 @@ export function ImageViewer({uri,label,open,onClose}:{uri:string;label:string;op
       </View>
       {failed?<View style={{flex:1,justifyContent:"center",alignItems:"center"}}><Text style={{color:"#fff"}}>No se pudo cargar la imagen.</Text>{control("Reintentar",()=>{setFailed(false);setAttempt(v=>v+1);})}</View>:
       <ScrollView style={{flex:1}} horizontal scrollEnabled={zoom>1}>
-        <ScrollView scrollEnabled={zoom>1} nestedScrollEnabled style={{width:Math.max(1,width*zoom)}} contentContainerStyle={{minHeight:Math.max(1,(height-180)*zoom),justifyContent:"center"}}>
-          <Image key={attempt} accessibilityLabel={label} cachePolicy="memory-disk" source={{uri}} contentFit="contain" onError={()=>setFailed(true)} style={{width:Math.max(1,width*zoom),height:Math.max(1,(height-180)*zoom)}}/>
+        <ScrollView scrollEnabled={zoom>1} nestedScrollEnabled style={{width:imageWidth}} contentContainerStyle={{minHeight:imageHeight,justifyContent:"center"}}>
+          <GestureDetector gesture={pinch}>
+            <Animated.View style={[{width:imageWidth,height:imageHeight},pinchStyle]}>
+              <Image key={attempt} accessibilityLabel={label} cachePolicy="memory-disk" source={{uri}} contentFit="contain" onError={()=>setFailed(true)} style={{width:"100%",height:"100%"}}/>
+            </Animated.View>
+          </GestureDetector>
         </ScrollView>
       </ScrollView>}
       <Text style={{color:"#fff",textAlign:"center",padding:12}}>{label}</Text>
