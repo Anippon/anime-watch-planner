@@ -341,5 +341,5 @@ Alcance: solo la integración de reportes. Leyenda: [C] código, [P] prueba auto
 - Envío desde un teléfono Android real (botón «Enviar a GitHub» y envío automático tras 3 días): requiere el APK nuevo. [A] pendiente.
 - Comentario diario sobre una incidencia ya abierta (`updated`): no se ejerció, porque exige que la incidencia tenga más de 24 h sin cambios.
 - Dos envíos del mismo tipo en menos de ~10 s pueden duplicar la incidencia; se corrige sola en el siguiente envío. Evitarlo del todo exigiría guardar el número de incidencia por tipo en la base de datos (no implementado).
-- La app publicada recibe el secreto al publicar; hoy la app no está publicada y el teléfono usa el servidor de vista previa.
+- Las pruebas reales se hicieron contra el servidor de vista previa. No se comprobó qué servidor usa el APK instalado ni si ya tiene el secreto: se sabrá al pulsar «Enviar a GitHub» en el teléfono (si responde «aún no está activado», falta publicar o regenerar el APK).
 
