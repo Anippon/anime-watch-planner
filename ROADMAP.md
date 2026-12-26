@@ -37,7 +37,7 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 |---|---|
 | Filtros, orden y rankings | 🟡 Código; validar Android |
 | Valoraciones personales y episodios | 🟡 Código; validar Android |
-| Edición de días y puesta al día | 🟡 Código; validar Android |
+| Edición de días y puesta al día | 🟡 Regresiones reportadas por Claude; corrección prioritaria |
 | Galería de portadas | 🟡 Código parcial |
 | Fichas completas, relaciones y producción | ⚪ Pendiente de auditoría |
 | Notas públicas por episodio y galería histórica | ⚪ Pendiente |
@@ -243,3 +243,8 @@ Esta tanda se aplicó exclusivamente a `expo/` (app móvil) y a módulos compart
 - Fuentes: esquema oficial Jikan https://github.com/jikan-me/jikan-rest/blob/master/storage/api-docs/api-docs.json; la documentación del cliente Jikan enumera scored_by como orden, sin prueba de endpoint real en este entorno. AniList https://docs.anilist.co/guide/terms-of-use prohíbe acopio masivo; el dataset https://github.com/cedya77/anime-offline-database es la base descargable, no equivale a todas las notas MAL, y los agregados de fuentes no se sustituyen por notas MAL. API oficial MAL con credencial propia/consentimiento, Kitsu y fuentes restantes necesitan validación y configuración antes de ampliar integraciones; no inventar claves.
 - Verificación local: pruebas Node SQLite con 31.000 registros sintéticos, IDs contradictorios, métricas antiguas, filtros y orden/paginación; pruebas de coordinador con fetch/cache simulados (dedup, offline, 429 persistente y GraphQL sin datos); TypeScript estricto para módulos de infraestructura con declaraciones externas de prueba; sintaxis TS/TSX. No equivale a typecheck completo Expo, APK ni ejecución física. Mantener fase 1 abierta hasta compilar y probar en Android, incluyendo navegación inferior y persistencia. No modificar Floot ni la interfaz web.
 
+
+### Fase 2 — revisión independiente Claude (26 dic)
+- Regresiones reportadas en `expo/app/ponerse-al-dia.tsx`: días extra permanentes, aplicación sin confirmación, deshacer limitado a la pantalla y cálculo de cupos sin distinguir simulcast. Verificar código antes de corregir. Prioridad alta; recomendar no utilizar la función hasta resolver y validar.
+- Implementar planificación temporal separada del calendario habitual, retirada al recuperar atrasos, vista previa y confirmación, deshacer persistente incluso tras reinicio, sin sobrescribir cambios posteriores. Respetar slots 1–3 simulcast y 4 no simulcast laborables, 12 diarios fin de semana, disponibilidad y orden de visionado. Añadir pruebas de reglas, persistencia, recuperación y regresiones; validar Android.
+- Claude informa pruebas de catálogo local y API pública exitosas; otras dos no arrancaron por método de importación. No equivalen a pruebas Android ni a una auditoría propia. Mantener fase 2 abierta; porcentaje estimado anterior no recalculado sin metodología.
