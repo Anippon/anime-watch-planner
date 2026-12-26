@@ -40,6 +40,7 @@ export default function CatalogScreen(){
     if(sort==="alpha") return String(a.romaji??a.title).localeCompare(String(b.romaji??b.title),"es");
     return (b.votes??-1)-(a.votes??-1);
   }),[rows,yearFilter,seasonFilter,scoreFilter,votesFilter,sort]);
+  const [showFilters,setShowFilters]=useState(false),[showStorage,setShowStorage]=useState(false);
   const forceRef=useRef(false);
   const importingRef=useRef(false);
   useEffect(()=>{
@@ -86,29 +87,33 @@ export default function CatalogScreen(){
       <TextInput className="rounded-control bg-card text-foreground p-item" accessibilityLabel="Buscar anime por título" value={input} onChangeText={setInput}
         placeholder="Título original, romanizado o inglés" returnKeyType="search" onSubmitEditing={()=>reset(input.trim(),format)}/>
       <Button onPress={()=>reset(input.trim(),format)}>Buscar en el catálogo</Button>
+      <View className="flex-row gap-stack"><Button variant="tinted" onPress={()=>setShowFilters(v=>!v)}>{showFilters?"Ocultar filtros":"Filtros · "+(yearFilter||"Todos los años")}</Button><Button variant="ghost" onPress={()=>router.push("/mejor")}>Lo mejor</Button></View>
+      {showFilters?<View className="gap-stack">
       <View className="flex-row flex-wrap gap-stack">
         {filters.map(f=><Pressable key={f.value} accessibilityRole="button" accessibilityState={{selected:f.value===format}} onPress={()=>reset(query,f.value)} className={f.value===format?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}>
           <Text className={f.value===format?"text-primary-foreground font-bold":"font-semibold"}>{f.label}</Text>
         </Pressable>)}
       </View>
       <View className="flex-row flex-wrap gap-stack">
-        <TextInput className="min-w-[100px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Filtrar por año" value={yearFilter} onChangeText={setYearFilter} placeholder="Año" keyboardType="number-pad" />
-        <TextInput className="min-w-[100px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Nota mínima" value={scoreFilter} onChangeText={setScoreFilter} placeholder="Nota mínima" keyboardType="decimal-pad" />
-        <TextInput className="min-w-[110px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Votos mínimos" value={votesFilter} onChangeText={setVotesFilter} placeholder="Votos mínimos" keyboardType="number-pad" />
+        <TextInput className="min-w-[100px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Filtrar por año" value={yearFilter} onChangeText={v=>{setPage(1);setYearFilter(v);}} placeholder="Año" keyboardType="number-pad" />
+        <TextInput className="min-w-[100px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Nota mínima" value={scoreFilter} onChangeText={v=>{setPage(1);setScoreFilter(v);}} placeholder="Nota mínima" keyboardType="decimal-pad" />
+        <TextInput className="min-w-[110px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Votos mínimos" value={votesFilter} onChangeText={v=>{setPage(1);setVotesFilter(v);}} placeholder="Votos mínimos" keyboardType="number-pad" />
       </View>
       <View className="flex-row flex-wrap gap-stack">
         {([["popularity","Popularidad"],["score","Nota"],["date","Fecha"],["alpha","A–Z"]] as const).map(([value,label])=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:sort===value}} onPress={()=>setSort(value)} className={sort===value?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}><Text className={sort===value?"text-primary-foreground":"text-foreground"}>{label}</Text></Pressable>)}
       </View>
       <View className="flex-row flex-wrap gap-stack">
-        {[["all","Todas"],["WINTER","Invierno"],["SPRING","Primavera"],["SUMMER","Verano"],["FALL","Otoño"]].map(([value,label])=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:seasonFilter===value}} onPress={()=>setSeasonFilter(value)} className={seasonFilter===value?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}><Text className={seasonFilter===value?"text-primary-foreground":"text-foreground"}>{label}</Text></Pressable>)}
+        {[["all","Todas"],["WINTER","Invierno"],["SPRING","Primavera"],["SUMMER","Verano"],["FALL","Otoño"]].map(([value,label])=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:seasonFilter===value}} onPress={()=>{setPage(1);setSeasonFilter(value);}} className={seasonFilter===value?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}><Text className={seasonFilter===value?"text-primary-foreground":"text-foreground"}>{label}</Text></Pressable>)}
       </View>
-      <Button variant="tinted" onPress={()=>router.push("/mejor")}>Lo mejor por temporada y año</Button>
+
       <View className="flex-row flex-wrap gap-stack">
         {([{value:"all",label:"Histórico y actual"},{value:"airing",label:"En emisión"},{value:"upcoming",label:"Próximos"}] as const).map(f=>
           <Pressable key={f.value} accessibilityRole="button" accessibilityState={{selected:status===f.value}} className={status===f.value?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}
             onPress={()=>{setStatus(f.value);setOnline(f.value!=="all");setPage(1);providerRef.current=undefined;setRetry(n=>n+1);}}><Text className={status===f.value?"text-primary-foreground":"text-foreground"}>{f.label}</Text></Pressable>)}
       </View>
-      <View className="gap-inline">
+      </View>:null}
+      <Button variant="ghost" onPress={()=>setShowStorage(v=>!v)}>{showStorage?"Ocultar fuentes":"Fuentes y almacenamiento"}</Button>
+      {showStorage?<View className="gap-inline">
         {sqlite?<Button variant="tinted" disabled={!!progress} onPress={()=>void importCatalog()}>{progress?(progress.stage==="checking"?"Comprobando edición…":progress.stage==="downloading"?"Descargando catálogo…":`Importando ${progress.count??0} · ${progress.percent??0}%`):download?`Actualizar catálogo local (${download.count.toLocaleString("es-CL")} obras)`:"Descargar catálogo histórico (~62 MB)"}</Button>:null}
         {sqlite===false?<Text className="text-muted-foreground text-xs">Para descargar el catálogo se necesita la compilación móvil con SQLite.</Text>:null}
         {downloadError?<Text accessibilityRole="alert" className="text-destructive">{downloadError} Puedes volver a intentar la descarga.</Text>:null}
@@ -117,7 +122,7 @@ export default function CatalogScreen(){
         {origin==="offline"||download?<Pressable accessibilityRole="link" onPress={()=>void Linking.openURL(OFFLINE_SOURCE)}><Text className="text-muted-foreground text-xs">Anime Offline Database · cedya77 / manami-project · ODbL 1.0 / DbCL 1.0</Text></Pressable>:null}
         <Text className="text-muted-foreground text-[13px]">{origin==="offline"?"Catálogo descargado · edición "+download?.revision.split("-").slice(0,2).join("-"):origin==="library"?"Mi biblioteca · resultados parciales":origin==="saved"?"Datos guardados"+(provider?" · "+provider:""):provider??"Catálogo en línea"}{busy&&rows.length?" · actualizando…":""}</Text>
         {resultAt>0?<Text className="text-muted-foreground text-xs">Datos consultados: {new Date(resultAt).toLocaleString("es-CL")}</Text>:null}
-      </View>
+      </View>:null}
     </View>;
   return <View className="flex-1 bg-background">
     <FlatList data={visibleRows} ListHeaderComponent={header} keyExtractor={workKey} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:16,paddingBottom:20,gap:10}}
@@ -132,7 +137,8 @@ export default function CatalogScreen(){
       </Pressable>}
       ListFooterComponent={<View className="gap-stack py-item">
         {busy?<View accessibilityLiveRegion="polite" className="flex-row items-center gap-stack"><ActivityIndicator/><Text>{rows.length?"Actualizando resultados…":"Consultando catálogo…"}</Text></View>:error?<><Text>{error}</Text><Button variant="tinted" onPress={retryOnline}>Reintentar en línea</Button></>:
-        more?<Button variant="tinted" onPress={()=>setPage(n=>n+1)}>Cargar más obras</Button>:!rows.length?<Text>Sin coincidencias en esta fuente. Prueba otro título{download&&!online?" o la consulta en línea":""}.</Text>:<Text className="text-muted-foreground">Fin de resultados</Text>}
+        !visibleRows.length?<Text>Sin coincidencias en esta página. {more?"Puedes cargar más obras o cambiar los filtros.":"Prueba otros filtros."}</Text>:null}
+        {!busy&&!error&&more?<Button variant="tinted" onPress={()=>setPage(n=>n+1)}>Cargar más obras</Button>:null}
       </View>}
     />
   </View>;
