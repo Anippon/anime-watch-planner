@@ -5,7 +5,8 @@ import { Cover } from "@/components/app/parts";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useStore } from "@/lib/app-store";
-import { catalogPage, findCatalogWork, workKey, type Work } from "@/lib/catalog";
+import { findCatalogWork, workKey, type Work } from "@/lib/catalog";
+import { storedPage, onlinePage, freshPage, type Query } from "@/lib/local-catalog";
 import { personalRank, readRating } from "@/lib/ratings";
 
 type Mode = "personal" | "mal" | "discover";
@@ -13,6 +14,7 @@ type Mode = "personal" | "mal" | "discover";
 function seasonOf(w: Work) {
   if (w.season) return w.season.toUpperCase();
   const month = w.startDate ? Number(w.startDate.slice(5, 7)) : 0;
+  if(!month)return "";
   return month <= 3 ? "WINTER" : month <= 6 ? "SPRING" : month <= 9 ? "SUMMER" : month ? "FALL" : "";
 }
 
@@ -30,14 +32,19 @@ export default function BestScreen() {
   useEffect(() => {
     let active = true;
     if (mode === "personal") {
-      setRows([]);
+      setRows([]);setBusy(false);setError("");
       return;
     }
+    if(year && !/^\d{4}$/.test(year)){setBusy(false);return;}
     setBusy(true);
     setError("");
     (async () => {
       try {
-        const pages = [await catalogPage("", 1, "ALL", undefined, "all", { year, season })];
+        const q:Query={q:"",page:1,format:"ALL",status:"all",year,season,order:"score",online:true};
+        const saved=await storedPage(q);
+        if(!active)return;
+        if(saved?.provider&&saved.rows.length){setRows(saved.rows);if(!retry&&freshPage(saved,q))return;}
+        const pages=[await onlinePage(q)];
         if (!active) return;
         const all = pages.flatMap(p => p.rows);
         setRows([...new Map(all.map(w => [workKey(w), w])).values()]);
@@ -71,7 +78,7 @@ export default function BestScreen() {
             <Pressable key={value} accessibilityRole="button" accessibilityState={{ selected: mode === value }} onPress={() => setMode(value)} className={mode === value ? "rounded-control bg-primary px-3 py-2" : "rounded-control bg-secondary px-3 py-2"}><Text className={mode === value ? "text-primary-foreground font-bold" : "font-semibold"}>{label}</Text></Pressable>)}
         </View>
         {mode !== "personal" ? <View className="flex-row gap-stack">
-          <TextInput value={year} onChangeText={setYear} placeholder="Año (ej. 2017)" keyboardType="number-pad" className="flex-1 rounded-control bg-card p-item text-foreground" />
+          <TextInput value={year} onChangeText={setYear} placeholder="Año (ej. 2017)" keyboardType="number-pad" maxLength={4} className="flex-1 rounded-control bg-card p-item text-foreground" />
           <View className="flex-row flex-wrap gap-inline">
             {[["all", "Todas"], ["WINTER", "Inv"], ["SPRING", "Prim"], ["SUMMER", "Ver"], ["FALL", "Oto"]].map(([value, label]) => <Pressable key={value} onPress={() => setSeason(value)} className={season === value ? "rounded-control bg-primary px-3 py-2" : "rounded-control bg-secondary px-3 py-2"}><Text className={season === value ? "text-primary-foreground" : ""}>{label}</Text></Pressable>)}
           </View>
