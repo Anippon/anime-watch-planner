@@ -17,6 +17,7 @@ export default function CatalogScreen(){
   const library=useMemo(()=>libraryWorks(state,ctx.live),[state,ctx.live]);
   const libraryRef=useRef(library);libraryRef.current=library;
   const [input,setInput]=useState(""),[query,setQuery]=useState("");
+  const [yearFilter,setYearFilter]=useState(""),[seasonFilter,setSeasonFilter]=useState("all"),[scoreFilter,setScoreFilter]=useState(""),[votesFilter,setVotesFilter]=useState("");
   const [status,setStatus]=useState<CatalogStatus>("all"),[format,setFormat]=useState<CatalogFormat>("ALL");
   const [online,setOnline]=useState(false),[download,setDownload]=useState<DownloadInfo>(),[progress,setProgress]=useState<Progress>(),[downloadError,setDownloadError]=useState("");
   const [sqlite,setSqlite]=useState<boolean>();
@@ -26,6 +27,14 @@ export default function CatalogScreen(){
   const providerRef=useRef<Provider|undefined>(undefined);
   const [resultAt,setResultAt]=useState(0);
   const [busy,setBusy]=useState(true),[error,setError]=useState("");
+  const visibleRows=useMemo(()=>rows.filter(w=>{
+    const month=w.startDate?Number(w.startDate.slice(5,7)):0;
+    const season=w.season?.toLowerCase() ?? (month>=1&&month<=3?"WINTER":month>=4&&month<=6?"SPRING":month>=7&&month<=9?"SUMMER":month>=10?"FALL":"");
+    return (!yearFilter || String(w.year ?? w.startDate?.slice(0,4) ?? "") === yearFilter)
+      && (seasonFilter==="all" || season===seasonFilter)
+      && (!scoreFilter || (w.score ?? -1) >= Number(scoreFilter))
+      && (!votesFilter || (w.votes ?? -1) >= Number(votesFilter));
+  }),[rows,yearFilter,seasonFilter,scoreFilter,votesFilter]);
   const forceRef=useRef(false);
   const importingRef=useRef(false);
   useEffect(()=>{
@@ -78,6 +87,15 @@ export default function CatalogScreen(){
         </Pressable>)}
       </View>
       <View className="flex-row flex-wrap gap-stack">
+        <TextInput className="min-w-[100px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Filtrar por año" value={yearFilter} onChangeText={setYearFilter} placeholder="Año" keyboardType="number-pad" />
+        <TextInput className="min-w-[100px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Nota mínima" value={scoreFilter} onChangeText={setScoreFilter} placeholder="Nota mínima" keyboardType="decimal-pad" />
+        <TextInput className="min-w-[110px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Votos mínimos" value={votesFilter} onChangeText={setVotesFilter} placeholder="Votos mínimos" keyboardType="number-pad" />
+      </View>
+      <View className="flex-row flex-wrap gap-stack">
+        {[["all","Todas"],["WINTER","Invierno"],["SPRING","Primavera"],["SUMMER","Verano"],["FALL","Otoño"]].map(([value,label])=><Pressable key={value} accessibilityRole="button" accessibilityState={{selected:seasonFilter===value}} onPress={()=>setSeasonFilter(value)} className={seasonFilter===value?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}><Text className={seasonFilter===value?"text-primary-foreground":"text-foreground"}>{label}</Text></Pressable>)}
+      </View>
+      <Button variant="tinted" onPress={()=>router.push("/mejor")}>Lo mejor por temporada y año</Button>
+      <View className="flex-row flex-wrap gap-stack">
         {([{value:"all",label:"Histórico y actual"},{value:"airing",label:"En emisión"},{value:"upcoming",label:"Próximos"}] as const).map(f=>
           <Pressable key={f.value} accessibilityRole="button" accessibilityState={{selected:status===f.value}} className={status===f.value?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}
             onPress={()=>{setStatus(f.value);setOnline(f.value!=="all");setPage(1);providerRef.current=undefined;setRetry(n=>n+1);}}><Text className={status===f.value?"text-primary-foreground":"text-foreground"}>{f.label}</Text></Pressable>)}
@@ -94,13 +112,13 @@ export default function CatalogScreen(){
       </View>
     </View>;
   return <View className="flex-1 bg-background">
-    <FlatList data={rows} ListHeaderComponent={header} keyExtractor={workKey} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:16,paddingBottom:20,gap:10}}
+    <FlatList data={visibleRows} ListHeaderComponent={header} keyExtractor={workKey} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:16,paddingBottom:20,gap:10}}
       renderItem={({item:w})=><Pressable accessibilityRole="button" className="flex-row gap-stack rounded-card bg-card p-item" onPress={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(w),title:w.title}})}>
         <Cover src={w.cover} title={w.title} className="h-[96px] w-[64px]"/>
         <View className="flex-1 justify-center gap-inline">
           <Text className="font-bold text-[16px]">{w.romaji??w.title} ›</Text>
           {w.romaji&&w.title!==w.romaji?<Text>{w.title}</Text>:null}
-          <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4)??w.year,w.episodes&&w.episodes+" ep."].filter(Boolean).join(" · ")}</Text>
+          <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4)??w.year,w.episodes&&w.episodes+" ep.",w.score!=null&&"★ "+w.score,w.votes!=null&&w.votes.toLocaleString("es-CL")+" votos"].filter(Boolean).join(" · ")}</Text>
           {w.nextAiring?<AiringCountdown {...w.nextAiring} compact/>:null}
         </View>
       </Pressable>}
