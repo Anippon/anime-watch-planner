@@ -2,7 +2,7 @@ import { SourceReferences } from "./SourceReferences";
 import { seasons } from "@/lib/artwork";
 import { persistLoadedImage,savedPoster } from "@/lib/disk";
 import { Image } from "expo-image";
-import { Alert, Linking, Pressable, View } from "react-native";
+import { Alert, Linking, Modal, Pressable, View } from "react-native";
 import { Text } from "@/components/ui/Text";
 import { Children, useEffect, useState, type ReactNode } from "react";
 import { details, episodeDetail, episodes, episodeStaff, networks, profile, social, type Episode } from "@/lib/profile";
@@ -18,7 +18,25 @@ const Label=({children}:Child)=><Text className="text-[13px] text-muted-foregrou
 const Copy=({children}:Child)=><Text className="text-[15px] leading-6">{children}</Text>;
 const Pill=({label,tap,active}:Action)=><Pressable accessibilityRole="button" accessibilityState={{selected:!!active}} onPress={tap} className={active?"rounded-control bg-primary px-3 py-3":"rounded-control bg-secondary px-3 py-3"}><Text className={active?"text-[13px] font-bold text-primary-foreground":"text-[13px] font-bold"}>{label}</Text></Pressable>;
 const Link=({label,url}:{label:string;url:string})=>/^https?:\/\//i.test(url)?<Pressable accessibilityRole="link" onPress={()=>void Linking.openURL(url).catch(()=>Alert.alert("No se pudo abrir el enlace"))}><Text className="text-[14px] font-semibold text-primary">{label} ↗</Text></Pressable>:null;
-const Portrait=({label,src}:{label:string;src?:string})=>src?<Image cachePolicy="memory-disk" style={{width:"100%",aspectRatio:0.8,borderRadius:12}} contentFit="cover" contentPosition="top" accessibilityLabel={label} source={{uri:savedPoster(src)}} onLoad={()=>void persistLoadedImage(src)}/>:<Copy>Sin foto</Copy>;
+function Portrait({label,src}:{label:string;src?:string}){
+  const [open,setOpen]=useState(false);
+  if(!src)return <Copy>Sin foto</Copy>;
+  const uri=savedPoster(src);
+  return <>
+    <Pressable accessibilityRole="button" accessibilityLabel={"Ampliar imagen de "+label} onPress={()=>setOpen(true)}>
+      <Image cachePolicy="memory-disk" style={{width:"100%",aspectRatio:0.8,borderRadius:12}} contentFit="cover" contentPosition="top" source={{uri}} onLoad={()=>void persistLoadedImage(src)}/>
+    </Pressable>
+    <Modal visible={open} onRequestClose={()=>setOpen(false)} animationType="fade">
+      <View style={{flex:1,backgroundColor:"#000",padding:16}}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar imagen" onPress={()=>setOpen(false)} style={{paddingVertical:20,alignItems:"flex-end"}}>
+          <Text style={{color:"#fff",fontSize:18}}>Cerrar ✕</Text>
+        </Pressable>
+        <Image accessibilityLabel={label} cachePolicy="memory-disk" source={{uri}} contentFit="contain" style={{flex:1,width:"100%"}}/>
+        <Text style={{color:"#fff",textAlign:"center",paddingVertical:16}}>{label}</Text>
+      </View>
+    </Modal>
+  </>;
+}
 type Media = Awaited<ReturnType<typeof profile>>;
 type Member = NonNullable<Media["staff"]>["edges"][number]["node"];
 type Credit = NonNullable<Media["staff"]>["edges"][number];
