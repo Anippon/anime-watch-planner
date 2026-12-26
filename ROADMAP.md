@@ -270,7 +270,7 @@ Leyenda: **[C]** código implementado · **[P]** prueba local superada · **[Q]*
 - Vista previa obligatoria → confirmación en pantalla (sin `Alert`, funciona también en Quick view) → aplicar. Deshacer persistente: el plan viaja en el documento de la cuenta y en la copia local, así que se puede deshacer tras cerrar y reabrir; al no tocar el calendario habitual, deshacer no pisa cambios posteriores.
 - Temporalidad: cada sesión desaparece al marcar visto el episodio; el plan se retira solo al recuperar todo o al vencer sus fechas (`pruneCatchUp` en `toggleWatched`). Una sesión vencida vuelve a ser un pendiente normal.
 - Interfaz: `expo/app/ponerse-al-dia.tsx` reescrita; grupo «Ponerme al día · temporal» en el calendario del día; aviso «Reprogramado para el…» en Pendientes.
-- Pendiente: mostrar el grupo temporal también en la web (`src/components/app/CalendarView.tsx`); validar en Android.
+- La web también muestra el grupo temporal (`src/components/app/CalendarView.tsx`, comprobado solo por tipos). Pendiente: validar en Android.
 
 ### Errores encontrados y corregidos
 - **Pérdida de datos (grave):** `normalizeState` del servidor (`src/lib/initial.ts`) descartaba `ratings` y `notificationSettings` al leer y guardar el calendario, así que las valoraciones y los recordatorios hechos en el teléfono se borraban en la siguiente sincronización con la cuenta. Ahora se conservan junto con `catchUp`. Prueba: «guardado en la cuenta». Las valoraciones ya perdidas no se pueden recuperar.
@@ -307,13 +307,13 @@ Leyenda: **[C]** código implementado · **[P]** prueba local superada · **[Q]*
 - **APK nuevo obligatorio:** se añadieron `expo-network`, `expo-background-task` y `expo-task-manager` (más `expo-sqlite` y `expo-file-system` de lotes anteriores). Con el APK antiguo, esas funciones aparecen como «disponible al instalar la nueva versión». Si un APK antiguo sincroniza, descarta el plan temporal (no lo conoce).
 - Galería histórica de ilustraciones, imágenes de personaje por temporada y puntuaciones públicas de otras fuentes (IMDb): sin fuente autorizada integrada; no se inventan datos.
 - El diagnóstico visual solo ve componentes instrumentados; faltan pruebas de UI automatizadas sobre compilaciones Android.
-- La versión web no muestra todavía el grupo temporal de «Ponerme al día» (sí conserva el plan).
+- En la web el plan temporal solo se muestra; crearlo y deshacerlo se hace desde el teléfono.
 - `bun run lint` de la web reporta miles de avisos de formato (prettier) heredados; no afectan la compilación y no se tocaron para no ensuciar el historial.
 
 ### Próximas tareas prioritarias
 1. Guardar el secreto `GITHUB_ISSUES_TOKEN` y probar un envío real.
 2. Generar APK nuevo (Install → Try on Android) y validar en el teléfono: «Ponerme al día», estrellas, diagnóstico con reparación, aviso sin conexión, precarga de fichas, reimportación del catálogo y tarea en segundo plano. Registrar aquí cada resultado con [A].
-3. Mostrar el plan temporal en la web.
+3. Probar en el navegador el grupo temporal de la web con un plan creado desde el teléfono.
 4. Instrumentar más componentes para el diagnóstico visual (chips de días, filtros del catálogo, fichas).
 5. Auditoría de fichas completas por tipo (película, OVA, ONA, especial) e imágenes por temporada correcta (caso Dragon Ball Super: Beerus).
 6. Medir rendimiento real (apertura < 1 s) y safe area en Android.

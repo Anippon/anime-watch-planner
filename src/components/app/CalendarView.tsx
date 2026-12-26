@@ -1,4 +1,5 @@
 import { poster } from "@/lib/artwork";
+import { extraItems } from "@/lib/catchup";
 import { CalendarDays, ChevronLeft, ChevronRight, Clapperboard, Play, Star } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useWebMCP } from "use-webmcp-tool";
@@ -85,6 +86,9 @@ export function CalendarView({ date, onDate }: { date: string; onDate: (d: strin
   const ws = weekStart(date);
   const plans = useMemo(() => Array.from({ length: 7 }, (_, i) => dayPlan(state, addDays(ws, i), ctx)), [state, ctx, ws]);
   const plan = plans[weekday(date)] ?? dayPlan(state, date, ctx);
+  // Sesiones temporales de «Ponerme al día»: se muestran aparte y no alteran los cupos habituales.
+  const extras = extraItems(state, date, today);
+  const shownGroups = extras.length ? [...plan.groups, { key: "catchup", label: "Ponerme al día · temporal", items: extras }] : plan.groups;
   const weekTotal = plans.reduce((n, p) => n + p.total, 0);
   const weekSeen = plans.reduce((n, p) => n + p.watched, 0);
   const pct = plan.total ? Math.round((plan.watched / plan.total) * 100) : 0;
@@ -205,9 +209,9 @@ export function CalendarView({ date, onDate }: { date: string; onDate: (d: strin
         </button>
       </div>
 
-      {plan.groups.length === 0 && !slot && <p className="rounded-2xl border bg-card p-6 text-center text-muted-foreground">Nada programado para este día.</p>}
+      {shownGroups.length === 0 && !slot && <p className="rounded-2xl border bg-card p-6 text-center text-muted-foreground">Nada programado para este día.</p>}
 
-      {plan.groups.map((g) => {
+      {shownGroups.map((g) => {
         const items = g.items.filter((i) => !(hide && i.watched));
         return (
           <section key={g.key} aria-label={g.label} className="space-y-2">
