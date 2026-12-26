@@ -45,7 +45,7 @@ async function obtain(url:string) {
   const file = new File(Paths.document,filename(url)+".img");
   if (file.exists && file.size > 0) return file.uri;
   if (active >= 3) await new Promise<void>(resolve=>queue.push(resolve));
-  active++;
+  else active++;
   try {
     const temp = new File(Paths.document,filename(url)+".part");
     if (temp.exists) temp.delete();
@@ -55,8 +55,9 @@ async function obtain(url:string) {
     temp.move(file);
     return file.uri;
   } finally {
-    active--;
-    queue.shift()?.();
+    const next=queue.shift();
+    if(next)next();
+    else active--;
   }
 }
 export function savedPoster(url:string) {
@@ -95,8 +96,13 @@ export function persistentImageUsage(): {bytes:number;count:number}|undefined {
   try {
     let bytes=0,count=0;
     for(const entry of new Directory(Paths.document).list()){
-      if(entry instanceof File && /^awp-.*\.img$/.test(entry.name)){bytes+=entry.size;count++;}
+      if(entry instanceof File && /^awp-.*\.img$/.test(entry.name)){bytes+=entry.size??0;count++;}
     }
     return {bytes,count};
   }catch{return;}
+}
+
+export function availableDeviceBytes():number|undefined {
+  if(Platform.OS==="web")return;
+  try {return Paths.availableDiskSpace;}catch{return;}
 }
