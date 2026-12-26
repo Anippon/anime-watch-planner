@@ -30,3 +30,13 @@ export async function putCache(key:string,value:unknown):Promise<boolean> {
     return true;
   } catch { return false; }
 }
+
+// Logical SQLite database size; excludes WAL and shared-memory sidecars.
+export async function cacheDatabaseUsage():Promise<number|undefined>{
+  try {
+    const db=await cacheDatabase();if(!db)return;
+    const pages=await db.getFirstAsync<{page_count:number}>("PRAGMA page_count");
+    const size=await db.getFirstAsync<{page_size:number}>("PRAGMA page_size");
+    if(pages&&size)return pages.page_count*size.page_size;
+  }catch{return;}
+}
