@@ -3,6 +3,7 @@ import { editorialSynopsis } from "@/lib/catalog";
 import { asSeries } from "@/lib/franchise";
 import { Connections } from "@/components/app/Connections";
 import { RatingPanel } from "@/components/app/RatingPanel";
+import { AuditBox } from "@/components/app/AuditBox";
 import { ArtworkGallery } from "@/components/app/ArtworkGallery";
 import { hasMusic, seasonFor, seasonMedia, seasons } from "@/lib/artwork";
 import { AnimeProfile } from "@/components/app/AnimeProfile";
@@ -165,7 +166,7 @@ export default function SeriesScreen() {
       <View className="gap-stack">
         <Text className="text-[17px] font-bold">Opening / ending</Text>
         {needsSongs && retrying ? (
-          <Text>Cargando canciones…</Text>
+          <Text className="text-muted-foreground">Cargando canciones…</Text>
         ) : needsSongs && songs?.failed?.length ? (
           <Pressable accessibilityRole="button" onPress={() => void retrySongs()} className="p-item">
             <Text>No se pudo consultar {songs.failed.join(" y ")}. Reintentar</Text>
@@ -178,27 +179,36 @@ export default function SeriesScreen() {
             <Text className="text-primary">Actualizar canciones</Text>
           </Pressable>
         ) : null}
-        {themes.map((t, i) => (
-          <View key={`${t.kind}-${i}`} className="flex-row items-center gap-stack rounded-control bg-card p-item">
-            <View className="flex-1">
-              <Text className="text-[15px] font-semibold">
-                <Text className="text-[15px] font-semibold text-primary">{t.kind}</Text> · {t.title}
-              </Text>
-              <Text className="text-[13px] text-muted-foreground">{[t.artist, t.season, Object.keys(t.sources ?? {}).join(" + ")].filter(Boolean).join(" · ")}</Text>
-              <View className="flex-row items-center gap-stack">
-                <Text className="text-[12px] text-muted-foreground">Mi nota</Text>
-                <RatingInput value={readRating(state, "song", `${s.id}:${t.kind}:${t.title}`) ?? 0} max={10} half accessibilityLabel={"Nota de " + t.title} onChange={(score) => rate("song", `${s.id}:${t.kind}:${t.title}`, score)} size={18} gap={2} />
-                <Text style={{ color: scoreColor(readRating(state, "song", `${s.id}:${t.kind}:${t.title}`)) }}>{readRating(state, "song", `${s.id}:${t.kind}:${t.title}`) ?? "—"}</Text>
+        {themes.map((t, i) => {
+          const songId = `${s.id}:${t.kind}:${t.title}`;
+          const mine = readRating(state, "song", songId);
+          return (
+            <View key={`${t.kind}-${i}`} className="gap-stack rounded-control bg-card p-item">
+              <View>
+                <Text className="text-[15px] font-semibold">
+                  <Text className="text-[15px] font-semibold text-primary">{t.kind}</Text> · {t.title}
+                </Text>
+                <Text className="text-[13px] text-muted-foreground">{[t.artist, t.season, Object.keys(t.sources ?? {}).join(" + ")].filter(Boolean).join(" · ")}</Text>
               </View>
+              {/* Las diez estrellas van en su propia fila para que los botones TV/Full nunca las tapen. */}
+              <View className="flex-row items-center justify-between">
+                <Text className="text-[13px] text-muted-foreground">Mi nota</Text>
+                <Text className="text-[15px] font-bold" style={{ color: scoreColor(mine) }}>{mine ?? "—"}/10</Text>
+              </View>
+              <AuditBox name={`song-stars-${i}`} group={`song-${i}`}>
+                <RatingInput value={mine ?? 0} max={10} half accessibilityLabel={"Nota de " + t.title} onChange={(score) => rate("song", songId, score)} size={22} gap={4} />
+              </AuditBox>
+              <AuditBox name={`song-links-${i}`} group={`song-${i}`} className="flex-row gap-stack">
+                <Pressable accessibilityRole="link" accessibilityLabel={`${t.kind} ${t.title}: versión TV`} className={small + " flex-1"} onPress={() => void Linking.openURL(t.tvUrl ?? youtubeSearch(`${s.title} ${t.kind} ${t.title} ${t.artist} TV size`))}>
+                  <Text className="text-[13px] font-bold">{t.tvUrl ? "TV" : "Buscar TV"}</Text>
+                </Pressable>
+                <Pressable accessibilityRole="link" accessibilityLabel={`${t.kind} ${t.title}: versión completa`} className={small + " flex-1"} onPress={() => void Linking.openURL(t.fullUrl ?? youtubeSearch(`${t.title} ${t.artist} full`))}>
+                  <Text className="text-[13px] font-bold">{t.fullUrl ? "Full" : "Buscar Full"}</Text>
+                </Pressable>
+              </AuditBox>
             </View>
-            <Pressable accessibilityRole="link" accessibilityLabel={`${t.kind} ${t.title}: versión TV`} className={small} onPress={() => void Linking.openURL(t.tvUrl ?? youtubeSearch(`${s.title} ${t.kind} ${t.title} ${t.artist} TV size`))}>
-              <Text className="text-[13px] font-bold">{t.tvUrl?"TV":"Buscar TV"}</Text>
-            </Pressable>
-            <Pressable accessibilityRole="link" accessibilityLabel={`${t.kind} ${t.title}: versión completa`} className={small} onPress={() => void Linking.openURL(t.fullUrl ?? youtubeSearch(`${t.title} ${t.artist} full`))}>
-              <Text className="text-[13px] font-bold">{t.fullUrl?"Full":"Buscar Full"}</Text>
-            </Pressable>
-          </View>
-        ))}
+          );
+        })}
       </View>
 
       <RatingPanel state={state} target="series" id={s.id} onRate={(category, score) => rate("series", s.id, score, category)} />

@@ -43,8 +43,10 @@ export function reconcile(base: UserState, local: UserState, remote: UserState):
     films: items(base.films, local.films, remote.films),
     settings: fields(base.settings, local.settings, remote.settings),
     lastSeasonCheck: local.lastSeasonCheck === base.lastSeasonCheck ? remote.lastSeasonCheck : local.lastSeasonCheck,
-    ratings: local.ratings === base.ratings ? remote.ratings : { ...(remote.ratings ?? {}), ...(local.ratings ?? {}) },
-    notificationSettings: local.notificationSettings === base.notificationSettings ? remote.notificationSettings : local.notificationSettings,
+    ratings: equal(local.ratings, base.ratings) ? remote.ratings : { ...(remote.ratings ?? {}), ...(local.ratings ?? {}) },
+    notificationSettings: equal(local.notificationSettings, base.notificationSettings) ? remote.notificationSettings : local.notificationSettings,
+    // El plan temporal es un solo documento: gana el del teléfono solo si se cambió aquí.
+    catchUp: equal(local.catchUp ?? null, base.catchUp ?? null) ? remote.catchUp ?? null : local.catchUp ?? null,
   };
 }
 

@@ -6,6 +6,8 @@ import { readDisk, writePublicDisk } from "./disk";
 import { fetchTracks } from "./sources";
 import { getNetworkMode, networkReady, subscribeNetworkMode } from "./network-policy";
 import { startBackgroundDownload } from "./background-download";
+import { LAST_KEY_POINTER, registerBackgroundSync } from "./background-sync";
+import { deviceOffline, subscribeConnectivity, useConnectivity } from "./connectivity";
 import { Alert, AppState } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -17,6 +19,7 @@ import { targetSeason } from "./season";
 import { applySync, needsLink, syncLive, syncMal } from "./sync";
 import { DEFAULT_NOTIFICATION_SETTINGS, DEFAULT_SETTINGS, type Film, type LiveInfo, type MalInfo, type Series, type UserState } from "./types";
 import { writeRating, type RatingCategory, type RatingTarget } from "./ratings";
+import { normalizeCatchUp, pruneCatchUp } from "./catchup";
 
 type Status = "loading" | "welcome" | "ready" | "error";
 interface Store {
@@ -31,6 +34,8 @@ interface Store {
   syncError: boolean;
   pending: boolean;
   diskError: boolean;
+  /** true cuando el teléfono confirma que no hay red. */
+  offline: boolean;
   update: (fn: (s: UserState) => UserState) => void;
   patchSeries: (id: string, patch: Partial<Series>) => void;
   toggleWatched: (id: string, ep: number) => void;
@@ -62,6 +67,7 @@ function normalize(raw: unknown): UserState {
     lastSeasonCheck: r.lastSeasonCheck ?? null,
     ratings: r.ratings ?? {},
     notificationSettings: { ...DEFAULT_NOTIFICATION_SETTINGS, ...(r.notificationSettings ?? {}) },
+    catchUp: normalizeCatchUp(r.catchUp),
   };
 }
 async function readJson<T>(key: string, fallback: T): Promise<T> {
@@ -85,6 +91,8 @@ const writePublic=(key:string,value:unknown)=>void writePublicDisk(key,value).th
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const session = useLovableSession();
+  const connectivity = useConnectivity();
+  const offline = connectivity.known && !connectivity.online;
   const [guest, setGuest] = useState<boolean | null>(null);
   const [state, setState] = useState<UserState | null>(null);
   const [failed, setFailed] = useState(false);
@@ -144,7 +152,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const flush = useCallback(async (pull = false) => {
     const tag = generation.current;
     await networkReady();
-    if(getNetworkMode()==="offline")return;
+    if(getNetworkMode()==="offline"||deviceOffline())return;
     if (!account || sending.current === tag || !record.current || (!pull && !record.current.pending)) return;
     sending.current = tag;
     try {
@@ -212,7 +220,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const pull = disconnected.current || Date.now() - lastPull > 300000;
       if (pull) lastPull = Date.now();
       void flush(pull);
-      if (getNetworkMode()!=="offline" && (needsRefresh || Date.now() - refreshed.current > STALE) && Date.now()-lastCheck >= 120000) {
+      if (getNetworkMode()!=="offline" && !deviceOffline() && (needsRefresh || Date.now() - refreshed.current > STALE) && Date.now()-lastCheck >= 120000) {
         lastCheck = Date.now();
         needsRefresh = false;
         void refreshRef.current(true);
@@ -240,6 +248,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         malRef.current=malCache;
         refreshed.current=cached.at;
         accept(doc);
+        // La tarea en segundo plano de Android necesita saber qué calendario leer.
+        void AsyncStorage.setItem(LAST_KEY_POINTER, storageKey).catch(() => undefined);
+        void registerBackgroundSync();
         // La base histórica y las imágenes conocidas se preparan después de mostrar el calendario.
         // Nunca bloquea el primer render ni reemplaza datos guardados si la red falla.
         if (mode === "account"){lastBackground=Date.now();void startBackgroundDownload(doc.local,cached.data);}
@@ -253,6 +264,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     })();
     const interval = setInterval(resume, 30000);
     const networkUnsubscribe=subscribeNetworkMode(()=>{if(getNetworkMode()!=="offline"){lastPull=0;lastCheck=0;resume();if(record.current&&mode==="account")void startBackgroundDownload(record.current.local,liveRef.current);}});
+    // Al volver la red se reanuda sola la sincronización pendiente y las descargas.
+    const connectivityUnsubscribe=subscribeConnectivity(()=>{if(!deviceOffline()&&getNetworkMode()!=="offline"){lastPull=0;lastCheck=0;resume();}});
     const subscription = AppState.addEventListener("change", x => {
       if (x === "active") { lastPull = 0; lastCheck = 0; resume(); }
     });
@@ -260,7 +273,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       generation.current++;
       clearInterval(interval);
       if(startup)clearTimeout(startup);
-      subscription.remove();networkUnsubscribe();
+      subscription.remove();networkUnsubscribe();connectivityUnsubscribe();
       if (timer.current) clearTimeout(timer.current);
     };
   }, [mode, account, storageKey, accept, flush, attempt, today]);
@@ -291,6 +304,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const base = stateRef.current;
     await networkReady();
     if(getNetworkMode()==="offline"){if(!quiet)Alert.alert("Sin conexión","Activa el modo automático o en línea para actualizar.");return;}
+    if(deviceOffline()){if(!quiet)Alert.alert("Sin conexión","El teléfono no tiene internet. Se usan los datos guardados y se actualizará solo al volver la red.");return;}
     if (running.current || !base) return;
     running.current = true;
     setBusy(true);
@@ -331,7 +345,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     (id: string, ep: number) =>
       update((s) => {
         const ani = s.series.find(x=>x.id===id)?.anilistId;
-        return toggleEpisode(s,id,ep,toISO(new Date()),ani ? liveRef.current[ani] : undefined);
+        const now = toISO(new Date());
+        // Al recuperar los atrasos, el plan temporal de «Ponerme al día» se retira solo.
+        return pruneCatchUp(toggleEpisode(s,id,ep,now,ani ? liveRef.current[ani] : undefined), now);
       }),
     [update],
   );
@@ -342,7 +358,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const status: Status = session.status === "loading" || guest === null ? "loading" : !mode ? "welcome" : failed ? "error" : state && owner === storageKey ? "ready" : "loading";
   const ctx = useMemo<LiveCtx>(() => ({ live, mal }), [live, mal]);
-  const value: Store = { loadTracks, status, mode, state: owner === storageKey && mode ? state : null, ctx, today, busy, syncError, pending, diskError, update, patchSeries, toggleWatched, patchFilm, rate, refresh, enterGuest, retry: () => setAttempt((n) => n + 1) };
+  const value: Store = { loadTracks, status, mode, state: owner === storageKey && mode ? state : null, ctx, today, busy, syncError, pending, diskError, offline, update, patchSeries, toggleWatched, patchFilm, rate, refresh, enterGuest, retry: () => setAttempt((n) => n + 1) };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -53,6 +53,136 @@
       }
     },
     {
+      "name": "reportIssues",
+      "method": "POST",
+      "path": "/api/public/report-issues",
+      "file": "src/routes/api/public/report-issues.ts",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "issues": {
+            "minItems": 1,
+            "maxItems": 26,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "image-cache",
+                    "image-film",
+                    "cover",
+                    "film-cover",
+                    "id",
+                    "stream",
+                    "stream-url",
+                    "days",
+                    "live-empty",
+                    "overflow",
+                    "dup-id",
+                    "duplicate",
+                    "date",
+                    "sqlite-integrity",
+                    "sqlite-unavailable",
+                    "sqlite-check-failed",
+                    "catalog-count",
+                    "catalog-json",
+                    "catalog-covers",
+                    "metrics-invalid",
+                    "provider",
+                    "layout",
+                    "sync",
+                    "disk",
+                    "catchup-stale",
+                    "orphan-progress"
+                  ]
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": [
+                    "error",
+                    "warning",
+                    "info"
+                  ]
+                },
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                "count": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
+                },
+                "evidence": {
+                  "type": "string",
+                  "maxLength": 300
+                }
+              },
+              "required": [
+                "type",
+                "severity",
+                "title",
+                "count"
+              ]
+            }
+          },
+          "appVersion": {
+            "type": "string",
+            "maxLength": 24
+          },
+          "platform": {
+            "type": "string",
+            "maxLength": 16
+          },
+          "persistent": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "issues",
+          "appVersion",
+          "platform"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "configured": {
+            "type": "boolean"
+          },
+          "created": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "updated": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "url": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "configured",
+          "created",
+          "updated",
+          "url"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "saveState",
       "method": "PUT",
       "path": "/api/public/state",
@@ -95,11 +225,21 @@
     "src/integrations/auth/setup.ts": "sha256:8c1ecff62a37f38631cc2e2a6e571e2d106c6408a867cb5b00f0759ae98fe3de",
     "src/lib/api-auth.server.ts": "sha256:d021271dc0a50f3a082f494753c2dd8256bb6a0cfd2b501dc6c5830a55d4ea14",
     "src/lib/api-route.ts": "sha256:329612f84a59df70d8ffd91640bb35d99fb8adaab52d1a785ce5b2f804d4ad9c",
-    "src/lib/initial.ts": "sha256:4fbffc24c51845cf74b0420c960a538ecee7ef6e9c40e60e19fc9ac1af8cfe9a",
+    "src/lib/api-schemas/issue-report.ts": "sha256:d1e66f851892d83d1e36497ba29b7934d2a1189db3637fd70bb39df069e1b1d5",
+    "src/lib/artwork.ts": "sha256:0f86d3eabb79fd66e884f058d3cd3db19aae2fa1dc23534c3baa059343888be2",
+    "src/lib/catalog.ts": "sha256:73000deb73debbb180b6e8b366268ac48fc86e179f9a28a55b209520601f2e50",
+    "src/lib/catchup.ts": "sha256:ff93acbcbb23db79c0ae6778855e608251ec4292f268f7f9a4f9533354b27007",
+    "src/lib/credits.ts": "sha256:5b6c0f6aba40fcd232a186d9d110d0e18588bfb432e02d4597e353a95eae5bac",
+    "src/lib/franchise.ts": "sha256:6ada06cc3e8e9143f3a0b50bb4c2c06d21b00105a8724457f4c16f5ca960d25f",
+    "src/lib/initial.ts": "sha256:50a353cba76295eb8dce9771906bd42219b88016025726dc642a5d15a3165bc6",
     "src/lib/lovable-auth-api.server.ts": "sha256:bd521db00ca8bf8fa889a4535dd45f6009f5f748d2a21471807f9218712070f8",
-    "src/lib/schedule.ts": "sha256:3e4187d471c45b99a919528d3381d06f7ee2255c928a89b2672f41647da43681",
-    "src/lib/season.ts": "sha256:6e4cf5705cb0464b2c6eda01fef27a576fa6d8853693929977bedf2e72a68638",
-    "src/lib/types.ts": "sha256:ee25887d059db474e3f0cb1f9a4bcf2276a47a71175d45a08d93ab68d62e43c7",
+    "src/lib/profile-cache.ts": "sha256:6212ffb15e379dbdbf365ac01ca16bc4bc55dfc6b5a6bc4f2f9c36b78fde7f49",
+    "src/lib/public-api.ts": "sha256:8a4071795259b24c496b3f7576b97b237e60eddd78cba13ecd5fbf45870ede03",
+    "src/lib/schedule.ts": "sha256:fe06b83ff9eca8c7e6f2123d9ed44404b4af5cbf168efeb8f8be88f1541dc70f",
+    "src/lib/season.ts": "sha256:dbebc161f506f03a3e68fdb35adabf3276f615a08f7a96a90f6fdc2bcaea4d2a",
+    "src/lib/sources.ts": "sha256:6126b00fe5ec0f3425b4353669c0dba2323d0e06a0c848eb1e63703a7115e959",
+    "src/lib/types.ts": "sha256:d81ace098cf798f7f20bda753e113af8543fb93b118f1f2c0a15a00d9e8f72ef",
+    "src/routes/api/public/report-issues.ts": "sha256:e11209931237c720d7cbe4a3c6c00fce34fab98e83e8a0b831fea3bf5a53a309",
     "src/routes/api/public/starter.ts": "sha256:18f5517346a7f81d1e1fc1e30941c0b5bf18ad3fc587fce9e4f674f4936b34f3",
     "src/routes/api/public/state.ts": "sha256:36d725c32a557b546b779a232c515ed18b620698afbfa4a5e1d24a0d808dca09",
     "src/routes/api/public/version.ts": "sha256:a0e9680baf0700f6716d068920d21c470034b70aa4461ab38f1d02f25bf5c49b"

@@ -10,6 +10,7 @@ import { Welcome } from "@/components/app/Welcome";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useStore } from "@/lib/app-store";
+import { extraItems } from "@/lib/catchup";
 import {
   addDays, dayPlan, DAY_NAMES, DAY_SHORT, EP_MINUTES, FILM_LABEL, fridaySlot, hypeOf, liveOf, longDate, openUrl, parseISO, pendingItems, shortDate, streamLinks, weekday, weekStart,
   type PendingItem, type PlanItem,
@@ -68,11 +69,16 @@ export default function HomeScreen() {
     rows.push({ k: "group", id: `g-${g.key}`, label: g.label, right: `${g.items.length} ${g.items.length === 1 ? "episodio" : "episodios"}` });
     for (const item of g.items) rows.push({ k: "item", id: item.series.id, item });
   }
+  const extras = extraItems(state, date, today);
+  if (extras.length) {
+    rows.push({ k: "group", id: "g-catchup", label: "Ponerme al día · temporal", right: `${extras.length} extra` });
+    for (const item of extras) rows.push({ k: "item", id: `cu-${item.series.id}-${item.info.ep}`, item });
+  }
   if (slot) {
     rows.push({ k: "group", id: "g-film", label: "Viernes de película", right: `Toca: ${FILM_LABEL[slot.type]}` });
     rows.push({ k: "film", id: "film", type: slot.type, film: slot.film });
   }
-  if (!plan.groups.length && !slot) rows.push({ k: "note", id: "empty", text: "Nada programado para este día." });
+  if (!plan.groups.length && !slot && !extras.length) rows.push({ k: "note", id: "empty", text: "Nada programado para este día." });
   if (plan.overflow.length) rows.push({ k: "note", id: "overflow", text: `Fuera por cupo (menos hype): ${plan.overflow.map((s) => s.title).join(", ")}.` });
   if (pending.length) {
     rows.push({ k: "group", id: "g-pend", label: "Pendientes", right: `${pending.length} sin ver` });
@@ -85,7 +91,7 @@ export default function HomeScreen() {
         <View>
           <Text className="text-[22px] font-extrabold">Mi anime</Text>
           <Text className="text-[13px] font-semibold uppercase tracking-widest text-muted-foreground">
-            {store.diskError ? "No se pudo guardar en el teléfono" : store.mode === "local" ? "Solo en este teléfono" : store.pending ? "Guardado en el teléfono · pendiente de sincronizar" : store.syncError ? "Actualización parcial · datos guardados" : store.busy ? "Actualizando…" : "Guardado en tu cuenta"}
+            {store.diskError ? "No se pudo guardar en el teléfono" : store.offline ? "Sin conexión · usando datos guardados" : store.mode === "local" ? "Solo en este teléfono" : store.pending ? "Guardado en el teléfono · pendiente de sincronizar" : store.syncError ? "Actualización parcial · datos guardados" : store.busy ? "Actualizando…" : "Guardado en tu cuenta"}
           </Text>
         </View>
         <Pressable accessibilityRole="button" accessibilityLabel="Cuenta y ajustes" onPress={() => router.push("/cuenta")} className="min-h-[44px] justify-center rounded-control bg-secondary px-4 active:opacity-70">
@@ -185,7 +191,7 @@ export default function HomeScreen() {
     }
     if (row.k === "film") {
       const f = row.film;
-      if (!f) return <Text className="rounded-card bg-card p-inset text-[15px] text-muted-foreground">No hay nada en la cola de {FILM_LABEL[row.type].toLowerCase()}. Agrégala desde la web.</Text>;
+      if (!f) return <Text className="rounded-card bg-card p-inset text-[15px] text-muted-foreground">No hay nada en la cola de {FILM_LABEL[row.type].toLowerCase()}. Agrégala desde Catálogo.</Text>;
       return (
         <View className="flex-row items-center gap-item rounded-card bg-card p-item">
           <Cover src={(f.anilistId ? ctx.live[f.anilistId]?.cover : null) ?? f.cover} title={f.title} className="h-[96px] w-[64px]" />

@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as McpRouteImport } from './routes/mcp'
 import { Route as Char91DotwellKnownChar93OauthProtectedResourceRouteImport } from './routes/[.well-known]/oauth-protected-resource'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth.$'
+import { Route as ApiPublicReportIssuesRouteImport } from './routes/api/public/report-issues'
 import { Route as ApiPublicStarterRouteImport } from './routes/api/public/starter'
 import { Route as ApiPublicStateRouteImport } from './routes/api/public/state'
 import { Route as ApiPublicVersionRouteImport } from './routes/api/public/version'
@@ -38,6 +39,11 @@ const ApiAuthSplatRoute = ApiAuthSplatRouteImport.update({
   path: '/api/auth/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicReportIssuesRoute = ApiPublicReportIssuesRouteImport.update({
+  id: '/api/public/report-issues',
+  path: '/api/public/report-issues',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicStarterRoute = ApiPublicStarterRouteImport.update({
   id: '/api/public/starter',
   path: '/api/public/starter',
@@ -59,6 +65,7 @@ export interface FileRoutesByFullPath {
   '/mcp': typeof McpRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/public/report-issues': typeof ApiPublicReportIssuesRoute
   '/api/public/starter': typeof ApiPublicStarterRoute
   '/api/public/state': typeof ApiPublicStateRoute
   '/api/public/version': typeof ApiPublicVersionRoute
@@ -68,6 +75,7 @@ export interface FileRoutesByTo {
   '/mcp': typeof McpRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/public/report-issues': typeof ApiPublicReportIssuesRoute
   '/api/public/starter': typeof ApiPublicStarterRoute
   '/api/public/state': typeof ApiPublicStateRoute
   '/api/public/version': typeof ApiPublicVersionRoute
@@ -78,6 +86,7 @@ export interface FileRoutesById {
   '/mcp': typeof McpRoute
   '/.well-known/oauth-protected-resource': typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
+  '/api/public/report-issues': typeof ApiPublicReportIssuesRoute
   '/api/public/starter': typeof ApiPublicStarterRoute
   '/api/public/state': typeof ApiPublicStateRoute
   '/api/public/version': typeof ApiPublicVersionRoute
@@ -89,6 +98,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/.well-known/oauth-protected-resource'
     | '/api/auth/$'
+    | '/api/public/report-issues'
     | '/api/public/starter'
     | '/api/public/state'
     | '/api/public/version'
@@ -98,6 +108,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/.well-known/oauth-protected-resource'
     | '/api/auth/$'
+    | '/api/public/report-issues'
     | '/api/public/starter'
     | '/api/public/state'
     | '/api/public/version'
@@ -107,6 +118,7 @@ export interface FileRouteTypes {
     | '/mcp'
     | '/.well-known/oauth-protected-resource'
     | '/api/auth/$'
+    | '/api/public/report-issues'
     | '/api/public/starter'
     | '/api/public/state'
     | '/api/public/version'
@@ -117,6 +129,7 @@ export interface RootRouteChildren {
   McpRoute: typeof McpRoute
   Char91DotwellKnownChar93OauthProtectedResourceRoute: typeof Char91DotwellKnownChar93OauthProtectedResourceRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiPublicReportIssuesRoute: typeof ApiPublicReportIssuesRoute
   ApiPublicStarterRoute: typeof ApiPublicStarterRoute
   ApiPublicStateRoute: typeof ApiPublicStateRoute
   ApiPublicVersionRoute: typeof ApiPublicVersionRoute
@@ -152,6 +165,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/report-issues': {
+      id: '/api/public/report-issues'
+      path: '/api/public/report-issues'
+      fullPath: '/api/public/report-issues'
+      preLoaderRoute: typeof ApiPublicReportIssuesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/starter': {
       id: '/api/public/starter'
       path: '/api/public/starter'
@@ -182,6 +202,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91DotwellKnownChar93OauthProtectedResourceRoute:
     Char91DotwellKnownChar93OauthProtectedResourceRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiPublicReportIssuesRoute: ApiPublicReportIssuesRoute,
   ApiPublicStarterRoute: ApiPublicStarterRoute,
   ApiPublicStateRoute: ApiPublicStateRoute,
   ApiPublicVersionRoute: ApiPublicVersionRoute,

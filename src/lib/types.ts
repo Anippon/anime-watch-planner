@@ -128,6 +128,25 @@ export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
   quietEnd: 7,
 };
 
+export type CatchUpSlot = "sim" | "fin" | "live" | "manana" | "tarde" | "noche";
+
+/** Un episodio atrasado reubicado, solo por esa fecha, en un cupo libre. No cambia los días habituales de la serie. */
+export interface CatchUpExtra {
+  seriesId: string;
+  episode: number;
+  /** Día (ISO) en que se propone verlo. */
+  date: string;
+  slot: CatchUpSlot;
+}
+
+/** Plan temporal de «Ponerme al día»: desaparece al ver los episodios o al deshacerlo. */
+export interface CatchUpPlan {
+  id: string;
+  createdAt: string;
+  maxPerDay: number;
+  extras: CatchUpExtra[];
+}
+
 export interface UserState {
   version: 1;
   series: Series[];
@@ -138,6 +157,8 @@ export interface UserState {
   /** Valoraciones personales locales, separadas de MAL/AniList. */
   ratings?: Record<string, RatingValue>;
   notificationSettings?: NotificationSettings;
+  /** Plan temporal de puesta al día; null cuando no hay ninguno activo. */
+  catchUp?: CatchUpPlan | null;
 }
 
 export interface LiveInfo {

@@ -1,6 +1,6 @@
 import * as WebBrowser from "expo-web-browser";
 import { useEffect, useRef, useState } from "react";
-import { Alert, ScrollView, Share, TextInput, View } from "react-native";
+import { Alert, Linking, Pressable, ScrollView, Share, TextInput, useWindowDimensions, View } from "react-native";
 
 import { authMessage } from "@/components/app/Welcome";
 import { Stepper } from "@/components/native";
@@ -11,10 +11,12 @@ import { availableDeviceBytes, persistentImageUsage } from "@/lib/disk";
 import { backgroundDownloadStatus } from "@/lib/background-download";
 import { useStore } from "@/lib/app-store";
 import { signIn, signOut, useLovableSession } from "@/lib/lovable-auth-phone";
-import { getNetworkMode, networkReady, setNetworkMode, subscribeNetworkMode, type NetworkMode } from "@/lib/network-policy";
+import { getNetworkMode, getWifiOnly, networkReady, setNetworkMode, setWifiOnly, subscribeNetworkMode, type NetworkMode } from "@/lib/network-policy";
+import { connectivityAvailable, useConnectivity } from "@/lib/connectivity";
+import { backgroundTaskAvailable, backgroundTaskStatus, type BackgroundTaskStatus } from "@/lib/background-sync";
 import { providerHealth, loadProviderHealth } from "@/lib/public-api";
 import { useRouter } from "expo-router";
-import { diagnose, deepDiagnose, repairKnownImages } from "@/lib/diagnostics";
+import { diagnose, deepDiagnose, issueReport, lastAutoDiagnosis, recordIssues, repairIssues, sendIssueReport, type AutoDiagnosis, type DiagnosticIssue } from "@/lib/diagnostics";
 import { parseBackup, serializeBackup } from "@/lib/backup";
 import { askNotificationPermission, useNotificationPermission } from "@/lib/anime-notifications";
 
@@ -23,29 +25,65 @@ const ISSUER = (process.env.EXPO_PUBLIC_LOVABLE_AUTH_ISSUER ?? "").replace(/\/+$
 export default function AccountScreen() {
   const router=useRouter();
   const session = useLovableSession();
-  const { state, ctx, update, refresh, busy, syncError, pending, diskError } = useStore();
+  const { state, ctx, today, mode, update, refresh, busy, syncError, pending, diskError, offline } = useStore();
+  const win = useWindowDimensions();
+  const connectivity = useConnectivity();
   const notifications = useNotificationPermission();
   const [health,setHealth]=useState(providerHealth);
   const [networkMode,setMode]=useState(getNetworkMode);
   useEffect(()=>{void networkReady().then(()=>setMode(getNetworkMode()));void loadProviderHealth().then(()=>setHealth(providerHealth()));return subscribeNetworkMode(()=>setMode(getNetworkMode()));},[]);
   const setPolicy=(mode:NetworkMode)=>void setNetworkMode(mode).catch(()=>Alert.alert("Conectividad","No se pudo guardar la preferencia."));
   useEffect(()=>{const timer=setInterval(()=>setHealth(providerHealth()),3000);return()=>clearInterval(timer);},[]);
-  const [diagnostic, setDiagnostic] = useState<ReturnType<typeof diagnose>>([]);
+  const [wifiOnly,setWifi]=useState(getWifiOnly);
+  const [taskStatus,setTaskStatus]=useState<BackgroundTaskStatus>();
+  const [auto,setAuto]=useState<AutoDiagnosis>();
+  useEffect(()=>{void networkReady().then(()=>setWifi(getWifiOnly()));void backgroundTaskStatus().then(setTaskStatus);void lastAutoDiagnosis().then(setAuto);},[]);
+  const [diagnostic, setDiagnostic] = useState<DiagnosticIssue[]>([]);
   const [selected,setSelected]=useState<string[]>([]);
   const [checking,setChecking]=useState(false);
   const [checkLabel,setCheckLabel]=useState("");
+  const [outcome,setOutcome]=useState("");
+  const [showAll,setShowAll]=useState(false);
   const cancelCheck=useRef(false);
+  const stateRef=useRef(state);stateRef.current=state;
+  const ctxRef=useRef(ctx);ctxRef.current=ctx;
+  const runtime={today,pending,syncError,diskError,offline,window:{width:win.width,height:win.height,fontScale:win.fontScale}};
   const selectable=diagnostic.filter(i=>i.severity!=="info");
   const allSelected=selectable.length>0&&selectable.every(i=>selected.includes(i.id));
-  const repairable=selected.filter(i=>i.startsWith("image-cache:")).length;
+  const chosen=diagnostic.filter(i=>selected.includes(i.id));
+  const repairable=chosen.filter(i=>i.repair).length;
+  const reportable=issueReport(chosen).length;
+  const counts={error:diagnostic.filter(i=>i.severity==="error").length,warning:diagnostic.filter(i=>i.severity==="warning").length};
+  const analyze=async(deep:boolean)=>{
+    if(checking)return;
+    cancelCheck.current=false;setSelected([]);setOutcome("");
+    if(!deep){const found=diagnose(state,ctx,runtime);setDiagnostic(found);void recordIssues(found,today);return;}
+    setCheckLabel("Preparando…");setChecking(true);
+    try{const found=await deepDiagnose(state,ctx,setCheckLabel,()=>cancelCheck.current,runtime);setDiagnostic(found);void recordIssues(found,today);}
+    catch{setOutcome("No se pudo completar el análisis profundo.");}
+    finally{setChecking(false);}
+  };
   const repair=async()=>{
-    if(!state||checking)return;
-    cancelCheck.current=false;setChecking(true);
+    if(!state||checking||!repairable)return;
+    const ids=[...selected];
+    cancelCheck.current=false;setChecking(true);setOutcome("");setCheckLabel("Reparando…");
     try{
-      const result=await repairKnownImages(state,ctx,selected,(done,total)=>setCheckLabel(`Verificando portadas ${done}/${total}`),()=>cancelCheck.current);
-      setDiagnostic(await deepDiagnose(state,ctx));setSelected([]);
-      Alert.alert("Reparación de portadas",`Verificadas: ${result.repaired}/${result.attempted}. Pendientes: ${result.total-result.repaired}.`);
-    }catch{Alert.alert("Diagnóstico","No se pudo completar la reparación.");}finally{setChecking(false);}
+      const result=await repairIssues({ids,issues:diagnostic,getState:()=>stateRef.current,ctx,today,update,refresh:()=>refresh(),progress:(done,total,label)=>setCheckLabel(`${label} ${done}/${total}`),cancelled:()=>cancelCheck.current});
+      // Verificación posterior: se vuelve a analizar y se cuenta lo que de verdad dejó de aparecer.
+      setCheckLabel("Verificando el resultado…");
+      const after=await deepDiagnose(stateRef.current,ctxRef.current,undefined,()=>false,runtime);
+      const still=after.filter(i=>ids.includes(i.id));
+      setDiagnostic(after);setSelected(still.map(i=>i.id));
+      setOutcome(`Reparación ${cancelCheck.current?"cancelada":"terminada"}: ${ids.length-still.length} de ${ids.length} incidencias resueltas y verificadas.${still.length?` ${still.length} siguen presentes${result.manual?` (${result.manual} requieren revisión manual)`:""} y quedaron seleccionadas.`:""}`);
+    }catch{setOutcome("No se pudo completar la reparación. No se perdió ningún dato.");}finally{setChecking(false);}
+  };
+  const sendReport=async()=>{
+    if(checking||!reportable)return;
+    setChecking(true);setCheckLabel("Enviando a GitHub…");setOutcome("");
+    try{
+      const sent=await sendIssueReport(chosen);
+      setOutcome(!sent?"No hay incidencias reportables en la selección.":!sent.configured?"El envío a GitHub aún no está activado: falta guardar el token del repositorio en los secretos del proyecto. Mientras tanto puedes compartir el informe.":`Reporte enviado a GitHub: ${sent.created} nuevas, ${sent.updated} actualizadas.`);
+    }catch{setOutcome("No se pudo enviar el reporte. Reintenta con conexión o comparte el informe.");}finally{setChecking(false);}
   };
   const [backupText, setBackupText] = useState("");
   const [imageUsage,setImageUsage]=useState<ReturnType<typeof persistentImageUsage>>();
@@ -145,7 +183,7 @@ export default function AccountScreen() {
         <Button variant="tinted" onPress={measureStorage}>Actualizar medición</Button>
         <Text className="text-[13px] text-muted-foreground">
           Descarga en segundo plano: {background?.state==="running" ? (background.message ?? "Preparando…") + (background.total ? ` · ${background.done ?? 0}/${background.total}` : "") :
-            background?.state==="complete" ? "completada" :
+            background?.state==="complete" ? `completada${background.detailsTotal?` · fichas completas ${background.detailsDone??0}/${background.detailsTotal}`:""}` :
             background?.state==="partial" ? (background.message??"parcial; se conservaron los datos anteriores") :
             background?.state==="blocked" ? "pausada para proteger el espacio libre" :
             background?.state==="unsupported" ? "requiere la compilación móvil" : "pendiente de iniciar sesión"}
@@ -173,25 +211,44 @@ export default function AccountScreen() {
 
       <View className="gap-item rounded-card bg-card p-inset">
         <Text className="text-[17px] font-bold">Diagnóstico</Text>
-        <Text className="text-[13px] text-muted-foreground">Revisa portadas, identificadores, plataformas y días sin modificar datos.</Text>
-        <Button variant="tinted" disabled={!state||checking} onPress={() => {setSelected([]);setDiagnostic(diagnose(state, ctx));}}>Ejecutar diagnóstico</Button>
-        <Button variant="tinted" disabled={checking||!state} onPress={()=>{cancelCheck.current=false;setCheckLabel("Preparando…");setChecking(true);setSelected([]);void deepDiagnose(state,ctx,setCheckLabel,()=>cancelCheck.current).then(setDiagnostic).catch(()=>Alert.alert("Diagnóstico","No se pudo completar la comprobación.")).finally(()=>setChecking(false));}}>{checking?checkLabel:"Análisis local ampliado"}</Button>
-        {checking?<Button variant="ghost" onPress={()=>{cancelCheck.current=true;setCheckLabel("Cancelando…");}}>Cancelar análisis o reparación</Button>:null}
-        {diagnostic.some(i=>i.severity!=="info")?<View className="gap-inline"><Button variant="ghost" onPress={()=>setSelected(allSelected?[]:selectable.map(i=>i.id))}>{allSelected?"Quitar selección":"Seleccionar todos"}</Button><Button variant="tinted" disabled={!selected.length} onPress={()=>void Share.share({title:"Diagnóstico local",message:JSON.stringify(diagnostic.filter(i=>selected.includes(i.id)).map(i=>({type:i.id.split(":")[0],severity:i.severity,title:i.title})),null,2)}).catch(()=>Alert.alert("Diagnóstico","No se pudo compartir el informe."))}>{`Compartir informe (${selected.length})`}</Button></View>:null}
-        {repairable>0?<Button variant="tinted" disabled={checking||networkMode==="offline"} onPress={()=>void repair()}>{`Guardar portadas seleccionadas (${repairable})`}</Button>:null}
-        {diagnostic.map(item => <View key={item.id} className="rounded-control bg-secondary p-item">
-          <Text className="font-bold">{item.severity === "error" ? "Error" : item.severity === "warning" ? "Aviso" : "Información"} · {item.title}</Text>
-          <Text>{item.detail}</Text>
-          {item.severity!=="info"?<Button variant="ghost" onPress={()=>setSelected(old=>old.includes(item.id)?old.filter(id=>id!==item.id):[...old,item.id])}>{selected.includes(item.id)?"Seleccionado ✓":"Seleccionar"}</Button>:null}
-          {state?.series.some(s=>s.id===item.id.split(":").slice(1).join(":"))?<Button variant="tinted" onPress={()=>router.push({pathname:"/serie/[id]",params:{id:item.id.split(":").slice(1).join(":")}})}>Abrir ficha</Button>:null}
-          {item.fix ? <Text className="text-muted-foreground">{item.fix}</Text> : null}
-        </View>)}
+        <Text className="text-[13px] text-muted-foreground">Se ejecuta solo una vez al día. Revisa datos, cupos, imágenes, sincronización, fuentes e interfaz sin modificar nada.</Text>
+        <Text className="text-[13px] text-muted-foreground">{auto?`Último automático: ${new Date(auto.at).toLocaleString("es-CL")} · ${auto.errors} errores, ${auto.warnings} avisos, ${auto.persistent} persistentes${auto.reportedAt?` · reportado a GitHub el ${new Date(auto.reportedAt).toLocaleDateString("es-CL")}`:""}`:"Aún no se ha ejecutado el diagnóstico automático."}</Text>
+        <Button variant="tinted" disabled={!state||checking} onPress={()=>void analyze(false)}>Diagnóstico rápido</Button>
+        <Button disabled={checking||!state} onPress={()=>void analyze(true)}>{checking?checkLabel:"Análisis profundo"}</Button>
+        {checking?<Button variant="ghost" onPress={()=>{cancelCheck.current=true;setCheckLabel("Cancelando…");}}>Cancelar</Button>:null}
+        {outcome?<Text accessibilityLiveRegion="polite" className="rounded-control bg-secondary p-item font-semibold">{outcome}</Text>:null}
+        {diagnostic.length?<Text className="font-semibold">{counts.error} errores · {counts.warning} avisos · {diagnostic.length-counts.error-counts.warning} informativos</Text>:null}
+        {selectable.length?<View className="gap-inline">
+          <Button variant="ghost" onPress={()=>setSelected(allSelected?[]:selectable.map(i=>i.id))}>{allSelected?"Quitar selección":`Seleccionar todas (${selectable.length})`}</Button>
+          <Button disabled={checking||!repairable||offline} onPress={()=>void repair()}>{`Reparar seleccionadas (${repairable})`}</Button>
+          <Button variant="tinted" disabled={checking||!reportable||offline||mode!=="account"} onPress={()=>void sendReport()}>{`Enviar a GitHub (${reportable} tipo${reportable===1?"":"s"})`}</Button>
+          <Button variant="ghost" disabled={!selected.length} onPress={()=>void Share.share({title:"Diagnóstico de Mi anime",message:JSON.stringify(issueReport(chosen),null,2)}).catch(()=>setOutcome("No se pudo compartir el informe."))}>{`Compartir informe (${selected.length})`}</Button>
+          <Text className="text-[13px] text-muted-foreground">El informe solo lleva tipo, gravedad, cantidad y evidencia técnica: sin títulos de tu biblioteca ni credenciales.</Text>
+        </View>:null}
+        {(showAll?diagnostic:diagnostic.slice(0,40)).map(item=>{
+          const checked=selected.includes(item.id),pick=item.severity!=="info";
+          return <View key={item.id} className="gap-inline rounded-control bg-secondary p-item">
+            <Pressable accessibilityRole="checkbox" accessibilityState={{checked,disabled:!pick}} disabled={!pick} onPress={()=>setSelected(old=>checked?old.filter(id=>id!==item.id):[...old,item.id])} className="min-h-[44px] flex-row items-center gap-stack active:opacity-70">
+              {pick?<View className={checked?"h-[24px] w-[24px] items-center justify-center rounded-md bg-primary":"h-[24px] w-[24px] rounded-md border-2 border-border"}>{checked?<Text className="text-[15px] font-extrabold text-primary-foreground">✓</Text>:null}</View>:null}
+              <View className="flex-1">
+                <Text className="font-bold">{item.severity==="error"?"Error":item.severity==="warning"?"Aviso":"Información"} · {item.title}</Text>
+                <Text>{item.detail}</Text>
+              </View>
+            </Pressable>
+            {item.fix?<Text className="text-[13px] text-muted-foreground">{item.repair?"Reparación automática: ":"Revisión manual: "}{item.fix}</Text>:null}
+            {item.seriesId&&state?.series.some(x=>x.id===item.seriesId)?<Button variant="tinted" onPress={()=>router.push({pathname:"/serie/[id]",params:{id:item.seriesId!}})}>Abrir ficha</Button>:null}
+          </View>;
+        })}
+        {diagnostic.length>40?<Button variant="ghost" onPress={()=>setShowAll(v=>!v)}>{showAll?"Mostrar menos":`Mostrar las ${diagnostic.length-40} restantes`}</Button>:null}
       </View>
 
       <View className="gap-item">
         <Text className="text-[17px] font-bold">Conectividad</Text>
         <Text className="text-muted-foreground">Automático: datos locales primero. Sin conexión: pausa las consultas y sincronización controladas por la app. En línea: permite consultar el catálogo remoto. Los enlaces externos y el inicio de sesión son independientes.</Text>
+        <Text className="font-semibold">{!connectivityAvailable?"Estado de red: se sabrá con la nueva versión instalada":!connectivity.known?"Estado de red: comprobando…":connectivity.online?`Conectado · ${connectivity.wifi?"Wi-Fi":"datos móviles"}`:"Sin conexión · usando datos guardados"}</Text>
         <View className="flex-row flex-wrap gap-inline">{([["automatic","Automático"],["offline","Sin conexión"],["online","En línea"]] as const).map(([value,label])=><Button key={value} variant={networkMode===value?"tinted":"ghost"} onPress={()=>setPolicy(value)}>{label}</Button>)}</View>
+        <Button variant={wifiOnly?"tinted":"ghost"} onPress={()=>{const next=!wifiOnly;setWifi(next);void setWifiOnly(next).catch(()=>setWifi(!next));}}>{wifiOnly?"Descargas pesadas solo con Wi-Fi: activado":"Descargas pesadas solo con Wi-Fi: desactivado"}</Button>
+        <Text className="text-[13px] text-muted-foreground">Actualización con la app cerrada: {!backgroundTaskAvailable?"disponible al instalar la nueva versión":taskStatus?`última ejecución ${new Date(taskStatus.at).toLocaleString("es-CL")} · ${taskStatus.message}`:"programada; Android decide el momento (aprox. cada 6 horas, según batería y red)"}</Text>
         <Text className="text-[17px] font-bold">Estado de fuentes externas</Text>
         {health.length===0?<Text className="text-muted-foreground">Sin consultas registradas.</Text>:health.map(h=><View key={h.host} className="rounded-control bg-card p-item"><Text className="font-bold">{h.host}</Text><Text>Última consulta exitosa: {h.lastSuccess?new Date(h.lastSuccess).toLocaleString("es-CL"):"Sin registro"}</Text><Text>Último intento: {h.lastAttempt?new Date(h.lastAttempt).toLocaleString("es-CL"):"Sin registro"}</Text>{h.error?<Text>{h.error}</Text>:null}<Text>{h.blockedUntil&&h.blockedUntil>Date.now()?`Pausa hasta ${new Date(h.blockedUntil).toLocaleTimeString("es-CL")}`:`Fallos consecutivos: ${h.failures}`}</Text></View>)}
         <Text className="text-[17px] font-bold">Datos en vivo</Text>

@@ -7,6 +7,7 @@ import { Cover,Check } from "@/components/app/parts";
 import { useStore } from "@/lib/app-store";
 import { pendingItems,shortDate } from "@/lib/schedule";
 import { poster } from "@/lib/artwork";
+import { rescheduledDate } from "@/lib/catchup";
 
 export default function Pending(){
   const router=useRouter(),{state,ctx,today,toggleWatched}=useStore();
@@ -17,7 +18,7 @@ export default function Pending(){
     renderItem={({item:r})=><View className="flex-row items-center rounded-card bg-card p-item gap-stack">
       <Pressable className="flex-1 flex-row gap-stack" onPress={()=>router.push({pathname:"/serie/[id]",params:{id:r.series.id}})}>
         <Cover src={poster(r.series,ctx.live,r.info.ep??1)} title={r.series.title} className="w-[52px] h-[76px]"/>
-        <View className="flex-1 justify-center"><Text className="font-bold">{r.series.title}</Text><Text className="text-muted-foreground">Ep. {r.info.ep} · {shortDate(r.date)}</Text></View>
+        <View className="flex-1 justify-center"><Text className="font-bold">{r.series.title}</Text><Text className="text-muted-foreground">Ep. {r.info.ep} · {shortDate(r.date)}</Text>{state&&r.info.ep!=null&&rescheduledDate(state,r.series.id,r.info.ep,today)?<Text className="text-[13px] text-primary">Reprogramado para el {shortDate(rescheduledDate(state,r.series.id,r.info.ep,today)!)}</Text>:null}</View>
       </Pressable>
       <Check label={"Visto: "+r.series.title} checked={false} onToggle={()=>{if(r.info.ep!=null)toggleWatched(r.series.id,r.info.ep);}}/>
     </View>}/>;

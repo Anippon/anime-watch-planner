@@ -1,0 +1,19 @@
+import { z } from "zod/v4";
+
+/** Tipos de incidencia que la app puede reportar. La lista es cerrada: limita cuántos issues distintos pueden existir. */
+export const ISSUE_TYPES = [
+  "image-cache", "image-film", "cover", "film-cover", "id", "stream", "stream-url", "days", "live-empty", "overflow", "dup-id", "duplicate", "date",
+  "sqlite-integrity", "sqlite-unavailable", "sqlite-check-failed", "catalog-count", "catalog-json", "catalog-covers", "metrics-invalid",
+  "provider", "layout", "sync", "disk", "catchup-stale", "orphan-progress",
+] as const;
+
+export const IssueReport = z.object({
+  issues: z
+    .array(z.object({ type: z.enum(ISSUE_TYPES), severity: z.enum(["error", "warning", "info"]), title: z.string().trim().min(1).max(120), count: z.number().int().min(1).max(100000), evidence: z.string().max(300).optional() }))
+    .min(1)
+    .max(ISSUE_TYPES.length),
+  appVersion: z.string().max(24),
+  platform: z.string().max(16),
+  persistent: z.boolean().optional(),
+});
+export const IssueReportResult = z.object({ configured: z.boolean(), created: z.number().int(), updated: z.number().int(), url: z.string().nullable() });

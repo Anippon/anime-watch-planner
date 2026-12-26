@@ -3,16 +3,20 @@ import { getCache, putCache } from "./cache-db";
 import { downloadInfo, type DownloadInfo } from "./local-catalog";
 import { downloadOfflineCatalog, type Progress } from "./offline-download";
 import { availableDeviceBytes, storePoster, savedPoster } from "./disk";
-import { getNetworkMode, networkReady } from "./network-policy";
+import { getNetworkMode, heavyDownloadsAllowed, networkReady } from "./network-policy";
+import { episodes, profile, relatedWorks } from "./profile";
 import { seasons } from "./artwork";
-import type { LiveInfo, UserState } from "./types";
+import type { LiveInfo, Series, UserState } from "./types";
 
 const STATUS_KEY = "background-download-status-v1";
 const MIN_FREE_BYTES = 256 * 1024 * 1024;
 
 export type BackgroundDownloadStatus = {
   state: "idle" | "running" | "complete" | "partial" | "blocked" | "unsupported";
-  stage?: "catalog" | "images";
+  stage?: "catalog" | "images" | "details";
+  /** Fichas (datos, reparto, equipo, episodios y relaciones) ya guardadas en el teléfono. */
+  detailsDone?: number;
+  detailsTotal?: number;
   done?: number;
   total?: number;
   catalog?: DownloadInfo;
@@ -59,10 +63,54 @@ function progressMessage(p: Progress): Partial<BackgroundDownloadStatus> {
   };
 }
 
+/** Obras cuya ficha completa se guarda por adelantado, con los mismos identificadores que usa la pantalla de ficha. */
+export function detailTargets(state: UserState, live: Record<number, LiveInfo>): Series[] {
+  const out: Series[] = [];
+  for (const s of state.series) {
+    if (s.kind === "liveaction" || s.status === "descartado") continue;
+    const parts = seasons(s);
+    if (parts.length > 1 && parts.some((p) => p.anilistId || p.malId)) {
+      for (const p of parts) if (p.anilistId || p.malId) out.push({ ...s, anilistId: p.anilistId ?? null, malId: p.malId ?? null });
+    } else if (s.anilistId || s.malId) out.push({ ...s, malId: s.malId ?? (s.anilistId ? live[s.anilistId]?.malId ?? null : null) });
+  }
+  return out;
+}
+
+// Precarga incremental: lo que ya está vigente en la caché no vuelve a consultarse.
+async function preloadDetails(state: UserState, live: Record<number, LiveInfo>, report: (done: number, total: number) => Promise<void>) {
+  const targets = detailTargets(state, live);
+  const started = Date.now();
+  let done = 0, failures = 0;
+  for (const s of targets) {
+    if (!heavyDownloadsAllowed() || failures >= 6 || Date.now() - started > 10 * 60000) break;
+    const finished = s.kind === "finalizado";
+    const jobs: (() => Promise<unknown>)[] = [
+      () => profile(s, 1, 1, undefined, "info"),
+      () => profile(s, 1, 1, undefined, "cast").then(async (m) => {
+        // Retratos originales del reparto principal, para verlos sin conexión.
+        for (const edge of (m.characters?.edges ?? []).slice(0, 6)) {
+          for (const url of [edge.node.image?.large, edge.voiceActors?.[0]?.image?.large]) if (url && heavyDownloadsAllowed()) await storePoster(url).catch(() => url);
+        }
+      }),
+      () => profile(s, 1, 1, undefined, "staff"),
+    ];
+    if (s.malId) jobs.push(() => episodes(s.malId!, 1, finished));
+    if (s.anilistId) jobs.push(() => relatedWorks(s.anilistId!));
+    let ok = true;
+    for (const job of jobs) {
+      try { await job(); failures = 0; } catch { ok = false; failures++; if (failures >= 6) break; }
+    }
+    if (ok) done++;
+    await report(done, targets.length);
+  }
+  return { done, total: targets.length };
+}
+
 async function run(state: UserState, live: Record<number, LiveInfo>): Promise<BackgroundDownloadStatus> {
   if (Platform.OS === "web") return saveStatus({ state: "unsupported", message: "La descarga automática requiere la compilación móvil." });
   await networkReady();
   if(getNetworkMode()==="offline")return (await backgroundDownloadStatus())??{state:"idle",message:"Sin conexión por preferencia."};
+  if(!heavyDownloadsAllowed())return (await backgroundDownloadStatus())??{state:"idle",message:"En espera de Wi-Fi o de conexión."};
   const previous=await backgroundDownloadStatus();
   const free = availableDeviceBytes();
   if (free !== undefined && free < MIN_FREE_BYTES) {
@@ -100,7 +148,7 @@ async function run(state: UserState, live: Record<number, LiveInfo>): Promise<Ba
   const urls = imageUrls(state, live);
   let done = 0,failedImages=0;
   for (let i = 0; i < urls.length; i += 3) {
-    if(getNetworkMode()==="offline")break;
+    if(!heavyDownloadsAllowed())break;
     const batch=urls.slice(i,i+3);
     const results=await Promise.all(batch.map(url=>savedPoster(url)!==url?Promise.resolve(savedPoster(url)):storePoster(url).catch(()=>url)));
     done+=results.filter((r,i)=>r!==batch[i]).length;
@@ -109,7 +157,15 @@ async function run(state: UserState, live: Record<number, LiveInfo>): Promise<Ba
     if (i+3>=urls.length || i % 9 === 0) await saveStatus(current);
   }
 
-  const partial = !!catalogError||!!catalogCheckError||done!==urls.length;
+  current = { ...current, stage: "details", message: "Guardando fichas completas…" };
+  await saveStatus(current);
+  const details = await preloadDetails(state, live, async (n, total) => {
+    current = { ...current, stage: "details", detailsDone: n, detailsTotal: total, message: `Guardando fichas completas ${n}/${total}…` };
+    await saveStatus(current);
+  }).catch(() => ({ done: 0, total: 0 }));
+  current = { ...current, detailsDone: details.done, detailsTotal: details.total };
+
+  const partial = !!catalogError||!!catalogCheckError||done!==urls.length||details.done!==details.total;
   return saveStatus({
     ...current,
     state: partial ? "partial" : "complete",
@@ -117,7 +173,7 @@ async function run(state: UserState, live: Record<number, LiveInfo>): Promise<Ba
     done,
     total: urls.length,
     catalogCheckedAt:checkedAt,failedImages,
-    message: catalogError||catalogCheckError||(partial?`Imágenes guardadas: ${done}/${urls.length}; pendientes o fallidas: ${urls.length-done}.`:"Descarga en segundo plano completada."),
+    message: catalogError||catalogCheckError||(partial?`Imágenes guardadas: ${done}/${urls.length} · fichas completas: ${details.done}/${details.total}. Lo pendiente se reintenta en la próxima sesión.`:"Descarga en segundo plano completada."),
     finishedAt: Date.now(),
   });
 }

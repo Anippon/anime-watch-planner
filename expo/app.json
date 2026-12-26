@@ -30,7 +30,8 @@
       "expo-image",
       "expo-font",
       "expo-secure-store",
-      "expo-notifications"
+      "expo-notifications",
+      "expo-background-task"
     ],
     "android": {
       "package": "app.animewatchplanner.rmzg3s"

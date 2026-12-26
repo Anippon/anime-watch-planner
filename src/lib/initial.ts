@@ -2,7 +2,8 @@ import { connectFilm } from "./franchise";
 import { SEED_MOVIES, SEED_SERIES } from "@/data/seed";
 
 import { slug } from "./season";
-import { DEFAULT_SETTINGS, type Film, type UserState } from "./types";
+import { normalizeCatchUp } from "./catchup";
+import { DEFAULT_NOTIFICATION_SETTINGS, DEFAULT_SETTINGS, type Film, type UserState } from "./types";
 
 function isoFromDMY(s: string): string | null {
   const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(s);
@@ -39,5 +40,9 @@ export function normalizeState(raw: unknown): UserState {
     watched: r.watched ?? {},
     settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) },
     lastSeasonCheck: r.lastSeasonCheck ?? base.lastSeasonCheck,
+    // Valoraciones, recordatorios y plan temporal viajan con el calendario: no se descartan al guardar.
+    ratings: r.ratings && typeof r.ratings === "object" && !Array.isArray(r.ratings) ? r.ratings : {},
+    notificationSettings: { ...DEFAULT_NOTIFICATION_SETTINGS, ...(r.notificationSettings && typeof r.notificationSettings === "object" ? r.notificationSettings : {}) },
+    catchUp: normalizeCatchUp(r.catchUp),
   };
 }

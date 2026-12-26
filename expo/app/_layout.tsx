@@ -23,6 +23,7 @@ import { LovableApiGate } from "../components/lovable-api-gate";
 import { BottomNav } from "../components/app/BottomNav";
 import { StoreProvider } from "../lib/app-store";
 import { AnimeNotificationBridge } from "../components/app/AnimeNotificationBridge";
+import { DiagnosticsBridge } from "../components/app/DiagnosticsBridge";
 
 // Only Quick view has a document; the phone's type check has no DOM types.
 declare const document: {
@@ -91,6 +92,7 @@ export default function RootLayout() {
                 <StatusBar style="auto" />
                 <StoreProvider>
                   <AnimeNotificationBridge />
+                  <DiagnosticsBridge />
                   <LovableApiGate>
                     <ExpandHost>
                       <View style={{flex:1}}>
