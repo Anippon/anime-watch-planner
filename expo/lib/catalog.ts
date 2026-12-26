@@ -33,7 +33,7 @@ export type Work = WorkIds & {
 };
 export type WorkRelation = { relation:string; work:Work };
 type Page = { rows:Work[]; page:number; more:boolean; provider:Provider };
-export interface CatalogFilters { year?: string; season?: string; minScore?: string; minVotes?: string; order?: "score" | "popularity"; }
+export interface CatalogFilters { year?: string; season?: string; minScore?: string; minVotes?: string; order?: "score" | "popularity" | "followers"; }
 export interface MalAnime {
   mal_id:number; title:string; title_english?:string|null; title_japanese?:string|null;
   titles?:{type:string;title:string}[]; title_synonyms?:string[]; type?:string|null; episodes?:number|null;
@@ -94,7 +94,7 @@ export function addCatalogWork(state:UserState,w:Work):UserState {
 
 async function malPage(q:string,page:number,format:CatalogFormat,status:CatalogStatus,filters:CatalogFilters={}):Promise<Page> {
   const p=new URLSearchParams({page:String(page),limit:"20",sfw:"true"});
-  if(q) p.set("q",q); else {p.set("order_by",filters.order==="score"?"score":"members");p.set("sort","desc");}
+  if(q) p.set("q",q); else {p.set("order_by",filters.order==="score"?"score":filters.order==="popularity"?"scored_by":"members");p.set("sort","desc");}
   if(format!=="ALL") p.set("type",format.toLowerCase());
   if(status!=="all")p.set("status",status);
   if(filters.year && /^\d{4}$/.test(filters.year)) {
