@@ -7,7 +7,6 @@ import { Cover,Check } from "@/components/app/parts";
 import { useStore } from "@/lib/app-store";
 import { pendingItems,shortDate } from "@/lib/schedule";
 import { poster } from "@/lib/artwork";
-import { useRouter } from "expo-router";
 
 export default function Pending(){
   const router=useRouter(),{state,ctx,today,toggleWatched}=useStore();
