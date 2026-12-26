@@ -129,7 +129,7 @@ export default function AccountScreen() {
       <View className="gap-item rounded-card bg-card p-inset">
         <Text className="text-[17px] font-bold">Recordatorios de episodios</Text>
         <Text className="text-[13px] text-muted-foreground">Avisos locales antes, al momento y después del episodio. Se calculan en este teléfono y respetan la hora silenciosa.</Text>
-        {!notifications.allowed ? <Button variant="tinted" onPress={() => void askNotificationPermission()}>{notifications.state === "denied" ? "Abrir permisos de notificaciones" : "Activar notificaciones"}</Button> : null}
+        {!notifications.allowed ? <Button variant="tinted" onPress={() => void (notifications.state === "denied" ? notifications.openSettings() : askNotificationPermission())}>{notifications.state === "denied" ? "Abrir permisos de notificaciones" : "Activar notificaciones"}</Button> : null}
         {notification ? <Stepper label="Minutos antes" value={notification.beforeMinutes} min={0} max={180} onChange={(n) => setNotification({ beforeMinutes: n })} /> : null}
         {notification ? <Stepper label="Minutos después" value={notification.afterMinutes} min={0} max={180} onChange={(n) => setNotification({ afterMinutes: n })} /> : null}
         {notification ? <Button variant={notification.enabled ? "tinted" : "ghost"} onPress={() => setNotification({ enabled: !notification.enabled })}>{notification.enabled ? "Recordatorios activados" : "Activar recordatorios"}</Button> : null}
