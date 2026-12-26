@@ -23,6 +23,7 @@ Actualizado: 2026-12-26. Proyecto Lcr. Aplicación móvil personal para Chile.
 - Base inicial estimada 62 MB; 5 GB fue estimación orientativa de biblioteca enriquecida, no medición ni límite. Respetar licencias y cuotas de fuentes; no hacer descarga masiva prohibida.
 - Imágenes auténticas de máxima resolución disponible, caché persistente, miniaturas solo para vistas pequeñas; pantalla completa, zoom y proporciones originales para portadas, personajes, seiyuus, artistas, álbumes y episodios. No ampliar artificialmente como sustituto de HD.
 - Pendiente heredado: probar inicio de sesión en teléfono real con una versión nueva instalada.
+- Implementación Instantáneo 50410f6d3245c39f9bd75cd3e0b299a333c13cf0: indicador de carga, fecha de última descarga histórica, mensaje de reintento y protección contra importaciones simultáneas. Código remoto verificado; compilación y teléfono pendientes. Safe area y navegación inferior ya tienen tratamiento de insets en código; validar en teléfono antes de modificar. Almacenamiento real y visor ampliable pendientes.
 ## Fase 2 — Catálogo y fichas (pendiente)
 - Pendiente heredado: permitir agregar series/películas y editar días desde el teléfono con la misma cuenta; el registro original indicaba que se hacía desde la web. Verificar estado actual antes de implementar; prioridad anime.
 - Unificar fichas de calendario y catálogo, detalles completos, carga progresiva sin bloqueos; episodios funcionales con título, fecha, duración, descripción, imagen, estado visto y enlace si disponible.
