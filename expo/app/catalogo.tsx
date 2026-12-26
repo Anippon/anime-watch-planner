@@ -45,7 +45,7 @@ export default function CatalogScreen(){
   },[]);
   useEffect(()=>{
     let active=true;
-    const args:Query={q:query,page,format,status,provider:page>1?providerRef.current:undefined,online};
+    const args:Query={q:query,page,format,status,provider:page>1?providerRef.current:undefined,online,year:yearFilter,season:seasonFilter,minScore:scoreFilter,minVotes:votesFilter};
     const force=forceRef.current;forceRef.current=false;
     setBusy(true);setError("");
     const apply=(p:StoredPage)=>{
@@ -66,7 +66,7 @@ export default function CatalogScreen(){
       catch{if(active)setError("Las fuentes no respondieron. "+(local?"Se conservan los datos guardados.":"Puedes reintentar o descargar el catálogo."));}
     })().catch(()=>{if(active)setError("No fue posible consultar el catálogo.");}).finally(()=>{if(active)setBusy(false);});
     return()=>{active=false;};
-  },[query,page,format,status,retry,online,download?.revision]);
+  },[query,page,format,status,retry,online,download?.revision,yearFilter,seasonFilter,scoreFilter,votesFilter]);
   const reset=(q:string,f:CatalogFormat)=>{setQuery(q);setFormat(f);setPage(1);providerRef.current=undefined;setRetry(n=>n+1);};
   const retryOnline=()=>{forceRef.current=true;setOnline(true);setPage(1);setRetry(n=>n+1);};
   const importCatalog=async()=>{
