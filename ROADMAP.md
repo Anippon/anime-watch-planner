@@ -136,3 +136,5 @@ Esta tanda se aplicó exclusivamente a `expo/` (app móvil) y a módulos compart
 
 ### Lote instantáneo fase 1
 - 81a2370, ba3f59f, f11e379, 6e6b10d: orden por nota en consultas ranking, conservar temporada en importación, filtros SQL temporada/nota, caché de ranking y evitar consultas con año incompleto. Pendiente migrar catálogo existente, verificar tipos/compilación y Android, enriquecer notas, distinguir votos de seguidores, aplicar orden global en pantalla catálogo y mejorar política de reintento. No se declara cierre de fase.
+
+- Lote instantáneo siguiente: 02151204, 001c376c, f70cf8ea: separar votos MAL (scored_by) de seguidores, no atribuir votos a AniList popularity, versionar caché de páginas, filtro SQL votos y orden nota/popularidad, conectar orden de pantalla, evitar consulta año incompleto e indicar origen. Pendiente migración de catalog_seen antiguo (votos históricos ambiguos), enriquecimiento offline, filtros globales online de votos y orden fecha/alfabético, pruebas Android y compilación. No usar parámetros API no documentados.
