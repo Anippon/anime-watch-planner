@@ -1,8 +1,9 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Clapperboard, Play, Star } from "lucide-react";
 import { useMemo, useState } from "react";
+import { useWebMCP } from "use-webmcp-tool";
 
 import {
-  addDays, dayPlan, DAY_NAMES, DAY_SHORT, EP_MINUTES, FILM_LABEL, fridaySlot, hypeOf, liveOf, longDate, openUrl, parseISO, seasonOf, shortDate, streamLinks, weekday, weekStart,
+  addDays, dayPlan, DAY_NAMES, DAY_SHORT, EP_MINUTES, FILM_LABEL, fridaySlot, hypeOf, isValidISO, liveOf, longDate, openUrl, parseISO, seasonOf, shortDate, streamLinks, weekday, weekStart,
   type PlanItem,
 } from "@/lib/schedule";
 import { useStore } from "@/lib/store";
@@ -67,6 +68,16 @@ export function SeriesCard({ item, date }: { item: PlanItem; date: string }) {
   );
 }
 
+// Descriptores fijos: si cambian entre renders, el navegador vuelve a registrar las herramientas.
+const NO_ARGS = { type: "object", properties: {}, additionalProperties: false } as const;
+const DATE_ARGS = {
+  type: "object",
+  properties: { date: { type: "string", description: "Fecha AAAA-MM-DD que se quiere ver." } },
+  required: ["date"],
+  additionalProperties: false,
+} as const;
+const READ_HINTS = { readOnlyHint: true, untrustedContentHint: true } as const;
+
 export function CalendarView({ date, onDate }: { date: string; onDate: (d: string) => void }) {
   const { state, ctx, today, patchFilm } = useStore();
   const [hide, setHide] = useState(false);
@@ -77,6 +88,30 @@ export function CalendarView({ date, onDate }: { date: string; onDate: (d: strin
   const weekSeen = plans.reduce((n, p) => n + p.watched, 0);
   const pct = plan.total ? Math.round((plan.watched / plan.total) * 100) : 0;
   const slot = fridaySlot(state, date);
+  useWebMCP({
+    name: "read_calendar_day",
+    description: "Lee el día que el calendario muestra ahora: qué episodios tocan, en qué plataforma y cuáles ya están vistos.",
+    inputSchema: NO_ARGS,
+    annotations: READ_HINTS,
+    execute: () => {
+      const lines = plan.groups.flatMap((g) => [
+        `${g.label}:`,
+        ...g.items.map((i) => `- ${i.series.title} · ${i.info.delayed ? "retrasado" : `ep. ${i.info.ep}`} · ${i.series.platform}${i.watched ? " · visto" : ""}`),
+      ]);
+      if (slot) lines.push(`${FILM_LABEL[slot.type]}: ${slot.film?.title ?? "sin título en la cola"}`);
+      return `${longDate(date)} — ${plan.watched} de ${plan.total} vistos\n${lines.length ? lines.join("\n") : "Nada programado."}`;
+    },
+  });
+  useWebMCP({
+    name: "show_calendar_date",
+    description: "Cambia el calendario para mostrar otro día. No modifica ningún dato.",
+    inputSchema: DATE_ARGS,
+    execute: (args: { date?: unknown }) => {
+      if (!isValidISO(args.date)) throw new Error("Fecha no válida; usa AAAA-MM-DD.");
+      onDate(args.date);
+      return `Mostrando ${longDate(args.date)}.`;
+    },
+  });
   const future = date > today;
   const weekLabel = ws === weekStart(today) ? "Esta semana" : ws > today ? "Semana próxima" : "Semana pasada";
   const navBtn = "flex size-11 items-center justify-center rounded-xl border bg-card";
