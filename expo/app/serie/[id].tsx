@@ -103,7 +103,7 @@ export default function SeriesScreen() {
   return (
     <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 16 }}>
       <View className="flex-row gap-item">
-        <Cover src={picture} title={s.title} className="h-[150px] w-[104px]" />
+        <Cover expandable src={picture} title={s.title} className="h-[150px] w-[104px]" />
         <View className="flex-1 gap-inline">
           <Chip tone="warn">{s.platform}</Chip>
           <Text className="text-[22px] font-extrabold leading-[28px]">{s.title}</Text>
