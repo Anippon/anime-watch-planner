@@ -12,19 +12,23 @@ import { backgroundDownloadStatus } from "@/lib/background-download";
 import { useStore } from "@/lib/app-store";
 import { signIn, signOut, useLovableSession } from "@/lib/lovable-auth-phone";
 import { providerHealth } from "@/lib/public-api";
-import { diagnose } from "@/lib/diagnostics";
+import { useRouter } from "expo-router";
+import { diagnose, deepDiagnose } from "@/lib/diagnostics";
 import { parseBackup, serializeBackup } from "@/lib/backup";
 import { askNotificationPermission, useNotificationPermission } from "@/lib/anime-notifications";
 
 const ISSUER = (process.env.EXPO_PUBLIC_LOVABLE_AUTH_ISSUER ?? "").replace(/\/+$/, "");
 
 export default function AccountScreen() {
+  const router=useRouter();
   const session = useLovableSession();
   const { state, ctx, update, refresh, busy, syncError, pending, diskError } = useStore();
   const notifications = useNotificationPermission();
   const [health,setHealth]=useState(providerHealth);
   useEffect(()=>{const timer=setInterval(()=>setHealth(providerHealth()),3000);return()=>clearInterval(timer);},[]);
   const [diagnostic, setDiagnostic] = useState<ReturnType<typeof diagnose>>([]);
+  const [selected,setSelected]=useState<string[]>([]);
+  const [checking,setChecking]=useState(false);
   const [backupText, setBackupText] = useState("");
   const [imageUsage,setImageUsage]=useState<ReturnType<typeof persistentImageUsage>>();
   const [dbUsage,setDbUsage]=useState<number>();
@@ -152,10 +156,14 @@ export default function AccountScreen() {
       <View className="gap-item rounded-card bg-card p-inset">
         <Text className="text-[17px] font-bold">Diagnóstico</Text>
         <Text className="text-[13px] text-muted-foreground">Revisa portadas, identificadores, plataformas y días sin modificar datos.</Text>
-        <Button variant="tinted" disabled={!state} onPress={() => setDiagnostic(diagnose(state, ctx))}>Ejecutar diagnóstico</Button>
+        <Button variant="tinted" disabled={!state} onPress={() => {setSelected([]);setDiagnostic(diagnose(state, ctx));}}>Ejecutar diagnóstico</Button>
+        <Button variant="tinted" disabled={checking||!state} onPress={()=>{setChecking(true);setSelected([]);void deepDiagnose(state,ctx).then(setDiagnostic).catch(()=>Alert.alert("Diagnóstico","No se pudo completar la comprobación.")).finally(()=>setChecking(false));}}>{checking?"Comprobando SQLite…":"Análisis local ampliado"}</Button>
+        {diagnostic.some(i=>i.severity!=="info")?<View className="gap-inline"><Button variant="ghost" onPress={()=>setSelected(selected.length?[]:diagnostic.filter(i=>i.severity!=="info").map(i=>i.id))}>{selected.length?"Quitar selección":"Seleccionar todos"}</Button><Button variant="tinted" disabled={!selected.length} onPress={()=>void Share.share({title:"Diagnóstico local",message:JSON.stringify(diagnostic.filter(i=>selected.includes(i.id)).map(i=>({type:i.id.split(":")[0],severity:i.severity,title:i.title})),null,2)}).catch(()=>Alert.alert("Diagnóstico","No se pudo compartir el informe."))}>Compartir informe ({selected.length})</Button></View>:null}
         {diagnostic.map(item => <View key={item.id} className="rounded-control bg-secondary p-item">
           <Text className="font-bold">{item.severity === "error" ? "Error" : item.severity === "warning" ? "Aviso" : "Correcto"} · {item.title}</Text>
           <Text>{item.detail}</Text>
+          {item.severity!=="info"?<Button variant="ghost" onPress={()=>setSelected(old=>old.includes(item.id)?old.filter(id=>id!==item.id):[...old,item.id])}>{selected.includes(item.id)?"Seleccionado ✓":"Seleccionar"}</Button>:null}
+          {state?.series.some(s=>s.id===item.id.split(":").slice(1).join(":"))?<Button variant="tinted" onPress={()=>router.push({pathname:"/serie/[id]",params:{id:item.id.split(":").slice(1).join(":")}})}>Abrir ficha</Button>:null}
           {item.fix ? <Text className="text-muted-foreground">{item.fix}</Text> : null}
         </View>)}
       </View>
