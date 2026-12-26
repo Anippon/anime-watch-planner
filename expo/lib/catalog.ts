@@ -28,6 +28,7 @@ export type WorkIds = { malId: number | null; anilistId: number | null };
 export type Work = WorkIds & {
   title: string; romaji?: string; cover: string | null; format: string | null;
   episodes: number | null; status: string; startDate: string | null;
+  score?: number | null; votes?: number | null; season?: string | null;
   year?: number; aliases?: string[]; synopsis?: string; nextAiring?: {episode:number; at:number}; source:Provider | "Anime Offline Database" | "Mi biblioteca";
 };
 export type WorkRelation = { relation:string; work:Work };
@@ -43,11 +44,11 @@ export interface MalAnime {
 }
 type AniAnime = {
   id:number; idMal?:number|null; title:{romaji?:string;english?:string;native?:string};
-  coverImage?:{large?:string}; format?:string; episodes?:number; status?:string;
+  coverImage?:{large?:string}; format?:string; episodes?:number; status?:string; averageScore?:number; popularity?:number; season?:string; seasonYear?:number;
   startDate?:{year?:number;month?:number;day?:number}; description?:string;
   nextAiringEpisode?:{episode:number;airingAt:number}; isAdult?:boolean;
 };
-const aniFields = "id idMal title{romaji english native} coverImage{large} format episodes status isAdult startDate{year month day} nextAiringEpisode{episode airingAt}";
+const aniFields = "id idMal title{romaji english native} coverImage{large} format episodes status averageScore popularity season seasonYear isAdult startDate{year month day} nextAiringEpisode{episode airingAt}";
 export const formatMal = (s?:string|null) => s?.toUpperCase().replace(/ /g,"_") ?? null;
 export const statusMal = (s?:string) => s==="Finished Airing" ? "FINISHED" : s==="Currently Airing" ? "RELEASING" : s==="Not yet aired" ? "NOT_YET_RELEASED" : "";
 const plain = (s?:string|null) => (s ?? "").replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]+>/g,"").replace(/&amp;/g,"&").trim();
@@ -56,14 +57,14 @@ export function malWork(m:MalAnime):Work {
   return { malId:m.mal_id, anilistId:null, title:m.title_english || m.title,romaji:m.title,
     cover:m.images?.jpg?.large_image_url ?? m.images?.jpg?.image_url ?? null,format:formatMal(m.type),
     episodes:m.episodes ?? null,status:statusMal(m.status),startDate:iso(m.aired?.from),year:m.year??undefined,aliases:[m.title_japanese??"",...(m.title_synonyms??[]),...(m.titles??[]).map(t=>t.title)].filter(Boolean),
-    synopsis:plain(m.synopsis),source:"MyAnimeList" };
+    synopsis:plain(m.synopsis),score:m.score??null,votes:m.members??null,source:"MyAnimeList" };
 }
 export function aniWork(m:AniAnime):Work {
   const d=m.startDate;
   return {malId:positiveId(m.idMal)?m.idMal:null,anilistId:m.id,title:m.title.english || m.title.romaji || m.title.native || "Sin título",
     romaji:m.title.romaji,aliases:[m.title.native??""].filter(Boolean),year:d?.year,cover:m.coverImage?.large ?? null,format:m.format ?? null,episodes:m.episodes ?? null,
     status:m.status ?? "",startDate:d?.year && d.month && d.day ? [d.year,String(d.month).padStart(2,"0"),String(d.day).padStart(2,"0")].join("-") : null,
-    synopsis:plain(m.description),nextAiring:m.nextAiringEpisode?{episode:m.nextAiringEpisode.episode,at:m.nextAiringEpisode.airingAt}:undefined,source:"AniList"};
+    synopsis:plain(m.description),score:m.averageScore??null,votes:m.popularity??null,season:m.season??null,nextAiring:m.nextAiringEpisode?{episode:m.nextAiringEpisode.episode,at:m.nextAiringEpisode.airingAt}:undefined,source:"AniList"};
 }
 export function workKey(w:WorkIds) { return positiveId(w.malId) ? "mal-"+w.malId : positiveId(w.anilistId) ? "al-"+w.anilistId : ""; }
 export function fromWorkKey(key:string):WorkIds|null {
