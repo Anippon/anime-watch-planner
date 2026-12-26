@@ -1,5 +1,5 @@
 import { cacheDatabase, getCache } from "./cache-db";
-import { catalogPage, fromWorkKey, workKey, type CatalogFormat, type CatalogStatus, type Provider, type Work } from "./catalog";
+import { catalogPage, fromWorkKey, workKey, type CatalogFormat, type CatalogStatus, type Provider, type Work, type CatalogFilters } from "./catalog";
 import { normalizeTitle, searchable,catalogWhere } from "./catalog-record";
 import { readDisk, writeDisk } from "./disk";
 import type { UserState, LiveInfo } from "./types";
@@ -9,12 +9,12 @@ export type DownloadInfo={revision:string;count:number;downloadedAt:number;skipp
 export const OFFLINE_KEY="catalog-offline-active-v1";
 export async function downloadInfo(){return getCache<DownloadInfo>(OFFLINE_KEY);}
 export type StoredPage={rows:Work[];page:number;more:boolean;provider?:Provider;origin:"offline"|"saved"|"online"|"library";at:number};
-export type Query={q:string;page:number;format:CatalogFormat;status:CatalogStatus;provider?:Provider;online?:boolean};
+export type Query={q:string;page:number;format:CatalogFormat;status:CatalogStatus;provider?:Provider;online?:boolean}&CatalogFilters;
 const SIZE=20;
 const mem=new Map<string,StoredPage>();
 const workMemory=new Map<string,Work>();
 const active=new Map<string,Promise<StoredPage>>();
-const key=(q:Query)=>"catalog-page-v1:"+JSON.stringify([normalizeTitle(q.q),q.page,q.format,q.status,q.provider??"auto"]);
+const key=(q:Query)=>"catalog-page-v1:"+JSON.stringify([normalizeTitle(q.q),q.page,q.format,q.status,q.provider??"auto",q.year??"",q.season??"",q.minScore??"",q.minVotes??""]);
 const rememberRows=(rows:Work[])=>{for(const w of rows){workMemory.set(workKey(w),w);if(workMemory.size>300)workMemory.delete(workMemory.keys().next().value!);}};
 const remember=(k:string,p:StoredPage)=>{mem.set(k,p);rememberRows(p.rows);if(mem.size>100)mem.delete(mem.keys().next().value!);};
 export const freshPage=(p:StoredPage,q:Query)=>Date.now()-p.at<(q.status==="all"?86400000:15*60000);
@@ -54,7 +54,7 @@ export function onlinePage(q:Query):Promise<StoredPage>{
   const k=key(q);
   let job=active.get(k);
   if(!job){
-    job=catalogPage(q.q,q.page,q.format,q.provider,q.status).then(async r=>{
+    job=catalogPage(q.q,q.page,q.format,q.provider,q.status,{year:q.year,season:q.season,minScore:q.minScore,minVotes:q.minVotes}).then(async r=>{
       const p:StoredPage={...r,at:Date.now(),origin:"online"};remember(k,p);
       writeDisk(k,p);void rememberWorks(r.rows);
       return p;
