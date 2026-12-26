@@ -1,5 +1,24 @@
 # Roadmap permanente — Anime Watch Planner
 Actualizado: 2026-12-26. Proyecto Lcr. Aplicación móvil personal para Chile.
+
+## Panel visual de avance — 2026-12-26
+
+Estimaciones recuperadas del análisis anterior, no mediciones de cobertura ni certificación Android. Promedio simple orientativo: **32,2 %**; no pondera complejidad.
+
+| Fase | Progreso estimado | Avance | Pendientes principales |
+|---|---|---|---|
+| 1 — Infraestructura | `███████████████░░░░░` **73%** | Catálogo SQLite, caché, coordinador y diagnóstico parcial | Compilación Android, precarga integral, diagnóstico visual, GitHub Issues y fondo nativo |
+| 2 — Catálogo y fichas | `███████████░░░░░░░░░` **55%** | Filtros, valoraciones, ranking, edición de días y galería parcial | Fichas completas, galería histórica, notas públicas por episodio, widget y validación |
+| 3 — Idioma e identificación | `████░░░░░░░░░░░░░░░░` **20%** | Avance estimado previo; cobertura no auditada | Traducción persistente, romaji y variantes oficiales |
+| 4 — Multimedia | `██████░░░░░░░░░░░░░░` **30%** | Enlaces y canciones parcialmente disponibles | Versiones exactas TV/Full, reproducción y enlaces verificados |
+| 5 — Perfiles y redes | `███░░░░░░░░░░░░░░░░░` **15%** | Avance estimado previo; cobertura no auditada | Perfiles independientes, cuentas oficiales y noticias |
+| 6 — IA integrada | `░░░░░░░░░░░░░░░░░░░░` **0%** | Planificación únicamente | Arquitectura, permisos, agente y memoria |
+
+### Mantenimiento del panel
+- Actualizar barras, porcentajes, fecha y desglose de cada fase al registrar avances o regresiones; conservar historial de estimaciones y evidencias de commits/pruebas. ChatGPT, Lovable y Claude deben consultar el panel y el detalle de requisitos antes de intervenir.
+- Diferenciar pendiente, implementado en código y verificado en Android; no incrementar porcentajes por documentación sola ni declarar una fase cerrada sin pruebas pertinentes. No asignar porcentajes a subtareas sin evidencia suficiente.
+- Las barras son texto Markdown compatible con GitHub, sin dependencias externas. El detalle de cada fase permanece en sus secciones correspondientes.
+
 ## Continuidad y alcance
 - Único objetivo: Anippon/anime-watch-planner, app móvil conectada a Lovable. No modificar Floot, versión web ni automatización del sitio antiguo.
 - Leer este archivo antes de cada intervención, incluso en chats nuevos. Registrar cada mejora nueva en su fase, sin borrar requisitos previos; actualizar memoria y este archivo incluso en Instant cuando GitHub esté disponible.
