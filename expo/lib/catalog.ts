@@ -33,6 +33,7 @@ export type Work = WorkIds & {
 };
 export type WorkRelation = { relation:string; work:Work };
 type Page = { rows:Work[]; page:number; more:boolean; provider:Provider };
+export interface CatalogFilters { year?: string; season?: string; minScore?: string; minVotes?: string; }
 export interface MalAnime {
   mal_id:number; title:string; title_english?:string|null; title_japanese?:string|null;
   titles?:{type:string;title:string}[]; title_synonyms?:string[]; type?:string|null; episodes?:number|null;
@@ -91,27 +92,30 @@ export function addCatalogWork(state:UserState,w:Work):UserState {
     episodes:w.episodes,releaseDate:w.startDate,watched:false,date:null,url:null,afterId:null}]};
 }
 
-async function malPage(q:string,page:number,format:CatalogFormat,status:CatalogStatus):Promise<Page> {
+async function malPage(q:string,page:number,format:CatalogFormat,status:CatalogStatus,filters:CatalogFilters={}):Promise<Page> {
   const p=new URLSearchParams({page:String(page),limit:"20",sfw:"true"});
   if(q) p.set("q",q); else {p.set("order_by","members");p.set("sort","desc");}
   if(format!=="ALL") p.set("type",format.toLowerCase());
   if(status!=="all")p.set("status",status);
+  if(filters.year && /^\\d{4}$/.test(filters.year)) { p.set("start_date", filters.year+"-01-01"); p.set("end_date", filters.year+"-12-31"); }
+  if(filters.minScore && Number(filters.minScore)>0) p.set("min_score", String(Number(filters.minScore)));
+  if(filters.minVotes && Number(filters.minVotes)>0) p.set("min_members", String(Number(filters.minVotes)));
   const r=await publicJson<{data:MalAnime[];pagination?:{has_next_page:boolean}}>(JIKAN+"/anime?"+p.toString());
   if(!Array.isArray(r.data)) throw new Error("Respuesta de MAL incompleta");
   return {rows:r.data.filter(m=>positiveId(m.mal_id)&&allowedFormat(formatMal(m.type))).map(malWork),page,more:!!r.pagination?.has_next_page,provider:"MyAnimeList"};
 }
-async function aniPage(q:string,page:number,format:CatalogFormat,status:CatalogStatus):Promise<Page> {
-  const d=await aniQuery<{Page:{media:AniAnime[];pageInfo:{hasNextPage:boolean}}}>(`query($q:String,$page:Int!,$fmt:[MediaFormat],$status:MediaStatus){
-    Page(page:$page,perPage:20){pageInfo{hasNextPage} media(search:$q,type:ANIME,isAdult:false,format_in:$fmt,status:$status,sort:${q?"SEARCH_MATCH":"POPULARITY_DESC"}){${aniFields}}}}`,
-    {q:q || undefined,page,status:status==="airing"?"RELEASING":status==="upcoming"?"NOT_YET_RELEASED":undefined,fmt:format==="ALL"?["TV","TV_SHORT","MOVIE","OVA","ONA","SPECIAL"]:format==="TV"?["TV","TV_SHORT"]:[format]});
+async function aniPage(q:string,page:number,format:CatalogFormat,status:CatalogStatus,filters:CatalogFilters={}):Promise<Page> {
+  const d=await aniQuery<{Page:{media:AniAnime[];pageInfo:{hasNextPage:boolean}}}>(`query($q:String,$page:Int!,$fmt:[MediaFormat],$status:MediaStatus,$season:MediaSeason,$seasonYear:Int){
+    Page(page:$page,perPage:20){pageInfo{hasNextPage} media(search:$q,type:ANIME,isAdult:false,format_in:$fmt,status:$status,season:$season,seasonYear:$seasonYear,sort:${q?"SEARCH_MATCH":"POPULARITY_DESC"}){${aniFields}}}}`,
+    {q:q || undefined,page,status:status==="airing"?"RELEASING":status==="upcoming"?"NOT_YET_RELEASED":undefined,season:filters.season && filters.season!=="all"?filters.season:undefined,seasonYear:filters.year && /^\\d{4}$/.test(filters.year)?Number(filters.year):undefined,fmt:format==="ALL"?["TV","TV_SHORT","MOVIE","OVA","ONA","SPECIAL"]:format==="TV"?["TV","TV_SHORT"]:[format]});
   if(!d.Page?.media) throw new Error("Respuesta de AniList incompleta");
   return {rows:d.Page.media.filter(m=>positiveId(m.id)&&!m.isAdult&&allowedFormat(m.format)).map(aniWork),page,more:d.Page.pageInfo.hasNextPage,provider:"AniList"};
 }
-export async function catalogPage(q:string,page=1,format:CatalogFormat="ALL",provider?:Provider,status:CatalogStatus="all"):Promise<Page> {
-  if(provider==="AniList")return aniPage(q,page,format,status);
-  if(provider==="MyAnimeList")return malPage(q,page,format,status);
-  if(status!=="all")try{return await aniPage(q,page,format,status);}catch{return malPage(q,page,format,status);}
-  try{return await malPage(q,page,format,status);}catch{return aniPage(q,page,format,status);}
+export async function catalogPage(q:string,page=1,format:CatalogFormat="ALL",provider?:Provider,status:CatalogStatus="all",filters:CatalogFilters={}):Promise<Page> {
+  if(provider==="AniList")return aniPage(q,page,format,status,filters);
+  if(provider==="MyAnimeList")return malPage(q,page,format,status,filters);
+  if(status!=="all")try{return await aniPage(q,page,format,status,filters);}catch{return malPage(q,page,format,status,filters);}
+  try{return await malPage(q,page,format,status,filters);}catch{return aniPage(q,page,format,status,filters);}
 }
 
 export interface CrossIds {
