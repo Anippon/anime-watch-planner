@@ -1,8 +1,9 @@
+import { ImageViewer } from "./ImageViewer";
 import { useMemo, useState } from "react";
 import { persistLoadedImage, savedPoster } from "@/lib/disk";
 import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
-import { Modal, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 
 import { Text } from "@/components/ui/Text";
 import { symbolProps } from "@/lib/symbols";
@@ -18,13 +19,7 @@ export function Cover({ src, title, className, expandable = false }: { src: stri
     <Pressable accessibilityRole="button" accessibilityLabel={"Ampliar portada de "+title} onPress={()=>setOpen(true)} className={cn("overflow-hidden rounded-control bg-secondary",className)}>
       <Image cachePolicy="memory-disk" source={{uri}} contentFit="cover" onLoad={()=>{if(src && uri===src)void persistLoadedImage(src);}} style={{width:"100%",height:"100%"}}/>
     </Pressable>
-    <Modal visible={open} onRequestClose={()=>setOpen(false)} animationType="fade">
-      <View style={{flex:1,backgroundColor:"#000",padding:16}}>
-        <Pressable accessibilityRole="button" onPress={()=>setOpen(false)} style={{paddingVertical:20,alignItems:"flex-end"}}><Text style={{color:"#fff",fontSize:18}}>Cerrar ✕</Text></Pressable>
-        <Image accessibilityLabel={title} cachePolicy="memory-disk" source={{uri}} contentFit="contain" style={{flex:1,width:"100%"}}/>
-        <Text style={{color:"#fff",textAlign:"center",paddingVertical:16}}>{title}</Text>
-      </View>
-    </Modal>
+    <ImageViewer uri={uri} label={title} open={open} onClose={()=>setOpen(false)}/>
   </>;
   return uri ? (
     <View className={cn("overflow-hidden rounded-control bg-secondary", className)}>
