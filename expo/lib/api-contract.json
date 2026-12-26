@@ -239,7 +239,7 @@
     "src/lib/season.ts": "sha256:dbebc161f506f03a3e68fdb35adabf3276f615a08f7a96a90f6fdc2bcaea4d2a",
     "src/lib/sources.ts": "sha256:6126b00fe5ec0f3425b4353669c0dba2323d0e06a0c848eb1e63703a7115e959",
     "src/lib/types.ts": "sha256:03c6e6b29df891d9e487529da6a707bc13edc4cf44215b569aae93e634909e44",
-    "src/routes/api/public/report-issues.ts": "sha256:acec4e022552405a127e0c8fee656ef4661e6147fe33efbc7e5af296108ba604",
+    "src/routes/api/public/report-issues.ts": "sha256:2ec3ce6dbef69bea82a287a1b26f20608d9dd20aba760dbb3322f3458e199d37",
     "src/routes/api/public/starter.ts": "sha256:18f5517346a7f81d1e1fc1e30941c0b5bf18ad3fc587fce9e4f674f4936b34f3",
     "src/routes/api/public/state.ts": "sha256:36d725c32a557b546b779a232c515ed18b620698afbfa4a5e1d24a0d808dca09",
     "src/routes/api/public/version.ts": "sha256:a0e9680baf0700f6716d068920d21c470034b70aa4461ab38f1d02f25bf5c49b"
