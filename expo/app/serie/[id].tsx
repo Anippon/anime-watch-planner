@@ -3,6 +3,7 @@ import { editorialSynopsis } from "@/lib/catalog";
 import { asSeries } from "@/lib/franchise";
 import { Connections } from "@/components/app/Connections";
 import { RatingPanel } from "@/components/app/RatingPanel";
+import { ArtworkGallery } from "@/components/app/ArtworkGallery";
 import { hasMusic, seasonFor, seasonMedia, seasons } from "@/lib/artwork";
 import { AnimeProfile } from "@/components/app/AnimeProfile";
 import { replacement, changeSlot } from "@/lib/replacement";
@@ -155,6 +156,7 @@ export default function SeriesScreen() {
       ) : null}
       {live?.genres.length ? <Text className="text-[15px] text-muted-foreground">{live.genres.join(" · ")}</Text> : null}
       {posters.length > 1 ? <Button variant="tinted" onPress={()=>selectArt(i=>(i+1)%posters.length)}>{"Portada "+(artIndex+1)+" de "+posters.length+" · Ver otra"}</Button> : null}
+      <ArtworkGallery uris={posters} title={s.title} />
       {s.kind !== "liveaction" ? <AnimeProfile season={part} choose={chooseSeason} key={s.id} s={s} fallbackMal={live?.malId} hasSynopsis={!!(synopsisEs||live?.synopsis)} episodeRatings={state.ratings} onEpisodeRate={(episode, score) => rate("episode", `${s.id}:${episode}`, score)} /> : null}
       {s.notes ? <Text className="text-[15px] text-muted-foreground">{s.notes}</Text> : null}
 
