@@ -332,7 +332,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const status: Status = session.status === "loading" || guest === null ? "loading" : !mode ? "welcome" : failed ? "error" : state && owner === storageKey ? "ready" : "loading";
   const ctx = useMemo<LiveCtx>(() => ({ live, mal }), [live, mal]);
-  const value: Store = { loadTracks, status, mode, state: owner === storageKey && mode ? state : null, ctx, today, busy, syncError, pending, diskError, update, patchSeries, toggleWatched, patchFilm, refresh, enterGuest, retry: () => setAttempt((n) => n + 1) };
+  const value: Store = { loadTracks, status, mode, state: owner === storageKey && mode ? state : null, ctx, today, busy, syncError, pending, diskError, update, patchSeries, toggleWatched, patchFilm, rate, refresh, enterGuest, retry: () => setAttempt((n) => n + 1) };
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
