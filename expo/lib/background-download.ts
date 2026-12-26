@@ -67,6 +67,8 @@ async function run(state: UserState, live: Record<number, LiveInfo>): Promise<Ba
   let current: BackgroundDownloadStatus = await saveStatus({ state: "running", stage: "catalog", startedAt, message: "Preparando descarga en segundo plano…" });
   let catalog: DownloadInfo | undefined = await downloadInfo();
   let catalogError = "";
+  let catalogCheckError = "";
+  const previousCatalog = catalog;
   let lastWrite = 0;
   try {
     // La función comprueba la edición publicada y sale sin descargar si ya está vigente.
@@ -78,7 +80,7 @@ async function run(state: UserState, live: Record<number, LiveInfo>): Promise<Ba
       }
     });
   } catch (error) {
-    catalogError = error instanceof Error ? error.message : "No se pudo descargar el catálogo.";
+    if (previousCatalog) catalogCheckError = error instanceof Error ? error.message : "No se pudo comprobar una edición nueva.";\n    else catalogError = error instanceof Error ? error.message : "No se pudo descargar el catálogo.";
   }
   if (catalog) current = { ...current, catalog, stage: "images", message: "Guardando imágenes conocidas…" };
   else current = { ...current, stage: "images", message: catalogError || "Catálogo no disponible; se conserva la información anterior." };
@@ -100,7 +102,7 @@ async function run(state: UserState, live: Record<number, LiveInfo>): Promise<Ba
     catalog,
     done,
     total: urls.length,
-    message: partial ? catalogError : "Descarga en segundo plano completada.",
+    message: partial ? catalogError : catalogCheckError ? "Catálogo local disponible; no se pudo comprobar una edición nueva." : "Descarga en segundo plano completada.",
     finishedAt: Date.now(),
   });
 }
