@@ -101,6 +101,33 @@ export interface Settings {
   liveActionPerDay: number;
 }
 
+export interface RatingValue {
+  score: number;
+  note?: string;
+  updatedAt: number;
+  categories?: Record<string, number>;
+}
+
+export interface NotificationSettings {
+  enabled: boolean;
+  beforeMinutes: number;
+  afterMinutes: number;
+  dailyHour: number;
+  dailyMinute: number;
+  quietStart: number | null;
+  quietEnd: number | null;
+}
+
+export const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
+  enabled: false,
+  beforeMinutes: 30,
+  afterMinutes: 15,
+  dailyHour: 20,
+  dailyMinute: 0,
+  quietStart: 23,
+  quietEnd: 7,
+};
+
 export interface UserState {
   version: 1;
   series: Series[];
@@ -108,6 +135,9 @@ export interface UserState {
   watched: Record<string, number[]>;
   settings: Settings;
   lastSeasonCheck: string | null;
+  /** Valoraciones personales locales, separadas de MAL/AniList. */
+  ratings?: Record<string, RatingValue>;
+  notificationSettings?: NotificationSettings;
 }
 
 export interface LiveInfo {
