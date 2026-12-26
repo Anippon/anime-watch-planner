@@ -1,8 +1,9 @@
+import { ImageViewer } from "./ImageViewer";
 import { SourceReferences } from "./SourceReferences";
 import { seasons } from "@/lib/artwork";
 import { persistLoadedImage,savedPoster } from "@/lib/disk";
 import { Image } from "expo-image";
-import { Alert, Linking, Modal, Pressable, View } from "react-native";
+import { Alert, Linking, Pressable, View } from "react-native";
 import { Text } from "@/components/ui/Text";
 import { Children, useEffect, useState, type ReactNode } from "react";
 import { details, episodeDetail, episodes, episodeStaff, networks, profile, social, type Episode } from "@/lib/profile";
@@ -26,15 +27,7 @@ function Portrait({label,src}:{label:string;src?:string}){
     <Pressable accessibilityRole="button" accessibilityLabel={"Ampliar imagen de "+label} onPress={()=>setOpen(true)}>
       <Image cachePolicy="memory-disk" style={{width:"100%",aspectRatio:0.8,borderRadius:12}} contentFit="cover" contentPosition="top" source={{uri}} onLoad={()=>void persistLoadedImage(src)}/>
     </Pressable>
-    <Modal visible={open} onRequestClose={()=>setOpen(false)} animationType="fade">
-      <View style={{flex:1,backgroundColor:"#000",padding:16}}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar imagen" onPress={()=>setOpen(false)} style={{paddingVertical:20,alignItems:"flex-end"}}>
-          <Text style={{color:"#fff",fontSize:18}}>Cerrar ✕</Text>
-        </Pressable>
-        <Image accessibilityLabel={label} cachePolicy="memory-disk" source={{uri}} contentFit="contain" style={{flex:1,width:"100%"}}/>
-        <Text style={{color:"#fff",textAlign:"center",paddingVertical:16}}>{label}</Text>
-      </View>
-    </Modal>
+    <ImageViewer uri={uri} label={label} open={open} onClose={()=>setOpen(false)}/>
   </>;
 }
 type Media = Awaited<ReturnType<typeof profile>>;
