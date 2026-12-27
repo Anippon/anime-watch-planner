@@ -15,7 +15,7 @@ test('token is validated before it can be sent',()=>{
 });
 test('config accepts expected protocol, refuses malformed model and duplicate/paid router',()=>{
   assert.deepEqual(validateAgentConfig(cfg),cfg);
-  for(const c of [{...cfg,automaticWrites:true},{...cfg,dailyLimit:1000},{...cfg,models:[model,model]},{...cfg,models:[{...model,provider:'openrouter',id:'paid/model',verified:'catalogue-zero'}]},{...cfg,models:[{...model,id:''}]}])assert.throws(()=>validateAgentConfig(c));
+  for(const c of [{...cfg,automaticWrites:true},{...cfg,dailyLimit:-1},{...cfg,dailyLimit:Number.MAX_SAFE_INTEGER+1},{...cfg,models:[model,model]},{...cfg,models:[{...model,provider:'openrouter',id:'paid/model',verified:'catalogue-zero'}]},{...cfg,models:[{...model,id:''}]}])assert.throws(()=>validateAgentConfig(c));
 });
 test('proposal validates provider, quota and evidence, rejects arbitrary mutation',()=>{
   assert.deepEqual(validateAgentProposal(prop),prop);
@@ -32,4 +32,15 @@ test('adaptations remain separate and invalid/missing IDs never generate cache k
 test('connection probe sends only a fixed synthetic translation',()=>{
   assert.deepEqual(AGENT_PROBE,{task:'translate',title:'Prueba de conexión',text:'The sky is blue.',evidence:[]});
   assert(!('ids' in AGENT_PROBE));
+});
+
+
+test('new mobile protocol accepts quotas above 100 and can read old configs',()=>{
+  const updated={...cfg,dailyLimit:160,providers:['cloudflare','openrouter','groq'],models:[model,{...model,provider:'groq',id:'model-a'}],quotaByProvider:[{provider:'cloudflare',daily:40,minute:4},{provider:'groq',daily:120,minute:4}],minuteLimit:8,openrouterDiagnostic:'http-401'};
+  assert.deepEqual(validateAgentConfig(updated),updated);
+  assert.deepEqual(validateAgentConfig(cfg),cfg);
+  assert.equal(validateAgentProposal({...prop,remaining:159}).remaining,159);
+  for(const bad of [{...updated,dailyLimit:161},{...updated,quotaByProvider:[updated.quotaByProvider[0],updated.quotaByProvider[0]]},{...updated,minuteLimit:-1},{...updated,quotaByProvider:[]}])assert.throws(()=>validateAgentConfig(bad));
+  assert.throws(()=>validateAgentProposal({...prop,remaining:Number.MAX_SAFE_INTEGER+1}));
+  assert.equal(validateAgentConfig({...cfg,models:[],dailyLimit:0,quotaByProvider:[],minuteLimit:0}).dailyLimit,0);
 });
