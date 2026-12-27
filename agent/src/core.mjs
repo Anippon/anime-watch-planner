@@ -7,7 +7,7 @@ export const DIRECT = Object.freeze({
   nvidia: {key:"NVIDIA_API_KEY", base:"https://integrate.api.nvidia.com/v1/chat/completions"},
   sambanova: {key:"SAMBANOVA_API_KEY", base:"https://api.sambanova.ai/v1/chat/completions"},
 });
-export const CLOUDFLARE_MODELS = Object.freeze(["@cf/meta/llama-3.1-8b-instruct-fp8-fast","@cf/meta/llama-3.3-70b-instruct-fp8-fast"]);
+export const CLOUDFLARE_MODELS = Object.freeze(["@cf/google/gemma-4-26b-a4b-it","@cf/meta/llama-4-scout-17b-16e-instruct","@cf/meta/llama-3.3-70b-instruct-fp8-fast","@cf/qwen/qwen3.8-27b"]);
 const split = value => typeof value === "string" ? value.split(",").map(x=>x.trim()).filter(Boolean) : [];
 const modelId = x => typeof x === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,159}$/.test(x);
 const zero = v => (typeof v === "string" && /^0(?:\.0+)?$/.test(v)) || v === 0;
@@ -31,10 +31,16 @@ export function buildCatalog(env, remote = []) {
   }
   return [...new Map(models.map(m=>[`${m.provider}/${m.id}`,m])).values()].slice(0,200);
 }
-export function chooseModels(catalog, preferred) {
+export function chooseModels(catalog, preferred, task) {
   const chosen = preferred ? catalog.find(m=>`${m.provider}/${m.id}`===preferred) : undefined;
   if(preferred && !chosen) throw new Error("MODEL_NOT_AVAILABLE");
-  const ordered=chosen ? [chosen,...catalog.filter(m=>m!==chosen)] : catalog;
+  // Prioritize models suited to the task within the native Cloudflare fallback group.
+  // External free providers keep their explicit order; prefer another provider on failure.
+  const priority=task==="audit"?[CLOUDFLARE_MODELS[1],CLOUDFLARE_MODELS[3],CLOUDFLARE_MODELS[2],CLOUDFLARE_MODELS[0]]:task==="question"?[CLOUDFLARE_MODELS[0],CLOUDFLARE_MODELS[3],CLOUDFLARE_MODELS[1],CLOUDFLARE_MODELS[2]]:CLOUDFLARE_MODELS;
+  const native=catalog.filter(m=>m.provider==="cloudflare").sort((a,b)=>priority.indexOf(a.id)-priority.indexOf(b.id));
+  let nativeIndex=0;
+  const ranked=catalog.map(m=>m.provider==="cloudflare"?native[nativeIndex++]:m);
+  const ordered=chosen ? [chosen,...ranked.filter(m=>m!==chosen)] : ranked;
   // On failure try a different provider before another model of the same provider.
   const providers=new Set(); const first=[], rest=[];
   for(const m of ordered) {if(providers.has(m.provider)) rest.push(m); else {providers.add(m.provider);first.push(m);}}

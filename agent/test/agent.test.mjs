@@ -65,13 +65,15 @@ test('Workers AI requires its binding and positive free-tier confirmation; allow
   assert.equal(buildCatalog({AI:binding}).length,0);
   assert.equal(buildCatalog({CLOUDFLARE_AI_FREE_CONFIRMED:'true'}).length,0);
   const models=buildCatalog({AI:binding,CLOUDFLARE_AI_FREE_CONFIRMED:'true',FREE_CLOUDFLARE_MODELS:'@cf/paid/model'});
-  assert.equal(models.length,2);assert(models.every(m=>m.provider==='cloudflare'&&m.id.startsWith('@cf/meta/llama-')));
+  assert.equal(models.length,4);assert(models.every(m=>m.provider==='cloudflare'&&m.id.startsWith('@cf/')&&!m.id.includes('llama-3.1-8b')));
+  assert.equal(chooseModels(models,undefined,'audit')[0].id,'@cf/meta/llama-4-scout-17b-16e-instruct');
+  assert.equal(chooseModels(models,undefined,'question')[1].id,'@cf/qwen/qwen3.8-27b');
 });
 test('Workers AI can work without external vendor keys; quota protects it',async()=>{
   let calls=0;
   const h=createHandler(()=>{throw Error('unexpected external fetch')});
   const nativeEnv={AGENT_ACCESS_TOKEN:token,CLOUDFLARE_AI_FREE_CONFIRMED:'true',AI:{run:async(id,body)=>{
-    calls++;assert.equal(id,'@cf/meta/llama-3.1-8b-instruct-fp8-fast');assert.equal(body.stream,false);
+    calls++;assert.equal(id,'@cf/google/gemma-4-26b-a4b-it');assert.equal(body.stream,false);
     return {response:JSON.stringify({reply:'Hola',uncertainty:'',evidenceIndices:[]})};
   }},QUOTA:quota(false)};
   const body={task:'translate',title:'Test',text:'Hello'};

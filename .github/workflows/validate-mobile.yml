@@ -1,0 +1,48 @@
+name: Validación móvil manual
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Versión que se quiere validar"
+        required: true
+        default: "draft"
+        type: choice
+        options:
+          - draft
+          - main
+permissions:
+  contents: read
+concurrency:
+  group: awp-mobile-validation
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Obtener código
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.target == 'draft' && 'chatgpt/agent-free-fase6' || 'main' }}
+          persist-credentials: false
+      - name: Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Pruebas del servidor y protocolo móvil
+        shell: bash
+        run: |
+          node --test agent/test/agent.test.mjs
+          if [ -f expo/tests/agent-protocol.test.mjs ]; then
+            node --test expo/tests/agent-protocol.test.mjs
+          fi
+      - name: Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: '1.4.4'
+      - name: Instalar dependencias bloqueadas de Expo
+        working-directory: expo
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: TypeScript (Expo nativo y web)
+        working-directory: expo
+        run: bun run typecheck

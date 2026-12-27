@@ -30,7 +30,9 @@ async function request<T>(pair:AgentPair,path:string,body?:unknown):Promise<T>{
   await requireNetwork();
   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),70000);
   try{
-    const response=await fetch(`${agentURL(pair.url)}${path}`,{method:body?"POST":"GET",headers:{Authorization:`Bearer ${pair.token}`,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,redirect:"error",signal:controller.signal});
+    // React Native omits the Fetch redirect option from its type; use a typed extension and verify the final origin as well.
+    const init:RequestInit & {redirect:"error"}={method:body?"POST":"GET",headers:{Authorization:`Bearer ${pair.token}`,"Content-Type":"application/json"},body:body?JSON.stringify(body):undefined,redirect:"error",signal:controller.signal};
+    const response=await fetch(`${agentURL(pair.url)}${path}`,init);
     if(response.redirected||response.url&&new URL(response.url).origin!==pair.url)throw new Error("El servidor cambió de dirección. No se acepta la respuesta.");
     const data=await response.json();
     if(!response.ok)throw new Error(ERR[data?.error]??"El servicio no está disponible.");

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {AGENT_ORIGIN, agentURL, agentToken, validateAgentConfig, validateAgentProposal, agentWorkKey, AGENT_PROBE} from '../lib/agent-protocol.ts';
 const stamp='2026-12-27T04:00:00Z';
-const model={provider:'cloudflare',id:'@cf/meta/llama-3.1-8b-instruct-fp8-fast',label:'Llama 3.1',verified:'owner-free-tier'};
+const model={provider:'cloudflare',id:'@cf/google/gemma-4-26b-a4b-it',label:'Gemma 4',verified:'owner-free-tier'};
 const cfg={version:1,mode:'free-only',automaticWrites:false,checkedAt:stamp,dailyLimit:40,openrouterStatus:'not-configured',providers:['cloudflare','openrouter'],models:[model]};
 const prop={status:'proposal',reply:'El cielo es azul.',uncertainty:'',model:{provider:model.provider,id:model.id},remaining:39,checkedAt:stamp,sourceStatus:'not-requested',evidenceIndices:[],evidenceLabels:[]};
 test('origin is exact: similar hosts, redirects, HTTP, paths and query rejected',()=>{

@@ -42,7 +42,7 @@ async function anilistEvidence(input,fetcher) {
 async function invoke(model,input,env,fetcher) {
   if(model.provider==='cloudflare') {
     const {messages,max_tokens,stream}=requestBody(model,input);
-    const data=await env.AI.run(model.id,{messages,max_tokens,stream});
+    const data=await env.AI.run(model.id,{messages,max_tokens,stream,...(model.id==="@cf/qwen/qwen3.8-27b"?{reasoning_effort:"low"}:{})});
     return parseProposal(data?.response??data?.choices?.[0]?.message?.content,input.evidence.length);
   }
   const key=model.provider==='openrouter'?env.OPENROUTER_API_KEY:env[DIRECT[model.provider]?.key];
@@ -79,7 +79,7 @@ export function createHandler(fetcher=fetch) {
     let input;try{input=validateInput(await readBounded(req));}catch{return error('INVALID_INPUT',400);}
     if(!env.QUOTA)return error('QUOTA_NOT_READY',503);
     const {models}=await catalogue(env,fetcher);
-    let candidates;try{candidates=chooseModels(models,input.preferred);}catch{return error('MODEL_NOT_AVAILABLE',409);}
+    let candidates;try{candidates=chooseModels(models,input.preferred,input.task);}catch{return error('MODEL_NOT_AVAILABLE',409);}
     if(!candidates.length)return error('NO_FREE_MODELS',503);
     const external=await anilistEvidence(input,fetcher);
     if(external.status==='identity-mismatch')return error('IDENTITY_MISMATCH',409);
