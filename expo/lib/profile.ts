@@ -6,7 +6,7 @@ import { aniQuery, JIKAN, publicJson, positiveId } from "./public-api";
 import { crossIds, formatMal, statusMal, type MalAnime } from "./catalog";
 import { malShape, officialAnime } from "./mal-source";
 
-type Person = { id: number; name: { full: string; native?: string }; image?: { medium?: string; large?: string }; siteUrl?: string; description?: string };
+type Person = { id: number; name: { full: string; native?: string; alternative?: string[] }; image?: { medium?: string; large?: string }; siteUrl?: string; description?: string };
 type Staff = { role: string; node: Person };
 type Pair = { node: Person; voiceActors: Person[]; role: string };
 type Link = { site: string; url: string };
@@ -20,7 +20,7 @@ type Media = {
   characters?: { edges: Pair[]; pageInfo: { hasNextPage: boolean } };
 };
 
-const person = "id name{full native} image{large medium} siteUrl";
+const person = "id name{full native alternative} image{large medium} siteUrl";
 const core = "id idMal title{native romaji english} synonyms description(asHtml:false) hashtag countryOfOrigin format duration episodes source status seasonYear genres averageScore popularity studios(isMain:true){nodes{name}} externalLinks{site url}";
 type Section = "all" | "info" | "cast" | "staff";
 const castFields = `characters(page:$cast,perPage:12,sort:[ROLE,ID]){pageInfo{hasNextPage} edges{role node{${person}} voiceActors(language:JAPANESE){${person}}}}`;

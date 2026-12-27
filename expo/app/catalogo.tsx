@@ -1,6 +1,6 @@
 import { useEffect,useMemo,useRef,useState } from "react";
 import { ActivityIndicator,FlatList,Linking,Pressable,TextInput,View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams,useRouter } from "expo-router";
 import { useStore } from "@/lib/app-store";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { Cover } from "@/components/app/parts";
@@ -11,13 +11,19 @@ import { downloadInfo,freshPage,libraryPage,libraryWorks,onlinePage,storedPage,t
 import { downloadOfflineCatalog,OFFLINE_SOURCE,type Progress } from "@/lib/offline-download";
 import { getNetworkMode, networkReady, subscribeNetworkMode } from "@/lib/network-policy";
 import { cacheDatabase } from "@/lib/cache-db";
+import { normalizeCharacterText,type CharacterAnimeHit } from "@/lib/character-search";
+import { searchLocalCharacters } from "@/lib/local-character-search";
 
 const filters:{label:string;value:CatalogFormat}[]=[{label:"Todas",value:"ALL"},{label:"Series",value:"TV"},{label:"Películas",value:"MOVIE"},{label:"OVA",value:"OVA"},{label:"ONA",value:"ONA"},{label:"Especiales",value:"SPECIAL"}];
 export default function CatalogScreen(){
-  const router=useRouter(),{state,ctx}=useStore();
+  const router=useRouter(),params=useLocalSearchParams<{searchMode?:string}>(),{state,ctx}=useStore();
+  const [searchMode,setSearchMode]=useState<"title"|"characters">(params.searchMode==="characters"?"characters":"title");
   const library=useMemo(()=>libraryWorks(state,ctx.live),[state,ctx.live]);
   const libraryRef=useRef(library);libraryRef.current=library;
   const [input,setInput]=useState(""),[query,setQuery]=useState("");
+  const [characterHits,setCharacterHits]=useState<CharacterAnimeHit[]>([]);
+  const [characterCoverage,setCharacterCoverage]=useState<{indexedWorks:number;indexedCharacters:number;available:boolean;tooManyQueries:boolean}>({indexedWorks:0,indexedCharacters:0,available:true,tooManyQueries:false});
+  const [characterError,setCharacterError]=useState("");
   const [yearFilter,setYearFilter]=useState(""),[seasonFilter,setSeasonFilter]=useState("all"),[scoreFilter,setScoreFilter]=useState(""),[votesFilter,setVotesFilter]=useState(""),[genreFilter,setGenreFilter]=useState(""),[studioFilter,setStudioFilter]=useState(""),[unscored,setUnscored]=useState(false),[libraryFilter,setLibraryFilter]=useState<""|"in"|"out">(""),[sort,setSort]=useState<"popularity"|"followers"|"score"|"date"|"alpha">("popularity");
   const [status,setStatus]=useState<CatalogStatus>("all"),[format,setFormat]=useState<CatalogFormat>("ALL");
   const [online,setOnline]=useState(false),[download,setDownload]=useState<DownloadInfo>(),[progress,setProgress]=useState<Progress>(),[downloadError,setDownloadError]=useState("");
@@ -53,6 +59,7 @@ export default function CatalogScreen(){
     return()=>{active=false;};
   },[]);
   useEffect(()=>{
+    if(searchMode!=="title"){setBusy(false);setError("");return;}
     if(yearFilter&&!/^\d{4}$/.test(yearFilter)){setBusy(false);return;}
     let active=true;
     const args:Query={q:query,page,format,status,provider:page>1?providerRef.current:undefined,online:online&&policy!=="offline",year:yearFilter,season:seasonFilter,minScore:scoreFilter.replace(",","."),minVotes:votesFilter,order:sort,genre:genreFilter||undefined,studio:studioFilter.trim()||undefined,unscored:unscored||undefined,library:libraryFilter||undefined,
@@ -78,7 +85,23 @@ export default function CatalogScreen(){
       catch{if(active)setError("Las fuentes no respondieron. "+(local?"Se conservan los datos guardados.":"Puedes reintentar o descargar el catálogo."));}
     })().catch(()=>{if(active)setError("No fue posible consultar el catálogo.");}).finally(()=>{if(active)setBusy(false);});},250);
     return()=>{active=false;clearTimeout(timer);};
-  },[query,page,format,status,retry,online,download?.revision,yearFilter,seasonFilter,scoreFilter,votesFilter,sort,policy,genreFilter,studioFilter,unscored,libraryFilter]);
+  },[searchMode,query,page,format,status,retry,online,download?.revision,yearFilter,seasonFilter,scoreFilter,votesFilter,sort,policy,genreFilter,studioFilter,unscored,libraryFilter]);
+  useEffect(()=>{
+    if(searchMode!=="characters")return;
+    let active=true;
+    setBusy(true);setCharacterError("");
+    const timer=setTimeout(()=>{
+      void searchLocalCharacters(input).then(result=>{
+        if(!active)return;
+        setCharacterHits(result.hits);
+        setCharacterCoverage({indexedWorks:result.indexedWorks,indexedCharacters:result.indexedCharacters,available:result.available,tooManyQueries:result.tooManyQueries});
+        if(!result.available)setCharacterError("SQLite no está disponible en esta instalación.");
+      }).catch(error=>{
+        if(active){setCharacterHits([]);setCharacterError(error instanceof Error?error.message:"No se pudo buscar en el índice local de personajes.");}
+      }).finally(()=>{if(active)setBusy(false);});
+    },180);
+    return()=>{active=false;clearTimeout(timer);};
+  },[searchMode,input]);
   const reset=(q:string,f:CatalogFormat)=>{setQuery(q);setFormat(f);setPage(1);providerRef.current=undefined;setRetry(n=>n+1);};
   const retryOnline=()=>{forceRef.current=true;setOnline(true);setPage(1);setRetry(n=>n+1);};
   const importCatalog=async()=>{
@@ -97,12 +120,35 @@ export default function CatalogScreen(){
     if(m||a){router.push({pathname:"/obra/[key]",params:{key:m?"mal-"+m[1]:"al-"+a![1]}});return;}
     reset(text,format);
   };
+  const selectMode=(mode:"title"|"characters")=>{
+    setSearchMode(mode);setInput("");setQuery("");setPage(1);setCharacterHits([]);
+  };
+  useEffect(()=>{
+    if(params.searchMode==="characters"){
+      setSearchMode("characters");setInput("");setQuery("");setPage(1);setCharacterHits([]);
+    }
+  },[params.searchMode]);
+  const personalIdFor=(hit:CharacterAnimeHit)=>{
+    const sameIds=(item:{malId?:number|null;anilistId?:number|null})=>
+      !!(hit.malId&&item.malId===hit.malId||hit.anilistId&&item.anilistId===hit.anilistId);
+    const series=state?.series.filter(s=>sameIds(s)||s.parts.some(sameIds)||
+      (!hit.malId&&!hit.anilistId&&normalizeCharacterText(s.title)===normalizeCharacterText(hit.title)))??[];
+    if(series.length===1)return series[0].id;
+    const films=state?.films.filter(f=>sameIds(f)||
+      (!hit.malId&&!hit.anilistId&&normalizeCharacterText(f.title)===normalizeCharacterText(hit.title)))??[];
+    return films.length===1?films[0].id:undefined;
+  };
   const header=<View className="gap-stack p-margin">
-      <TextInput className="rounded-control bg-card text-foreground p-item" accessibilityLabel="Buscar anime por título" value={input} onChangeText={setInput}
-        placeholder="Título en japonés, rōmaji, inglés o ID (MAL 38680)" returnKeyType="search" onSubmitEditing={()=>submit()}/>
-      <Button onPress={()=>submit()}>Buscar en el catálogo</Button>
-      <View className="flex-row gap-stack"><Button variant="tinted" onPress={()=>setShowFilters(v=>!v)}>{showFilters?"Ocultar filtros":"Filtros · "+([yearFilter,GENRES.find(g=>g.key===genreFilter)?.label,studioFilter.trim()].filter(Boolean).join(" · ")||"Sin filtros")}</Button><Button variant="ghost" onPress={()=>router.push("/mejor")}>Lo mejor</Button></View>
-      {showFilters?<View className="gap-stack">
+      <View className="flex-row gap-stack">
+        <Button variant={searchMode==="title"?"default":"tinted"} onPress={()=>selectMode("title")}>Por título</Button>
+        <Button variant={searchMode==="characters"?"default":"tinted"} onPress={()=>selectMode("characters")}>Por personajes</Button>
+      </View>
+      <TextInput className="rounded-control bg-card text-foreground p-item" accessibilityLabel={searchMode==="title"?"Buscar anime por título":"Buscar anime por personajes"}
+        value={input} onChangeText={setInput} placeholder={searchMode==="title"?"Título, variante o ID (MAL 38680)":"Ej.: Tohru Honda; Kyo Sohma"}
+        autoCapitalize="none" maxLength={searchMode==="characters"?300:undefined} returnKeyType="search" onSubmitEditing={()=>{if(searchMode==="title")submit();}}/>
+      {searchMode==="title"?<Button onPress={()=>submit()}>Buscar en el catálogo</Button>:null}
+      {searchMode==="title"?<View className="flex-row gap-stack"><Button variant="tinted" onPress={()=>setShowFilters(v=>!v)}>{showFilters?"Ocultar filtros":"Filtros · "+([yearFilter,GENRES.find(g=>g.key===genreFilter)?.label,studioFilter.trim()].filter(Boolean).join(" · ")||"Sin filtros")}</Button><Button variant="ghost" onPress={()=>router.push("/mejor")}>Lo mejor</Button></View>:null}
+      {searchMode==="title"&&showFilters?<View className="gap-stack">
       <View className="flex-row flex-wrap gap-stack">
         {filters.map(f=><Pressable key={f.value} accessibilityRole="button" accessibilityState={{selected:f.value===format}} onPress={()=>reset(query,f.value)} className={f.value===format?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}>
           <Text className={f.value===format?"text-primary-foreground font-bold":"font-semibold"}>{f.label}</Text>
@@ -137,9 +183,9 @@ export default function CatalogScreen(){
             onPress={()=>{setStatus(f.value);setOnline(f.value!=="all");setPage(1);providerRef.current=undefined;setRetry(n=>n+1);}}><Text className={status===f.value?"text-primary-foreground":"text-foreground"}>{f.label}</Text></Pressable>)}
       </View>
       </View>:null}
-      <Text className="text-muted-foreground text-xs">{origin==="offline"?"Datos locales · notas conocidas, sin completar toda la base":origin==="saved"?"Datos guardados":provider??"Mi biblioteca"}</Text>
-      <Button variant="ghost" onPress={()=>setShowStorage(v=>!v)}>{showStorage?"Ocultar fuentes":"Fuentes y almacenamiento"}</Button>
-      {showStorage?<View className="gap-inline">
+      {searchMode==="title"?<Text className="text-muted-foreground text-xs">{origin==="offline"?"Datos locales · notas conocidas, sin completar toda la base":origin==="saved"?"Datos guardados":provider??"Mi biblioteca"}</Text>:null}
+      {searchMode==="title"?<Button variant="ghost" onPress={()=>setShowStorage(v=>!v)}>{showStorage?"Ocultar fuentes":"Fuentes y almacenamiento"}</Button>:null}
+      {searchMode==="title"&&showStorage?<View className="gap-inline">
         {sqlite?<Button variant="tinted" disabled={!!progress||policy==="offline"} onPress={()=>void importCatalog()}>{progress?(progress.stage==="checking"?"Comprobando edición…":progress.stage==="downloading"?"Descargando catálogo…":`Importando ${progress.count??0} · ${progress.percent??0}%`):download?`Actualizar catálogo local (${download.count.toLocaleString("es-CL")} obras)`:"Descargar catálogo histórico (~62 MB)"}</Button>:null}
         {sqlite===false?<Text className="text-muted-foreground text-xs">Para descargar el catálogo se necesita la compilación móvil con SQLite.</Text>:null}
         {downloadError?<Text accessibilityRole="alert" className="text-destructive">{downloadError} Puedes volver a intentar la descarga.</Text>:null}
@@ -149,7 +195,39 @@ export default function CatalogScreen(){
         <Text className="text-muted-foreground text-[13px]">{origin==="offline"?"Catálogo descargado · edición "+download?.revision.split("-").slice(0,2).join("-"):origin==="library"?"Mi biblioteca · resultados parciales":origin==="saved"?"Datos guardados"+(provider?" · "+provider:""):provider??"Catálogo en línea"}{busy&&rows.length?" · actualizando…":""}</Text>
         {resultAt>0?<Text className="text-muted-foreground text-xs">Datos consultados: {new Date(resultAt).toLocaleString("es-CL")}</Text>:null}
       </View>:null}
+      {searchMode==="characters"?<Text className="text-muted-foreground text-[13px]">
+        {characterCoverage.available
+          ?`Índice local: ${characterCoverage.indexedWorks} obras y ${characterCoverage.indexedCharacters} personajes con reparto guardado. No se descargan repartos en masa.`
+          :"El almacenamiento local no está disponible."}
+      </Text>:null}
     </View>;
+  if(searchMode==="characters")return <View className="flex-1 bg-background">
+    <FlatList data={characterHits} ListHeaderComponent={header} keyExtractor={item=>item.key} keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{paddingHorizontal:16,paddingBottom:20,gap:10}}
+      renderItem={({item})=>{
+        const personalId=personalIdFor(item);
+        const key=item.malId?`mal-${item.malId}`:item.anilistId?`al-${item.anilistId}`:null;
+        const canOpen=!!personalId||!!key;
+        return <Pressable accessibilityRole="button" accessibilityState={{disabled:!canOpen}}
+          className="gap-inline rounded-card bg-card p-item" disabled={!canOpen}
+          onPress={()=>personalId?router.push({pathname:"/serie/[id]",params:{id:personalId}}):
+            key&&router.push({pathname:"/obra/[key]",params:{key,title:item.title}})}>
+          <Text className="font-bold text-[16px]">{item.title}{canOpen?" ›":""}</Text>
+          <Text className="text-muted-foreground">Personajes: {item.characters.join(" · ")}</Text>
+          <Text className="text-muted-foreground text-xs">{personalId?"Mi biblioteca":"Reparto guardado en este dispositivo"}</Text>
+        </Pressable>;
+      }}
+      ListFooterComponent={<View className="gap-stack py-item">
+        {busy?<View accessibilityLiveRegion="polite" className="flex-row items-center gap-stack"><ActivityIndicator/><Text>Buscando en repartos locales…</Text></View>
+          :characterError?<Text accessibilityRole="alert" className="text-destructive">{characterError}</Text>
+          :characterCoverage.tooManyQueries?<Text className="text-muted-foreground">Busca hasta ocho personajes a la vez; sepáralos con punto y coma.</Text>
+          :!characterHits.length?<Text className="text-muted-foreground">{characterCoverage.indexedWorks
+            ?"No hay coincidencias en los repartos locales. Prueba otro nombre, alias o separa varios personajes con punto y coma."
+            :"Aún no hay repartos guardados. Abre una ficha y consulta sus personajes para que queden disponibles en esta búsqueda."}</Text>
+          :null}
+      </View>}
+    />
+  </View>;
   return <View className="flex-1 bg-background">
     <FlatList data={visibleRows} ListHeaderComponent={header} keyExtractor={workKey} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:16,paddingBottom:20,gap:10}}
       renderItem={({item:w})=><Pressable accessibilityRole="button" className="flex-row gap-stack rounded-card bg-card p-item" onPress={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(w),title:w.title}})}>
