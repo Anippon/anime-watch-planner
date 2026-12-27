@@ -12,7 +12,7 @@ Leyenda de estados usada desde esta intervención: **[Pend]** pendiente · **[Pa
 | 1 — Infraestructura | `██████████████████░░` **90%** | SQLite, coordinador con API oficial MAL (vía servidor) → AniList → Kitsu → Jikan solo respaldo, red real, precarga de fichas, diagnóstico por obra con estados y elección manual de ficha, informe GitHub con temporada/pantalla/fuente/detecciones/estado, respaldo, tarea en segundo plano | Revisar e integrar PR #16; validar en Android (APK nuevo) la reparación por nombres alternativos, la portada de otra fuente y la causa de cada fallo; elegir a mano las obras ambiguas; medir rendimiento; pruebas UI nativas; continuidad de distribución, firma y verificación Android |
 | 2 — Catálogo y fichas | `██████████████░░░░░░` **71%** | Lo anterior + filtros «En mi lista / Por descubrir / Solo sin nota» en SQL, galería con imágenes de la ficha oficial MAL, canciones y relaciones desde la API oficial, abrir ficha por ID o enlace | Validación Android, filtro por plataforma (sin fuente), imágenes de personaje por temporada (sin fuente), galería histórica con autoría (sin fuente), widget (bloqueado) |
 | 3 — Idioma e identificación | `███████████░░░░░░░░░` **55%** | Traductor local Google ML Kit como principal (sin red, sin cuota) con MyMemory como respaldo opcional; guardado verificado y permanente de traducciones (SQLite + almacenamiento de respaldo); cola persistente, cancelable y reanudable de la biblioteca; gestión de modelos en/es/ja; biografías de personajes y artistas traducibles; rōmaji por defecto; búsqueda por variantes e ID | **Validación Android parcial [A]**: APK instalado y traducción Google visible en Frieren; verificar descarga de modelos por Wi-Fi, traducción offline, persistencia y calidad ja→es; sinopsis de episodios solo al abrirlos; rōmaji de artistas/seiyuus; español oficial (sin fuente gratuita) |
-| 4 — Multimedia | `██████░░░░░░░░░░░░░░` **30%** | Enlaces y canciones parcialmente disponibles | Versiones exactas TV/Full, reproducción y enlaces verificados |
+| 4 — Multimedia | `██████░░░░░░░░░░░░░░` **30%** | Enlaces y canciones parcialmente disponibles; clasificación directa/búsqueda [C][P] | Versiones exactas TV/Full, reproducción y confirmar disponibilidad de streaming en Chile |
 | 5 — Perfiles y redes | `███░░░░░░░░░░░░░░░░░` **15%** | Avance estimado previo; cobertura no auditada | Perfiles independientes, cuentas oficiales, noticias, lector nativo y navegador con bloqueo publicitario |
 | 6 — IA integrada | `███░░░░░░░░░░░░░░░░░` **15%** | [C][P] Worker Free, 4 modelos, clave privada, actualización de servidor desde GitHub verificada; interfaz móvil, 22 pruebas y typecheck Expo nativo/web aprobados | Inferencia real autenticada, Android, visión, fuentes, acciones, memoria completa y OTA |
 
@@ -75,6 +75,7 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 | TV/Full, MV y reproductor | ⚪ Pendiente de auditoría |
 | Enlaces exactos y streaming Chile | 🟡 [C][P] Botones del calendario móvil y ficha web con degradado oscuro, texto blanco sombreado y proveedor legible; conserva Abrir vs. Buscar y muestra todos los proveedores Multi. No hay logos oficiales locales. Pendiente: validar enlaces y deep links oficiales de Chile; la ficha móvil se trabaja en PR18. |
 | Correcciones manuales y sincronización MAL | ⚪ Pendiente |
+| Validación local de directo frente a búsqueda | 🟡 [C][P] Solo HTTPS en dominio oficial coincidente y ruta no identificada como búsqueda; no confirma disponibilidad en Chile |
 
 #### Fase 5 — Perfiles y redes
 
@@ -163,7 +164,7 @@ Actualizar también este desglose al cambiar el estado de cualquier bloque; aña
 ## Fase 4 — Multimedia (pendiente)
 - Canciones solo en su sección, sin duplicados; OP/ED TV y Full, MV, trailers. Reproductor YouTube oficial integrado con fallback externo si restringido; no descargar vídeos.
 - Enlaces exactos verificados a canción y versión en YouTube, YouTube Music, Apple Music, Spotify, YMusic si admite intent Android, TIDAL/Deezer cuando disponibles. Preferencia de app, abrir app instalada si compatible; búsqueda como fallback explícitamente etiquetado, no confundir con enlace directo. Fruits Basket es referencia de enlaces directos funcionales.
-- Revisar diariamente enlaces de streaming de Chile, incluso obras ya disponibles con botón Buscar; revalidar al estreno, guardar deep link confirmado, distinguir Abrir serie, Buscar y Próximamente; no inventar enlaces ni confundir licencia con disponibilidad.
+- Revisar diariamente enlaces de streaming de Chile, incluso obras ya disponibles con botón Buscar; revalidar al estreno, guardar deep link confirmado, distinguir Abrir serie, Buscar y Próximamente; no inventar enlaces ni confundir licencia con disponibilidad. La clasificación local valida HTTPS, dominio oficial coincidente y ruta no identificada como búsqueda; AniList no entrega región y esto no confirma disponibilidad en Chile.
 
 - Corrección manual de enlaces de streaming por obra/plataforma: validar URL, guardar prioridad manual persistente sobre actualización automática, permitir restablecer enlace automático; incluir en respaldo.
 
@@ -626,3 +627,10 @@ Porcentajes sin cambios. Nada validado en Android.
 - Vincular obras y episodios por identidad verificable, evitar duplicados, guardar progreso local y actualizar calendario. No marcar visto solo por abrir un enlace o detener la reproducción. Si no hay evidencia suficiente, ofrecer confirmación manual y permitir corregir/deshacer.
 - Permisos explícitos, credenciales de emparejamiento protegidas, opción de desconectar y desactivar seguimiento; no pedir contraseñas de streaming. Evaluar sincronización opcional con MAL/Trakt/SIMKL sin asumir que detectan servicios comerciales.
 - Alcance futuro, no implementado ni validado; no modificar prioridades actuales ni porcentajes de avance.
+
+### 27-12-2026 — Distinción conservadora entre enlaces directos y búsquedas
+- [C][P] `streamLinks` solo marca directo un URL HTTPS cuyo dominio oficial coincide con la plataforma y cuya ruta no es una búsqueda; si servicio/dominio no coinciden, conserva la búsqueda existente. El calendario web anuncia «Abrir en» o «Buscar en» con el nombre del proveedor.
+- Cobertura local: `seed` tiene un solo `streamUrl` explícito (Fruits Basket/Crunchyroll). AniList entrega enlaces globales sin región; la regla valida host/ruta, no disponibilidad chilena. No se consultaron catálogos de proveedores ni se añadieron enlaces o disponibilidad.
+- Pruebas: `npm test -- src/test/stream-links.test.ts src/test/schedule.test.ts` (17/17); `tsc --noEmit` raíz y Expo nativo/web; builds Vite y Expo web aprobados. No hubo validación Android.
+- Vista previa autenticada pendiente: la ruta de auth requiere un secreto ausente del entorno; no se modificó ni leyó ningún valor.
+- Siguiente: verificar enlaces de Chile con una fuente regional autorizada o confirmación manual, luego evaluar corrección manual/restablecimiento y respaldo.
