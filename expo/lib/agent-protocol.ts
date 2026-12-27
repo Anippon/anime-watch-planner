@@ -2,7 +2,8 @@
 export const AGENT_ORIGIN = "https://anime-watch-planner-agent.mgs-metal-gear-solid.workers.dev";
 export type AgentPair = {url:string;token:string};
 export type AgentModel = {provider:string;id:string;label:string;verified:"catalogue-zero"|"owner-free-tier"};
-export type AgentConfig = {version:1;checkedAt:string;models:AgentModel[];providers:string[];dailyLimit:number;openrouterStatus:string;mode:"free-only";automaticWrites:false};
+export type AgentQuotaBudget = {provider:string;daily:number;minute:number};
+export type AgentConfig = {version:1;checkedAt:string;models:AgentModel[];providers:string[];dailyLimit:number;quotaByProvider?:AgentQuotaBudget[];minuteLimit?:number;openrouterStatus:string;openrouterDiagnostic?:string;mode:"free-only";automaticWrites:false};
 export type AgentWork = {title:string;adaptation:string;ids:{mal?:number;anilist?:number};evidence:{source:string;text:string}[];synopsis?:string};
 export type AgentTask = "audit"|"translate"|"question";
 export type AgentProposal = {status:"proposal";reply:string;uncertainty:string;evidenceIndices:number[];model:{provider:string;id:string};remaining:number;checkedAt:string;sourceStatus:string;evidenceLabels:string[]};
@@ -27,16 +28,30 @@ export function agentToken(value:string){
   return token;
 }
 export function validateAgentConfig(value:unknown):AgentConfig{
-  if(!object(value)||value.version!==1||value.mode!=="free-only"||value.automaticWrites!==false||!date(value.checkedAt)||!int(value.dailyLimit,1,100)||!string(value.openrouterStatus,80)||!Array.isArray(value.providers)||value.providers.length>40||!value.providers.every(provider)||new Set(value.providers).size!==value.providers.length||!Array.isArray(value.models)||value.models.length>200)throw new Error("El servicio no utiliza el protocolo gratuito compatible.");
+  if(!object(value)||value.version!==1||value.mode!=="free-only"||value.automaticWrites!==false||!date(value.checkedAt)||!int(value.dailyLimit,0,Number.MAX_SAFE_INTEGER)||!string(value.openrouterStatus,80)||!Array.isArray(value.providers)||value.providers.length>40||!value.providers.every(provider)||new Set(value.providers).size!==value.providers.length||!Array.isArray(value.models)||value.models.length>200)throw new Error("El servicio no utiliza el protocolo gratuito compatible.");
   const unique=new Set<string>();
   for(const m of value.models){
     if(!object(m)||!provider(m.provider)||!value.providers.includes(m.provider)||!modelId(m.id)||!nonempty(m.label,160)||!(m.verified==="catalogue-zero"||m.verified==="owner-free-tier")||(m.provider==="openrouter"&&(m.verified!=="catalogue-zero"||typeof m.id!=="string"||!m.id.endsWith(":free"))))throw new Error("Catálogo de IA inválido.");
     const key=m.provider+"/"+m.id;if(unique.has(key))throw new Error("Modelo de IA duplicado.");unique.add(key);
   }
+  if(value.openrouterDiagnostic!==undefined&&!string(value.openrouterDiagnostic,80))throw new Error("Diagnóstico de IA inválido.");
+  if(value.quotaByProvider!==undefined){
+    const providers=value.providers as string[];
+    if(!Array.isArray(value.quotaByProvider)||value.quotaByProvider.length>providers.length||!int(value.minuteLimit,0,Number.MAX_SAFE_INTEGER))throw new Error("Cuotas de IA inválidas.");
+    const seen=new Set<string>();
+    let sum=0;
+    for(const q of value.quotaByProvider){
+      if(!object(q)||typeof q.provider!=="string"||!providers.includes(q.provider)||seen.has(q.provider)||!int(q.daily,1,Number.MAX_SAFE_INTEGER)||!int(q.minute,1,Number.MAX_SAFE_INTEGER))throw new Error("Cuotas de IA inválidas.");
+      if(!(value.models as AgentModel[]).some(m=>m.provider===q.provider))throw new Error("Cuota sin modelos habilitados.");
+      seen.add(q.provider);sum+=q.daily;
+      if(!Number.isSafeInteger(sum))throw new Error("Cuotas de IA inválidas.");
+    }
+    if(value.dailyLimit>sum||(value.models as AgentModel[]).some(m=>!seen.has(m.provider)))throw new Error("Cuotas de IA incoherentes.");
+  }
   return value as unknown as AgentConfig;
 }
 export function validateAgentProposal(value:unknown):AgentProposal{
-  if(!object(value)||value.status!=="proposal"||!nonempty(value.reply,6000)||!string(value.uncertainty,1000)||!object(value.model)||!provider(value.model.provider)||!modelId(value.model.id)||!int(value.remaining,0,100)||!date(value.checkedAt)||!["checked","unavailable","not-requested"].includes(String(value.sourceStatus))||!Array.isArray(value.evidenceIndices)||!value.evidenceIndices.every(i=>int(i,0,7))||new Set(value.evidenceIndices).size!==value.evidenceIndices.length||!Array.isArray(value.evidenceLabels)||value.evidenceLabels.length!==value.evidenceIndices.length||!value.evidenceLabels.every(x=>nonempty(x,100)))throw new Error("La IA devolvió una respuesta inválida.");
+  if(!object(value)||value.status!=="proposal"||!nonempty(value.reply,6000)||!string(value.uncertainty,1000)||!object(value.model)||!provider(value.model.provider)||!modelId(value.model.id)||!int(value.remaining,0,Number.MAX_SAFE_INTEGER)||!date(value.checkedAt)||!["checked","unavailable","not-requested"].includes(String(value.sourceStatus))||!Array.isArray(value.evidenceIndices)||!value.evidenceIndices.every(i=>int(i,0,7))||new Set(value.evidenceIndices).size!==value.evidenceIndices.length||!Array.isArray(value.evidenceLabels)||value.evidenceLabels.length!==value.evidenceIndices.length||!value.evidenceLabels.every(x=>nonempty(x,100)))throw new Error("La IA devolvió una respuesta inválida.");
   return value as unknown as AgentProposal;
 }
 export function agentWorkKey(work:AgentWork){
@@ -46,3 +61,4 @@ export function agentWorkKey(work:AgentWork){
 }
 // The probe is explicit, never scheduled, and transmits no anime or personal data.
 export const AGENT_PROBE = Object.freeze({task:"translate",title:"Prueba de conexión",text:"The sky is blue.",evidence:[]});
+
