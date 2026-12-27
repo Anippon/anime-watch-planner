@@ -28,7 +28,7 @@ const configKey=(url:string)=>`agent:config:v1:${url}`;
 const ERR:Record<string,string>={UNAUTHORIZED:"Código de vinculación incorrecto o revocado.",NO_FREE_MODELS:"No hay modelos gratuitos habilitados en el servidor.",FREE_QUOTA_REACHED:"Límite gratuito alcanzado. Intenta más tarde.",MODEL_NOT_AVAILABLE:"Ese modelo ya no está disponible como gratuito. Actualiza la lista.",QUOTA_NOT_READY:"El control de consumo del servidor no está listo. No se llamará a ninguna IA.",PROVIDERS_UNAVAILABLE:"Los proveedores no respondieron correctamente. No se usará ningún modelo de pago.",IDENTITY_MISMATCH:"MAL y AniList no coinciden en esta adaptación. Revisa los identificadores antes de consultar la IA.",INVALID_INPUT:"La ficha no tiene los datos exactos necesarios para esta consulta."};
 async function request<T>(pair:AgentPair,path:string,body?:unknown):Promise<T>{
   await requireNetwork();
-  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),70000);
+  const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),path==="/v1/config"?15000:70000);
   try{
     // React Native omits the Fetch redirect option from its type; use a typed extension and verify the final origin as well.
     const init:RequestInit & {redirect:"error"}={method:body?"POST":"GET",headers:{Authorization:`Bearer ${pair.token}`,"Content-Type":"application/json","X-Agent-Quota-Protocol":"2"},body:body?JSON.stringify(body):undefined,redirect:"error",signal:controller.signal};
@@ -37,6 +37,9 @@ async function request<T>(pair:AgentPair,path:string,body?:unknown):Promise<T>{
     const data=await response.json();
     if(!response.ok)throw new Error(ERR[data?.error]??"El servicio no está disponible.");
     return data as T;
+  }catch(e){
+    if(controller.signal.aborted)throw new Error(path==="/v1/config"?"El catálogo tardó demasiado. Se conserva la última lista guardada; puedes reintentar.":"La consulta de IA tardó demasiado. Puede haber consumido un intento; comprueba antes de reintentar.");
+    throw e;
   }finally{clearTimeout(timer);}
 }
 async function configRequest(pair:AgentPair){
@@ -50,7 +53,7 @@ export async function probeAgent():Promise<AgentProposal>{
   return validateAgentProposal(await request<AgentProposal>(pair,"/v1/review",AGENT_PROBE));
 }
 export async function lastProposal(work:AgentWork){const k=agentWorkKey(work);return k?getCache<SavedProposal>(k):undefined;}
-export async function forgetProposal(work:AgentWork){const k=agentWorkKey(work);if(k)await deleteCache(k);}
+export async function forgetProposal(work:AgentWork){const k=agentWorkKey(work);if(!k||!await deleteCache(k))throw new Error("No se pudo borrar la propuesta guardada. Intenta nuevamente.");}
 export async function askAgent(work:AgentWork,task:AgentTask,text:string,preferred?:string){
   const pair=await readPair();if(!pair)throw new Error("Vincula primero tu servicio en Cuenta → IA integrada.");
   if(!agentWorkKey(work))throw new Error("La adaptación no tiene identificadores exactos válidos.");
