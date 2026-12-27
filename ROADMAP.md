@@ -679,4 +679,4 @@ Porcentajes sin cambios. Nada validado en Android.
 
 ## 27-12-2026 — Segundo diagnóstico autorizado; almacenamiento no habilitado
 - [R] La API del repositorio informa cero artefactos y una caché activa de 50,544,727 bytes. Las APIs de facturación devuelven 403, por lo que no se puede confirmar el uso total de almacenamiento ni una protección contra cargos; artefactos y caché permanecen desactivados.
-- [C] El único cambio operativo es un nombre de run con el SHA para identificar el diagnóstico. El push de este commit iniciará un solo build local-only; no publica un artefacto ni cambia servicios.
+- [C] El push del commit `a52eb6e` inició un solo build local-only: [run 52171004216](https://github.com/Anippon/anime-watch-planner/actions/runs/52171004216), en curso al consultarlo. No publica un artefacto ni cambia servicios.
