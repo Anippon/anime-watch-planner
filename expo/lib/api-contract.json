@@ -955,7 +955,7 @@
     "src/lib/franchise.ts": "sha256:6ada06cc3e8e9143f3a0b50bb4c2c06d21b00105a8724457f4c16f5ca960d25f",
     "src/lib/initial.ts": "sha256:50a353cba76295eb8dce9771906bd42219b88016025726dc642a5d15a3165bc6",
     "src/lib/lovable-auth-api.server.ts": "sha256:bd521db00ca8bf8fa889a4535dd45f6009f5f748d2a21471807f9218712070f8",
-    "src/lib/mal-official.server.ts": "sha256:06b696b0b1619cb2b7044da58e0e3ddf8dbbb52c4bac8f00bb4f293e3da5ed9b",
+    "src/lib/mal-official.server.ts": "sha256:492040e6e7db73c2dd490b2934d764ef7d3d50da034c802d6ea4ebfad81e2d82",
     "src/lib/profile-cache.ts": "sha256:6212ffb15e379dbdbf365ac01ca16bc4bc55dfc6b5a6bc4f2f9c36b78fde7f49",
     "src/lib/public-api.ts": "sha256:8a4071795259b24c496b3f7576b97b237e60eddd78cba13ecd5fbf45870ede03",
     "src/lib/schedule.ts": "sha256:fe06b83ff9eca8c7e6f2123d9ed44404b4af5cbf168efeb8f8be88f1541dc70f",
