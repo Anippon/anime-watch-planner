@@ -21,6 +21,7 @@ import { providerHealth, loadProviderHealth } from "@/lib/public-api";
 import { useRouter } from "expo-router";
 import { diagnose, deepDiagnose, detailedIssueReport, issueReport, issueStates, lastAutoDiagnosis, recordIssues, repairIssues, sendIssueReport, type AutoDiagnosis, type DiagnosticIssue, type IssueState } from "@/lib/diagnostics";
 import { parseBackup, serializeBackup } from "@/lib/backup";
+import { AgentPanel } from "@/components/app/AgentPanel";
 import { TranslationPanel } from "@/components/app/TranslationPanel";
 import { malOfficialReady } from "@/lib/mal-source";
 import { askNotificationPermission, useNotificationPermission } from "@/lib/anime-notifications";
@@ -212,6 +213,7 @@ export default function AccountScreen() {
       </View>
 
       <TranslationPanel />
+      <AgentPanel />
 
       <View className="gap-item rounded-card bg-card p-inset">
         <Text className="text-[17px] font-bold">Fuentes</Text>

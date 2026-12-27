@@ -1,3 +1,4 @@
+import { AgentWorkPanel } from "@/components/app/AgentPanel";
 import { TranslatedText } from "@/components/app/TranslatedText";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { editorialSynopsis } from "@/lib/catalog";
@@ -82,6 +83,13 @@ export default function SeriesScreen() {
   const hype = hypeOf(s, ctx);
   const info = episodeFor(s, today, baseLive);
   const upcoming=live?.schedule.find(e=>e.at>Date.now()/1000);
+  // Agent input must never inherit the root ID for a different season.
+  const exactAni=s.parts.length?seasonPart?.anilistId:s.anilistId;
+  const exactMal=s.parts.length?seasonPart?.malId:s.malId;
+  const exactLive=exactAni?ctx.live[exactAni]:undefined;
+  const exactSongs=savedTracks(exactMal?ctx.mal[exactMal]:exactAni?ctx.mal[-exactAni]:undefined);
+  const exactTitle=s.parts.length?seasonPart?.name??`Temporada ${part+1}`:s.title;
+  const agentAdaptation=[s.title,exactTitle!==s.title?exactTitle:null,exactAni?`AniList ${exactAni}`:null,exactMal?`MAL ${exactMal}`:null].filter(Boolean).join(" · ");
   const synopsisEs=editorialSynopsis(malId);
   const total = s.totalEpisodes ?? live?.episodes ?? null;
   const week = weekStart(today);
@@ -161,6 +169,7 @@ export default function SeriesScreen() {
       {live?.genres.length ? <Text className="text-[15px] text-muted-foreground">{live.genres.join(" · ")}</Text> : null}
       {posters.length > 1 ? <Button variant="tinted" onPress={()=>selectArt(i=>(i+1)%posters.length)}>{"Portada "+(artIndex+1)+" de "+posters.length+" · Ver otra"}</Button> : null}
       <ArtworkGallery uris={posters} title={s.title} />
+      {s.kind !== "liveaction" ? <AgentWorkPanel key={`${agentAdaptation}:${exactMal??0}:${exactAni??0}`} work={{title:s.title,adaptation:agentAdaptation,ids:{mal:exactMal??undefined,anilist:exactAni??undefined},synopsis:exactLive?.synopsis??undefined,evidence:[{source:"Identidad de la adaptación seleccionada",text:agentAdaptation},{source:"AniList (ID de adaptación)",text:[exactLive?.title,exactLive?.episodes?`${exactLive.episodes} episodios`:null,exactLive?.synopsis].filter(Boolean).join(" · ")},{source:"Canciones guardadas por ID exacto",text:exactSongs.map(t=>`${t.kind}: ${t.title} — ${t.artist}`).join("; ")}]}}/> : null}
       {s.kind !== "liveaction" ? <AnimeProfile season={part} choose={chooseSeason} key={s.id} s={s} fallbackMal={live?.malId} hasSynopsis={!!(synopsisEs||live?.synopsis)} episodeRatings={state.ratings} onEpisodeRate={(episode, score) => rate("episode", `${s.id}:${episode}`, score)} /> : null}
       {s.notes ? <Text className="text-[15px] text-muted-foreground">{s.notes}</Text> : null}
 
@@ -236,4 +245,5 @@ export default function SeriesScreen() {
     </ScrollView>
   );
 }
+
 
