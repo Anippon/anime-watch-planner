@@ -604,3 +604,14 @@ Sin rediseño ni diagnósticos masivos. Porcentajes sin cambios (Fase 2 sigue en
 - APK nuevo para ver estos cambios en el teléfono. Canciones ya guardadas sin original no lo muestran hasta que se vuelva a consultar la fuente.
 - Sinopsis/descripciones de episodios y artista original japonés como complemento: sin revisar en esta intervención.
 - PR #16 sigue sin integrar; incidencias #11–#15 sin validar en Android.
+
+## Sexta intervención Lovable — 2026-12-27 (canciones guardadas y artista original; presupuesto ~3 créditos)
+
+Porcentajes sin cambios. Nada validado en Android.
+
+- **Ya implementado, no se tocó:** descripción de cada episodio en español (`AnimeProfile.tsx`, `TranslatedText` con la caché permanente).
+- **Canciones guardadas [C][P]:** `savedTracks` separa «Romanizado (日本語)» al leer lo guardado, sin consultas nuevas; la actualización normal de fuentes sigue fusionando y conserva enlaces TV/Full.
+- **Valoraciones [C][P]:** `songRatingIds` busca la nota con el título actual y con los anteriores («Romanizado (日本語)» y solo japonés), así un cambio de título no deja notas huérfanas. Las notas no se reescriben ni se migran.
+- **Artista [C][P]:** `Theme.artistOriginal`; se muestra «Artista (日本語)» solo cuando la fuente trae ambos.
+- **Pruebas:** `bun test` 58/58 (1 nueva), vitest 45/45, `tsgo --noEmit` limpio.
+- **Pendiente:** APK nuevo. Si la fuente solo entrega el nombre romanizado (caso habitual en AnimeThemes), no hay original que mostrar. PR #16 e incidencias #11–#15 siguen igual.

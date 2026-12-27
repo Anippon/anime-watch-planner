@@ -119,3 +119,15 @@ test("canciones: título romanizado como principal y original japonés como comp
   expect(merged).toHaveLength(1);
   expect(merged[0]).toMatchObject({ title: "Kaikai Kitan", original: "廻廻奇譚", fullUrl: "https://example.test/full" });
 });
+
+test("canciones guardadas: recupera original y artista japonés sin perder la valoración", async () => {
+  const { savedTracks, songRatingIds } = await import("../lib/sources");
+  expect(parseTheme('"Zankoku na Tenshi no Thesis (残酷な天使のテーゼ)" by Yoko Takahashi (高橋洋子)')).toEqual({
+    title: "Zankoku na Tenshi no Thesis", artist: "Yoko Takahashi", original: "残酷な天使のテーゼ", artistOriginal: "高橋洋子" });
+  const old = { kind: "OP 1", title: "Kaikai Kitan (廻廻奇譚)", artist: "Eve", season: null, tvUrl: "https://example.test/tv", fullUrl: null };
+  const [t] = savedTracks({ members: null, score: null, url: null, at: 0, openings: [], endings: [], tracks: [old] });
+  expect(t).toMatchObject({ title: "Kaikai Kitan", original: "廻廻奇譚", tvUrl: "https://example.test/tv" });
+  // La nota guardada con el título antiguo sigue siendo localizable.
+  expect(songRatingIds("s1", t!)).toEqual(["s1:OP 1:Kaikai Kitan", "s1:OP 1:Kaikai Kitan (廻廻奇譚)", "s1:OP 1:廻廻奇譚"]);
+  expect(songRatingIds("s1", { kind: "ED", title: "Lucky Ending" })).toEqual(["s1:ED:Lucky Ending"]);
+});

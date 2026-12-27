@@ -7,6 +7,8 @@ export interface Theme {
   title: string;
   /** Título en escritura japonesa tal como lo entrega la fuente; el título principal va romanizado. */
   original?: string | null;
+  /** Nombre japonés del artista cuando la fuente lo entrega junto al romanizado. */
+  artistOriginal?: string | null;
   artist: string;
   season: string | null;
   tvUrl: string | null;

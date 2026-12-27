@@ -122,12 +122,23 @@ export async function fetchMal(malId: number): Promise<MalInfo> {
 /** `1: "Again" by Beverly (eps 1-13)` → título y artista. */
 const JP = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
 /** «Kaikai Kitan (廻廻奇譚)» → título romanizado y original japonés, solo si la fuente trae ambos. */
-function splitOriginal(t: { title: string; artist: string }): { title: string; artist: string; original?: string } {
-  const m = /^(.+?)\s*[(（]([^()（）]+)[)）]$/.exec(t.title.trim());
-  if (m && m[1] && m[2] && JP.test(m[2]) && !JP.test(m[1])) return { ...t, title: m[1].trim(), original: m[2].trim() };
-  return t;
+type Split = { title: string; artist: string; original?: string; artistOriginal?: string };
+function pair(v: string): readonly [string, string] | null {
+  const m = /^(.+?)\s*[(（]([^()（）]+)[)）]$/.exec(v.trim());
+  return m && m[1] && m[2] && JP.test(m[2]) && !JP.test(m[1]) ? [m[1].trim(), m[2].trim()] : null;
 }
-export function parseTheme(raw: string): { title: string; artist: string; original?: string } {
+function splitOriginal(t: { title: string; artist: string }): Split {
+  const a = pair(t.title), b = pair(t.artist);
+  return { title: a ? a[0] : t.title, artist: b ? b[0] : t.artist, ...(a ? { original: a[1] } : {}), ...(b ? { artistOriginal: b[1] } : {}) };
+}
+/** Canciones guardadas antes de separar el original: se recupera sin volver a consultar la fuente. */
+const upgradeTrack = (t: Theme): Theme => ({ ...t, ...splitOriginal({ title: t.title, artist: t.artist }) });
+/** Claves de valoración de una canción: la actual y las que tuvo con el título anterior, para no perder notas. */
+export function songRatingIds(seriesId: string, t: Pick<Theme, "kind" | "title" | "original">): string[] {
+  const titles = [t.title, t.original ? `${t.title} (${t.original})` : null, t.original ?? null].filter((x): x is string => !!x);
+  return [...new Set(titles)].map((x) => `${seriesId}:${t.kind}:${x}`);
+}
+export function parseTheme(raw: string): Split {
   return splitOriginal(parseThemeRaw(raw));
 }
 function parseThemeRaw(raw: string): { title: string; artist: string } {
@@ -158,6 +169,7 @@ export function combineTracks(first: Theme[], rest: Theme[]): Theme[] {
     if (!prev) out.push(t);
     else out[match] = { ...prev, title:japanese(prev.title)&&!japanese(t.title)?t.title:prev.title,
       original: prev.original ?? t.original ?? (japanese(prev.title)&&!japanese(t.title)?prev.title:japanese(t.title)&&!japanese(prev.title)?t.title:null),
+      artistOriginal: prev.artistOriginal ?? t.artistOriginal ?? (prev.artist&&t.artist&&japanese(prev.artist)!==japanese(t.artist)?(japanese(prev.artist)?prev.artist:t.artist):null),
       artist: prev.artist&&japanese(prev.artist)&&t.artist&&!japanese(t.artist)?t.artist:prev.artist || t.artist, tvUrl: prev.tvUrl || t.tvUrl,
       fullUrl: prev.fullUrl || t.fullUrl, sources: { ...t.sources, ...prev.sources } };
   }
@@ -165,7 +177,7 @@ export function combineTracks(first: Theme[], rest: Theme[]): Theme[] {
 }
 
 export function savedTracks(m?: MalInfo): Theme[] {
-  return m?.tracks ?? (m ? jikanTracks(m) : []);
+  return (m?.tracks ?? (m ? jikanTracks(m) : [])).map(upgradeTrack);
 }
 
 interface AnimeEntry {

@@ -24,7 +24,7 @@ import { useToast } from "@/components/ui/Toast";
 import { useStore } from "@/lib/app-store";
 import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, shortDate, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
 import { place } from "@/lib/season";
-import { savedTracks } from "@/lib/sources";
+import { savedTracks, songRatingIds } from "@/lib/sources";
 import type { Status } from "@/lib/types";
 import { readRating, scoreColor } from "@/lib/ratings";
 
@@ -190,7 +190,8 @@ export default function SeriesScreen() {
           </Pressable>
         ) : null}
         {themes.map((t, i) => {
-          const songId = `${s.id}:${t.kind}:${t.title}`;
+          const songIds = songRatingIds(s.id, t);
+          const songId = songIds.find((id) => readRating(state, "song", id) != null) ?? songIds[0]!;
           const mine = readRating(state, "song", songId);
           return (
             <View key={`${t.kind}-${i}`} className="gap-stack rounded-control bg-card p-item">
@@ -199,7 +200,7 @@ export default function SeriesScreen() {
                   <Text className="text-[15px] font-semibold text-primary">{t.kind}</Text> · {t.title}
                 </Text>
                 {t.original && t.original !== t.title ? <Text className="text-[13px] text-muted-foreground">Original: {t.original}</Text> : null}
-                <Text className="text-[13px] text-muted-foreground">{[t.artist, t.season, Object.keys(t.sources ?? {}).join(" + ")].filter(Boolean).join(" · ")}</Text>
+                <Text className="text-[13px] text-muted-foreground">{[t.artist && t.artistOriginal && t.artistOriginal !== t.artist ? `${t.artist} (${t.artistOriginal})` : t.artist, t.season, Object.keys(t.sources ?? {}).join(" + ")].filter(Boolean).join(" · ")}</Text>
               </View>
               {/* Las diez estrellas van en su propia fila para que los botones TV/Full nunca las tapen. */}
               <View className="flex-row items-center justify-between">
