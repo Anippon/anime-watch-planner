@@ -634,3 +634,4 @@ Porcentajes sin cambios. Nada validado en Android.
 - La ausencia de una referencia HTTPS fechada y un territorio reduce el claim a `unknown`. No se añadió ninguna fuente ni dato de licencia real; las fixtures usan únicamente el dominio reservado `.invalid`. El esquema no incluye ni deduce disponibilidad.
 - Pruebas: Vitest 52/52; Bun 61/61; `npx tsc --noEmit` y `cd expo && npm run typecheck` aprobados; copias de lógica alineadas.
 - Límite y siguiente: no hay fuente regional autorizada ni interfaz para capturar claims reales; mantenerlos desconocidos hasta definir la fuente y revisar su contenido. La auditoría de disponibilidad y enlaces sigue pendiente por separado.
+- Publicación para revisión: rama `replit/territorial-license-evidence`, commit `d752024`, PR #22 hacia `main`; no se reportan checks remotos todavía. PR18–21 siguen separados y no son dependencias de código.
