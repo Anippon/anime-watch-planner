@@ -41,6 +41,24 @@ test('unauthorized never calls any vendor',async()=>{
 test('dynamic catalogue skips paid entries; does not expose credentials',async()=>{
   const h=createHandler(async()=>Response.json({data:[free,{...free,id:'org/paid'}]}));const res=await h(request(null,'/v1/config'),env());const data=await res.json();assert.equal(data.models.length,3);assert.equal(JSON.stringify(data).includes('fake-'),false);
 });
+test('catalogue uses the private OpenRouter credential and bounds the upstream listing, without exposing the credential',async()=>{
+  const h=createHandler(async(url,init)=>{
+    const endpoint=new URL(url);
+    assert.equal(endpoint.origin,'https://openrouter.ai');assert.equal(endpoint.pathname,'/api/v1/models');
+    assert.equal(endpoint.searchParams.get('max_price'),'0');assert.equal(endpoint.searchParams.get('input_modalities'),'text');
+    assert.equal(init.headers.Authorization,'Bearer fake-or');assert.equal(init.redirect,'error');
+    return Response.json({data:[free,{...free,id:'org/nonfree:free',pricing:{prompt:'0',completion:'0.01'}}]});
+  });
+  const data=await (await h(request(null,'/v1/config'),env())).json();
+  assert.equal(data.openrouterDiagnostic,'catalogue-received');assert.equal(data.models.filter(m=>m.provider==='openrouter').length,1);assert(!JSON.stringify(data).includes('fake-or'));
+});
+test('catalogue reports safe diagnostic codes and keeps Cloudflare available on OpenRouter failure',async()=>{
+  const native={CLOUDFLARE_AI_FREE_CONFIRMED:'true',AI:{run:()=>{}}};
+  for(const [response,expected] of [[()=>new Response('',{status:401}),'http-401'],[()=>Response.json({data:[{...free,pricing:{prompt:'0',completion:'0.01'}}]}),'no-eligible-free-models']]){
+    const h=createHandler(async()=>response());const d=await (await h(request(null,'/v1/config'),env(native))).json();
+    assert.equal(d.openrouterDiagnostic,expected);assert.equal(d.models.filter(m=>m.provider==='cloudflare').length,4);assert.equal(d.models.filter(m=>m.provider==='openrouter').length,0);assert(!JSON.stringify(d).includes('fake-or'));
+  }
+});
 test('quota exhaustion refuses inference',async()=>{
   let calls=0;const h=createHandler(async url=>String(url).includes('/models')?Response.json({data:[free]}):String(url).includes('anilist')?anilist():(calls++,good()));const r=await h(request(),env({QUOTA:quota(false)}));assert.equal(r.status,429);assert.equal(calls,0);
 });
@@ -81,3 +99,4 @@ test('Workers AI can work without external vendor keys; quota protects it',async
   const r=await h(request(body),{...nativeEnv,QUOTA:quota()});
   assert.equal(r.status,200);assert.equal((await r.json()).reply,'Hola');assert.equal(calls,1);
 });
+
