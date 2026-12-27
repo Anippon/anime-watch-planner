@@ -649,3 +649,10 @@ Porcentajes sin cambios. Nada validado en Android.
 - Correcciones de integración: un solo botón de servicio (`ServiceLink`) para calendario y ficha; marca elegida por servicio o dominio; etiquetas accesibles con obra/canción; la cuenta atrás del catálogo vuelve a una línea; el índice de personajes se actualiza de a una transacción.
 - [C][P] Vitest 58/58, Bun 68/68, agente 32/32, 4 scripts Node, `tsc` raíz y Expo nativo/web, build Vite, export Expo web y bundle Android. [Q] Expo web: calendario y ficha como invitado, sin red externa. Nada validado en Android; la búsqueda por personajes requiere SQLite y no se recorrió; no se recorrió la web autenticada. ESLint ya señala formato Prettier en archivos tocados; sin otros errores con esa regla desactivada.
 - Por decidir: desde PR #21 un enlace manual fuera del dominio oficial de la plataforma (o con plataforma «Otra») se conserva guardado pero no se abre; se muestra la búsqueda. Revisar junto con la corrección manual de enlaces.
+
+## 27-12-2026 — Infraestructura de actualización (apilada sobre PR #23)
+- [C][P] Aviso de APK nuevo desde GitHub Releases: manifiesto firmado Ed25519, solo versiones superiores, descarga restringida al repositorio y confirmación del usuario y de Android. Desactivado sin `EXPO_PUBLIC_UPDATE_PUBLIC_KEY`.
+- [C] `expo-updates` con `runtimeVersion` por huella, OTA desactivada sin servidor y certificado. Plantillas de CI en PR (pruebas, tipos, APK) y de release manual con aprobación en `docs/ci-pendiente/`: **inactivas**, porque el token no tiene permiso `workflow`; nunca ejecutadas.
+- Ya existía y no se duplicó: sincronización en primer y segundo plano, copia local offline, respaldo y versión mínima de API.
+- [Pend] Activar workflows, compilar el APK con Gradle, clave de firma del APK, entorno `release`, variables y secretos, prueba de actualización en Android conservando datos, servidor OTA, verificación del SHA-256 del archivo dentro de la app. Detalle: `docs/actualizaciones.md`.
+- Aviso: el repositorio figura ahora como **público** (el 26-12 era privado); el envío de incidencias con títulos se rechaza mientras siga así.

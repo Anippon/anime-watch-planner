@@ -1,0 +1,112 @@
+# Manual, solo desde main. Firma tras aprobación y deja un BORRADOR: nada llega a la app sin publicarlo.
+name: Release Android
+on:
+  workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Versión visible, p. ej. 1.1.0"
+        required: true
+      version_code:
+        description: "Número de compilación, mayor que el anterior"
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: release-android
+  cancel-in-progress: false
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Comprobar rama, versión, configuración y aprobación obligatoria
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ inputs.version_name }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          API_URL: ${{ vars.EXPO_PUBLIC_LOVABLE_API_URL }}
+          PUBLIC_KEY: ${{ vars.EXPO_PUBLIC_UPDATE_PUBLIC_KEY }}
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main || { echo "Solo se publica desde main"; exit 1; }
+          [[ "$VERSION_NAME" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Versión inválida"; exit 1; }
+          [[ "$VERSION_CODE" =~ ^[1-9][0-9]{0,8}$ ]] || { echo "Número de compilación inválido"; exit 1; }
+          test -n "$API_URL" && test -n "$PUBLIC_KEY" || { echo "Faltan variables del repositorio"; exit 1; }
+          # Un entorno inexistente se crearía sin protección: se exige revisor antes de tocar la firma.
+          gh api "repos/$GITHUB_REPOSITORY/environments/release" \
+            --jq 'any(.protection_rules[]; .type == "required_reviewers")' | grep -qx true \
+            || { echo "El entorno 'release' debe existir y exigir revisores"; exit 1; }
+  checks:
+    needs: guard
+    uses: ./.github/workflows/checks.yml
+  build:
+    needs: checks
+    uses: ./.github/workflows/build-android-apk.yml
+    with:
+      version_name: ${{ inputs.version_name }}
+      version_code: ${{ inputs.version_code }}
+  sign-and-draft:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+    env:
+      VERSION_NAME: ${{ inputs.version_name }}
+      VERSION_CODE: ${{ inputs.version_code }}
+      PACKAGE: app.animewatchplanner.rmzg3s
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apk-sin-firma-de-distribucion
+          path: unsigned
+      - name: Firmar y verificar el APK
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          EXPECTED_CERT: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          test -n "$KEYSTORE_BASE64" && test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD" && test -n "$EXPECTED_CERT" \
+            || { echo "Falta configurar la firma"; exit 1; }
+          tools="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          keystore="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$keystore"
+          mkdir out
+          apk="out/mi-anime-$VERSION_NAME.apk"
+          "$tools/zipalign" -P 16 -f 4 unsigned/app-release.apk "$apk"
+          "$tools/apksigner" sign --ks "$keystore" --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass env:KEYSTORE_PASSWORD --key-pass env:KEY_PASSWORD "$apk"
+          cert="$("$tools/apksigner" verify --print-certs "$apk" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')"
+          expected="$(echo "$EXPECTED_CERT" | tr -d ':' | tr 'A-F' 'a-f')"
+          test "$cert" = "$expected" || { echo "El certificado no es el esperado"; exit 1; }
+          "$tools/aapt2" dump badging "$apk" | grep -q "^package: name='$PACKAGE' versionCode='$VERSION_CODE' " \
+            || { echo "El APK no tiene el paquete o la versión pedidos"; exit 1; }
+          rm -f "$apk.idsig"
+      - name: Manifiesto firmado y borrador de release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPDATE_SIGNING_PRIVATE_KEY: ${{ secrets.UPDATE_SIGNING_PRIVATE_KEY }}
+          EXPO_PUBLIC_UPDATE_PUBLIC_KEY: ${{ vars.EXPO_PUBLIC_UPDATE_PUBLIC_KEY }}
+          CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+        run: |
+          set -euo pipefail
+          export APK="out/mi-anime-$VERSION_NAME.apk"
+          export APK_URL="https://github.com/$GITHUB_REPOSITORY/releases/download/v$VERSION_NAME/mi-anime-$VERSION_NAME.apk"
+          node scripts/sign-update-manifest.mjs out/awp-update.json
+          gh release create "v$VERSION_NAME" "$APK" out/awp-update.json --draft --target "$GITHUB_SHA" \
+            --title "Mi anime $VERSION_NAME" \
+            --notes "Compilación $VERSION_CODE. Borrador: probar en Android, actualizando sobre la versión instalada, antes de publicar."
