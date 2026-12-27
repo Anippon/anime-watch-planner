@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - name: Comprobar aceleración KVM y herramientas
+      - name: Comprobar aceleración KVM
         shell: bash
         run: |
           set -euo pipefail
@@ -19,24 +19,44 @@ jobs:
           sudo chmod g+rw /dev/kvm
           test -r /dev/kvm && test -w /dev/kvm
           echo "KVM disponible"
-          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
-          test -d "$sdk"
-          for dir in "$sdk/platform-tools" "$sdk/emulator" "$sdk/cmdline-tools/latest/bin"; do
-            test -d "$dir"
-            echo "$dir" >> "$GITHUB_PATH"
-            export PATH="$dir:$PATH"
-          done
-          command -v adb
-          command -v sdkmanager
-          command -v avdmanager
-          command -v emulator
-          emulator -accel-check
-      - name: Preparar Android 15 x86_64
+      - name: Preparar herramientas y Android 15 x86_64
         shell: bash
         run: |
           set -euo pipefail
-          # Use the official SDK and its Google APIs image. No third-party CI action.
-          sdkmanager --install "system-images;android-35;google_apis;x86_64"
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          if [[ ! -d "$sdk" || ! -w "$sdk" ]]; then
+            sdk="$RUNNER_TEMP/android-sdk"
+            mkdir -p "$sdk"
+          fi
+          export ANDROID_HOME="$sdk" ANDROID_SDK_ROOT="$sdk"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          sdkmanager_bin="$(command -v sdkmanager || true)"
+          if [[ -z "$sdkmanager_bin" && -d "$sdk/cmdline-tools" ]]; then
+            sdkmanager_bin="$(find "$sdk/cmdline-tools" -path '*/bin/sdkmanager' -type f -print -quit)"
+          fi
+          if [[ -z "$sdkmanager_bin" ]]; then
+            echo "Descargando herramientas oficiales del SDK Android"
+            curl --fail --location --silent --show-error --retry 1 --max-time 150 \
+              https://dl.google.com/android/repository/commandlinetools-linux_latest.zip \
+              -o "$RUNNER_TEMP/android-commandline.zip"
+            mkdir -p "$sdk/cmdline-tools" "$RUNNER_TEMP/android-commandline"
+            unzip -q "$RUNNER_TEMP/android-commandline.zip" -d "$RUNNER_TEMP/android-commandline"
+            mv "$RUNNER_TEMP/android-commandline/cmdline-tools" "$sdk/cmdline-tools/ci"
+            sdkmanager_bin="$sdk/cmdline-tools/ci/bin/sdkmanager"
+          fi
+          tools_dir="$(dirname "$sdkmanager_bin")"
+          export PATH="$tools_dir:$sdk/platform-tools:$sdk/emulator:$PATH"
+          for dir in "$tools_dir" "$sdk/platform-tools" "$sdk/emulator"; do
+            echo "$dir" >> "$GITHUB_PATH"
+          done
+          # Standard Android SDK terms for official CI development tools.
+          sdkmanager --sdk_root="$sdk" --licenses < <(yes)
+          sdkmanager --sdk_root="$sdk" --install "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          command -v adb
+          command -v avdmanager
+          command -v emulator
+          emulator -accel-check
           printf 'no\n' | avdmanager create avd --force --name awp-ci --package "system-images;android-35;google_apis;x86_64"
       - name: Arrancar Android y comprobar interacción por ADB
         shell: bash
