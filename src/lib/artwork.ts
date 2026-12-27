@@ -1,6 +1,7 @@
 import type { Series, LiveInfo, MalInfo } from "./types";
 import { displayTracks } from "./credits";
 import { savedTracks } from "./sources";
+import { workPart, sameWork } from "./cast-scope";
 
 export const fruits = [
   {name:"T1", episodes:25, anilistId:105334, malId:38680},
@@ -20,11 +21,13 @@ export function seasonFor(s: Series, ep: number) {
 }
 
 export function seasonMedia(s: Series, live: Record<number, LiveInfo>, index: number) {
-  const id = seasons(s)[index]?.anilistId ?? s.anilistId;
-  return id ? live[id] : undefined;
+  const scope=workPart(s,seasons(s),index);
+  const item=scope.anilistId?live[scope.anilistId]:undefined;
+  return item&&sameWork(scope,item)?item:undefined;
 }
 export function poster(s: Series, live: Record<number, LiveInfo>, ep: number) {
-  return seasonMedia(s,live,seasonFor(s,ep))?.cover ?? s.cover;
+  const index=seasonFor(s,ep);
+  return seasonMedia(s,live,index)?.cover ?? (!seasons(s).length||sameWork(s,workPart(s,seasons(s),index))?s.cover:null);
 }
 
 export function hasMusic(s: Series, cache?: MalInfo) {

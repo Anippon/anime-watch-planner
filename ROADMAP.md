@@ -1,17 +1,17 @@
 # Roadmap permanente — Anime Watch Planner
-Actualizado: 2026-12-27 (tercera intervención Lovable: traducción local con Google ML Kit, commit 39bdd3c). Anterior: 2026-12-26 (intervención Lovable, commits e68f3cc y 28c0114; diagnóstico específico y jerarquía de fuentes revisados por ChatGPT). Aplicación móvil personal para Chile.
+Actualizado: revisión posterior del 26 dic, hora de Chile (cambios de identidad visual, episodios y canciones en revisión GitHub). Intervención anterior: 2026-12-27 UTC (tercera intervención Lovable: traducción local con Google ML Kit, commit 39bdd3c). Anterior: 2026-12-26 (intervención Lovable, commits e68f3cc y 28c0114; diagnóstico específico y jerarquía de fuentes revisados por ChatGPT). Aplicación móvil personal para Chile.
 
-## Panel visual de avance — 2026-12-27
+## Panel visual de avance — 2026-12-26 (hora de Chile; revisión posterior a la intervención del 27 dic registrada en UTC)
 
-Estimaciones recuperadas del análisis anterior, no mediciones de cobertura ni certificación Android. Promedio simple orientativo: **43,3 %** (antes 41,2 %, 36,5 %, 36,3 % y 32,2 %); no pondera complejidad. Historial de estimaciones: Fase 1 73 % → 85 % → 86 % (GitHub Issues validado con envíos reales el 26 dic), Fase 2 55 % → 68 % tras la intervención Lovable del 26 dic (código y pruebas locales; sin validación en teléfono). Segunda intervención Lovable del 26 dic (noche): Fase 1 86 % → 89 %, Fase 2 68 % → 71 %, Fase 3 20 % → 42 % (código, 32 pruebas del teléfono y recorrido en Quick view; nada validado en Android; API oficial MAL sin probar contra MAL real hasta guardar `MAL_CLIENT_ID`). Tercera intervención Lovable (27 dic): solo Fase 3, 42 % → 55 % (código, 44 pruebas del teléfono y recorrido en Quick view; validación Android parcial posterior: APK instalado y traducción Google visible en Frieren; descarga de modelos, modo avión y persistencia aún pendientes).
+Estimaciones recuperadas del análisis anterior, no mediciones de cobertura ni certificación Android. Promedio simple orientativo: **43,3 %** (antes 41,2 %, 36,5 %, 36,3 % y 32,2 %); no pondera complejidad. Historial de estimaciones: Fase 1 73 % → 85 % → 86 % (GitHub Issues validado con envíos reales el 26 dic), Fase 2 55 % → 68 % tras la intervención Lovable del 26 dic (código y pruebas locales; sin validación en teléfono). Segunda intervención Lovable del 26 dic (noche): Fase 1 86 % → 89 %, Fase 2 68 % → 71 %, Fase 3 20 % → 42 % (código, 32 pruebas del teléfono y recorrido en Quick view; nada validado en Android; API oficial MAL sin probar contra MAL real hasta guardar `MAL_CLIENT_ID`). Tercera intervención Lovable (27 dic): solo Fase 3, 42 % → 55 % (código, 44 pruebas del teléfono y recorrido en Quick view; validación Android parcial posterior: APK instalado y traducción Google visible en Frieren; usuario confirma luego funcionamiento sin conexión de app y traducciones; prueba aislada de texto nuevo y persistencia tras reiniciar pendientes).
 
 Leyenda de estados usada desde esta intervención: **[Pend]** pendiente · **[Parc]** implementado parcialmente · **[C]** implementado en código · **[P]** verificado con pruebas automatizadas · **[Q]** recorrido en Quick view (web, no Android) · **[A]** verificado en Android real · **[B]** bloqueado.
 
 | Fase | Progreso estimado | Avance | Pendientes principales |
 |---|---|---|---|
 | 1 — Infraestructura | `██████████████████░░` **89%** | SQLite, coordinador con API oficial MAL (vía servidor) → AniList → Kitsu → Jikan solo respaldo, red real, precarga de fichas, diagnóstico por obra con estados y elección manual de ficha, informe GitHub con temporada/pantalla/fuente/detecciones/estado, respaldo, tarea en segundo plano | Guardar `MAL_CLIENT_ID` y probar contra MAL real; validar en Android reparación e informe; medir rendimiento; pruebas UI nativas |
-| 2 — Catálogo y fichas | `██████████████░░░░░░` **71%** | Lo anterior + filtros «En mi lista / Por descubrir / Solo sin nota» en SQL, galería con imágenes de la ficha oficial MAL, canciones y relaciones desde la API oficial, abrir ficha por ID o enlace | Validación Android, filtro por plataforma (sin fuente), imágenes de personaje por temporada (sin fuente), galería histórica con autoría (sin fuente), widget (bloqueado) |
-| 3 — Idioma e identificación | `███████████░░░░░░░░░` **55%** | Traductor local Google ML Kit como principal (sin red, sin cuota) con MyMemory como respaldo opcional; guardado verificado y permanente de traducciones (SQLite + almacenamiento de respaldo); cola persistente, cancelable y reanudable de la biblioteca; gestión de modelos en/es/ja; biografías de personajes y artistas traducibles; rōmaji por defecto; búsqueda por variantes e ID | **Validación Android parcial [A]**: APK instalado y traducción Google visible en Frieren; verificar descarga de modelos por Wi-Fi, traducción offline, persistencia y calidad ja→es; sinopsis de episodios solo al abrirlos; rōmaji de artistas/seiyuus; español oficial (sin fuente gratuita) |
+| 2 — Catálogo y fichas | `██████████████░░░░░░` **71%** | Lo anterior + filtros «En mi lista / Por descubrir / Solo sin nota» en SQL, galería con imágenes de la ficha oficial MAL, canciones y relaciones desde la API oficial, abrir ficha por ID o enlace | Validación Android, filtro por plataforma (sin fuente), reparto separado por obra y renovación por emisión [C][P]; retratos oficiales por adaptación aún requieren fuentes revisadas, galería histórica con autoría (sin fuente), widget (bloqueado) |
+| 3 — Idioma e identificación | `███████████░░░░░░░░░` **55%** | Traductor local Google ML Kit como principal (sin red, sin cuota) con MyMemory como respaldo opcional; guardado verificado y permanente de traducciones (SQLite + almacenamiento de respaldo); cola persistente, cancelable y reanudable de la biblioteca; gestión de modelos en/es/ja; biografías de personajes y artistas traducibles; rōmaji por defecto; búsqueda por variantes e ID | **Validación Android parcial [A]**: APK instalado y traducción Google visible en Frieren; usuario confirma funcionamiento offline [A]; verificar traducción nueva con respaldo desactivado, descarga de modelos, persistencia tras reiniciar y calidad ja→es; sinopsis de episodios solo al abrirlos; rōmaji de artistas/seiyuus; español oficial (sin fuente gratuita) |
 | 4 — Multimedia | `██████░░░░░░░░░░░░░░` **30%** | Enlaces y canciones parcialmente disponibles | Versiones exactas TV/Full, reproducción y enlaces verificados |
 | 5 — Perfiles y redes | `███░░░░░░░░░░░░░░░░░` **15%** | Avance estimado previo; cobertura no auditada | Perfiles independientes, cuentas oficiales y noticias |
 | 6 — IA integrada | `░░░░░░░░░░░░░░░░░░░░` **0%** | Planificación únicamente | Arquitectura, permisos, agente y memoria |
@@ -48,8 +48,8 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 | Edición de días y añadir al calendario desde el teléfono | 🟡 Código; validar Android |
 | Estrellas de canciones ocultas por TV/Full | 🟢 Corregido y medido en Quick view (sin solapamiento); falta confirmar en Android |
 | Galería de portadas | 🟡 [C][Q] Portada + imágenes de la ficha oficial MAL de esa misma obra/temporada (requiere `MAL_CLIENT_ID`); sin autor ni fecha porque la fuente no los da |
-| Fichas completas, relaciones y producción | 🟡 Parcial; relaciones con respaldo en API oficial MAL; películas/OVA/ONA/especiales cubiertos por la misma ficha y por pruebas de formato [P]; pendiente auditoría en Android. [B] Imágenes de personaje por temporada (caso Beerus): sin fuente autorizada que distinga diseño por obra |
-| Notas públicas por episodio | 🟡 Cuadrícula con encuesta MAL por episodio (escala 1–5, vía Jikan); otras fuentes sin integrar |
+| Fichas completas, relaciones y producción | 🟡 Parcial; relaciones con respaldo en API oficial MAL; películas/OVA/ONA/especiales cubiertos por la misma ficha y por pruebas de formato [P]; pendiente auditoría en Android. [C][P parcial] Identidad y retratos separados por obra, renovación incremental por emisión, ocultar retratos generales no verificados salvo antes del estreno o elección explícita. [B] Aún faltan referencias verificadas de diseños específicos (Beerus, Mayuri y demás) |
+| Notas públicas por episodio | 🟡 Cuadrícula con encuesta MAL por episodio (escala 1–5, vía Jikan); respaldo AniList de fechas/números de emisiones confirmadas [C][P lógica], sin inventar títulos ni votos |
 | Galería histórica de ilustraciones | ⚪ Pendiente: no hay fuente autorizada con autoría y episodio verificables |
 | Notificaciones | 🟡 Código parcial; validar Android |
 | Widget nativo | ⛔ Bloqueado: Lovable no puede compilar extensiones de app (widgets); alternativa vigente: tarjeta «Hoy» en inicio y notificaciones |
@@ -62,7 +62,7 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 | Traductor local Google ML Kit | 🟡 [C][P lógica] `@hzblj/expo-translation` 0.1.4 (módulo Expo, ML Kit `translate:17.0.3`), cargado de forma opcional (`expo/lib/mlkit.ts`). Proveedor principal; MyMemory solo respaldo opcional (interruptor). Modelos es/ja (inglés incluido): descarga automática solo con Wi-Fi confirmado, manual desde Ajustes según «solo Wi-Fi», estado por modelo, espacio ocupado (medido si el teléfono lo permite; si no, estimación ~30 MB por modelo), borrado. Traducir nunca descarga por sorpresa. Atribución «Traducción automática de Google». **Sin validar**: compilación nativa, descarga y traducción reales (solo APK en Android). ML Kit no informa porcentaje de descarga: se muestra estado, no porcentaje |
 | Cola de traducción de la biblioteca | 🟡 [C][P] `translate-queue.ts`: prioridad (1 obras activas del calendario, 2 resto, 3 obras relacionadas; las fichas abiertas se traducen al momento), sin duplicados por huella, persistente en SQLite (`trq1:`), pausa/reanudar/cancelar, espera sin perder nada si no hay traductor, descarta tras 3 fallos, se detiene en segundo plano, un texto a la vez con pausa entre textos. Progreso en Ajustes → Idioma. Validar Android |
 | Alcance de la traducción | 🟡 [C] Sinopsis de series/películas/OVA/ONA/especiales (cola + ficha), descripciones de obras relacionadas (cola, lotes de 50 desde AniList), biografías de personajes, seiyuus y equipo bajo demanda con «Ver biografía» (AniList; spoilers marcados eliminados) [P limpieza], sinopsis de episodios al abrir el episodio (no se precargan: exigiría una consulta a Jikan por episodio). Nombres propios protegidos; si el traductor deforma las marcas se traduce sin ellas [P]. «Ver original», «Copiar», «Volver a traducir» |
-| Romaji y variantes oficiales | 🟡 [C] Rōmaji por defecto en obras; variantes japonés / rōmaji «de la fuente, no generado» / inglés oficial / español libre / alias; canciones prefieren el título romanizado de MAL. Nunca se genera rōmaji. [Pend] artistas, seiyuus, estudios y episodios |
+| Romaji y variantes oficiales | 🟡 [C] Rōmaji por defecto en obras; variantes japonés / rōmaji «de la fuente, no generado» / inglés oficial / español libre / alias; canciones y artistas prefieren rōmaji explícito de la fuente; fusión conservadora de variantes con japonés entre paréntesis y conservación de claves de notas [C][P]. Nunca se inventa rōmaji. [Pend] seiyuus, estudios y episodios |
 | Copia y búsqueda multilingüe | 🟡 [C] Cada variante se copia por separado; búsqueda local por japonés, rōmaji, inglés y sinónimos (títulos alternativos de la API oficial incluidos); abrir ficha por «MAL 38680», «AL 105334» o enlace. [P] coincidencia sin mezclar temporadas, remakes ni películas (Fruits Basket 2001/2019/Prelude) |
 
 #### Fase 4 — Multimedia
@@ -78,7 +78,7 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 
 | Bloque | Estado |
 |---|---|
-| Personajes, seiyuus y artistas existentes | 🟡 Parcial; pendiente de auditoría |
+| Personajes, seiyuus y artistas existentes | 🟡 Identidad de reparto ligada a obra/temporada; registro de diseños con fuente y episodio mínimo visto [C][P lógica]; fuentes de diseños por adaptación y perfiles independientes pendientes |
 | Perfiles independientes y relaciones | ⚪ Pendiente |
 | Redes oficiales e identidad visual | ⚪ Pendiente |
 | Noticias y lector integrado | ⚪ Pendiente |
@@ -100,7 +100,7 @@ Actualizar también este desglose al cambiar el estado de cualquier bloque; aña
 - Las barras son texto Markdown compatible con GitHub, sin dependencias externas. El detalle de cada fase permanece en sus secciones correspondientes.
 
 ## Continuidad y alcance
-- Único objetivo: Anippon/anime-watch-planner, app móvil conectada a Lovable. Limitar cambios a los componentes autorizados de Lcr.
+- Único objetivo: Anippon/anime-watch-planner, app móvil conectada a Lovable. Limitar cambios a los componentes autorizados de Anime Watch Planner.
 - Leer este archivo antes de cada intervención, incluso en chats nuevos. Registrar cada mejora nueva en su fase, sin borrar requisitos previos; actualizar memoria y este archivo incluso en Instant cuando GitHub esté disponible.
 - Distinguir pendiente, implementado y verificado; registrar commits, pruebas, errores, decisiones y limitaciones. No pedir al usuario repetir información ya registrada.
 - Agrupar implementaciones por fase para ahorrar créditos; Instant para documentación, Medio para cambios simples, Alto para integración, Muy alto para arquitectura. No garantizar consumo exacto. Probar antes de integrar cambios funcionales a main; preservar datos personales.
@@ -407,7 +407,7 @@ Commit de código: `38a1937`. Punto de partida: `ac870e6` (ChatGPT), conservado 
 3. **ChatGPT/Claude:** cerrar #11–#14 solo cuando el teléfono confirme la resolución.
 4. **Claude:** revisar `titleKey`/`safeMatch` con títulos reales de la temporada y reunificar `src/lib` ↔ `expo/lib`.
 5. **ChatGPT:** widget Android con compilación propia; fuente autorizada para galería histórica e imágenes por temporada.
-6. **Lovable/ChatGPT:** traducir biografías y descripciones de personajes; rōmaji de artistas y seiyuus; reintento único por consulta en el coordinador.
+6. **Lovable/ChatGPT:** traducir biografías y descripciones de personajes; variantes de artistas cuando la fuente las aporta; rōmaji de seiyuus; reintento único por consulta en el coordinador.
 
 
 ## Revisión Android posterior — portadas y traducción (ChatGPT, 26 dic 2026)
@@ -444,7 +444,7 @@ Alcance: solo el sistema de traducción. No se modificaron calendario, valoracio
 
 ### Próximas tareas
 1. Usuario: APK nuevo → Ajustes → Idioma → descargar modelos → probar sin conexión → informar resultado.
-2. Lovable/ChatGPT: según el resultado, ajustar compilación o marcar [A]; evaluar precarga de sinopsis de episodios; rōmaji de artistas y seiyuus.
+2. Lovable/ChatGPT: según el resultado, ajustar compilación o marcar [A]; evaluar precarga de sinopsis de episodios; variantes de artistas cuando la fuente las aporta; rōmaji de seiyuus.
 
 
 ## Validación Android parcial — Google ML Kit (ChatGPT)
@@ -452,3 +452,29 @@ Alcance: solo el sistema de traducción. No se modificaron calendario, valoracio
 - [A parcial] Calidad comprensible pero literal: errores de género, expresiones como «su antigua parte», repetición «el resto del resto» y fragmento inglés sin traducir. Mantener ML Kit como base gratuita y autónoma; priorizar español oficial cuando exista. Evaluar protección/restauración de nombres y calidad sin inventar contenido. Mejora lingüística opcional mediante IA en fase 6, sin sustituir traducciones válidas ni activar servicios de pago sin autorización.
 - [Pend] Probar traducción nueva con texto original almacenado en modo avión y respaldo MyMemory desactivado; verificar persistencia tras reinicio, conservación de traducciones previas, diagnóstico de almacenamiento, descarga/gestión de modelos y cola masiva. No confundir visualización de una traducción con prueba offline o persistencia.
 - Estimaciones conservadas: fases 89/71/55/30/15/0; promedio 43,3%. No hay cambio de código en esta revisión documental ni cierre de incidencias de portadas.
+
+
+## Revisión posterior a la prueba Android — ChatGPT (26 dic, hora Chile)
+**Estado:** cambios preparados para revisión en una rama GitHub; no consumen créditos de Lovable. No se han compilado ni instalado en un APK. Mantener los porcentajes 89/71/55/30/15/0 (43,3 %) hasta verificar el conjunto en el dispositivo; no sumar porcentajes arbitrariamente por cambios parciales.
+
+### Evidencia del usuario [A parcial]
+- El usuario confirmó que Anime Watch Planner funciona sin conexión y que las traducciones también funcionan sin conexión. No se sabe si abrió una traducción nueva con el respaldo desactivado o una ya guardada; tampoco se comprobó reinicio ni gestión de modelos. Mantener las traducciones y el proveedor local.
+- Reportó episodios y canciones que no cargan en algunas fichas en línea, y varias portadas faltantes. No cerrar las incidencias anteriores #11–#15 sin nuevas pruebas y verificación de cada obra.
+
+### Fase 1 — Reparación y fuentes
+- [C] Búsquedas de diagnóstico: variantes entre paréntesis solo sirven como alias si ambas coinciden con nombres de la misma ficha; no considerar la fecha de planificación de una serie continuada como año de estreno. Búsqueda separada acotada y elección manual cuando no se puede garantizar unicidad. Casos concretos de portadas e IDs aún sin consulta real ni prueba Android.
+- [C] Precarga y WorkManager: revisar reparto de obras activas de la biblioteca (hasta seis por ciclo, cursor rotativo, corte temporal y controles de red). Renovar al detectar un episodio emitido o caducidad del reparto; conservar caché anterior si falla la fuente. Android decide cuándo ejecuta la tarea; no prometer ejecución exacta ni constante.
+- MAL oficial sigue primero donde tiene cobertura. AniList para reparto; Jikan solo respaldo para reparto, y para datos detallados/encuestas de episodio que MAL oficial no expone. No se ha verificado el secreto MAL contra el servicio real en esta revisión.
+
+### Fases 2 y 5 — Representación visual por adaptación
+- [C][P lógica] Identidad del personaje (ID y proveedor) independiente de su aparición visual (IDs exactos de obra/temporada). No heredar identificador, portada o canciones de la temporada principal cuando falta el vínculo de otra. Ejemplos del requisito: DB, DBZ, GT, Kai, Super, Super: Beerus; Steins;Gate y Steins;Gate 0 (Mayuri). Cada una independiente aunque comparta personaje.
+- [C] Retratos generales AniList/MAL no prueban el diseño anime. Antes del estreno pueden mostrarse como imagen general no verificada; después, por defecto no se muestra como diseño de esa temporada: el usuario puede abrir explícitamente la imagen general. Los seiyuus conservan sus propios retratos. Registro tipado de diseños revisados (obra, ID de personaje, imagen, evidencia oficial y episodio a partir del cual mostrar si visto). **Está vacío** hasta contar con imágenes y referencias verificadas adecuadas; no se ha automatizado la obtención de diseños oficiales por capítulo. No sustituir por imágenes de manga/otras temporadas ni generar diseños.
+- [C] Fichas de episodios: respaldo de emisiones confirmadas por AniList si Jikan falla o falta el ID MAL; solo fecha/número, nunca inventar título, votos, duración o sinopsis. Paginación limitada a una fuente; encuesta y detalle siguen disponibles únicamente donde MAL/Jikan publica los datos. Valoraciones por episodio de temporadas agrupadas usan el desplazamiento del calendario para evitar que se sobrescriba el episodio 1 de otra temporada. No migrar valoraciones históricas ambiguas sin revisión.
+
+### Fases 3 y 4 — Canciones y rōmaji
+- [C][P] Unificar alias explícitos de títulos y artista (ej. 溺愛 / Dekiai (溺愛), 柴田聡子 / Satoko Shibata (柴田聡子)); comparar rol, ordinal, temporada y nombres compatibles; no fusionar por artista ni número de OP/ED solamente. Preservar enlaces, fuentes y claves anteriores de valoraciones individuales; no borrar valoraciones antiguas. En obras agrupadas, nuevas notas identificadas por temporada; las notas históricas de canción sin temporada quedan guardadas y exigen revisión para reasignarlas con seguridad.
+- [C] Revisar canciones aunque exista solo una, reintentar con intervalo limitado, consultar AnimeThemes por ID alternativo exacto cuando proceda. Si las fuentes no publican temas, no inventar datos ni prometer cobertura total. La traducción de Google sigue local, sin dependencia de Lovable ni cambio de proveedor.
+
+### Pruebas y siguientes pasos
+- [P] Seis pruebas puras en expo/tests/season-identity.test.ts ejecutadas con Node (a través de eliminación de tipos TypeScript y adaptación del import de bun:test al runner node:test): 6/6. Casos: versión de personaje, episodios vistos, IDs no heredados, renovación por emisión, fechas AniList sin notas inventadas, deduplicación y separación de obras/roles/versiones. Comprobación sintáctica de módulos TypeScript no JSX mediante Node. Sin entorno Bun/TypeScript/Expo instalado: **no hay typecheck integral, prueba de UI, consulta de APIs reales, build ni APK**.
+- Próxima revisión: ejecutar typecheck, todas las pruebas Expo/web y build, revisar diferencias y fusionar solo si pasan; después APK e inspección de episodios, songs, reconocimiento de fuentes y portadas. Revisión progresiva de fuentes oficiales de retratos para cada adaptación, respetando permisos y spoilers. No asignar crédito de automatización a un diseño no verificado.

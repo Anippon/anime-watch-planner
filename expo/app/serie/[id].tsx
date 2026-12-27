@@ -1,3 +1,4 @@
+import { airedThrough, workPart, sameWork } from "@/lib/cast-scope";
 import { TranslatedText } from "@/components/app/TranslatedText";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { editorialSynopsis } from "@/lib/catalog";
@@ -6,7 +7,7 @@ import { Connections } from "@/components/app/Connections";
 import { RatingPanel } from "@/components/app/RatingPanel";
 import { AuditBox } from "@/components/app/AuditBox";
 import { ArtworkGallery } from "@/components/app/ArtworkGallery";
-import { hasMusic, seasonFor, seasonMedia, seasons } from "@/lib/artwork";
+import { seasonFor, seasonMedia, seasons } from "@/lib/artwork";
 import { AnimeProfile } from "@/components/app/AnimeProfile";
 import { replacement, changeSlot } from "@/lib/replacement";
 import { displayTracks } from "@/lib/credits";
@@ -21,9 +22,9 @@ import { RatingInput } from "@/components/ui/RatingInput";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { useStore } from "@/lib/app-store";
-import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, shortDate, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
+import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, shortDate, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
 import { place } from "@/lib/season";
-import { savedTracks } from "@/lib/sources";
+import { combineTracks, savedTracks } from "@/lib/sources";
 import type { Status } from "@/lib/types";
 import { readRating, scoreColor } from "@/lib/ratings";
 
@@ -48,9 +49,14 @@ export default function SeriesScreen() {
   const watched=state?.watched[s?.id??""]??[];
   const requestedEpisode=Number(ep)||Math.max(0,...watched)+1;
   const partIndex=selectedPart??(s?seasonFor(s,requestedEpisode):0);
-  const seasonPart=s?seasons(s)[partIndex]:undefined;
-  const ani = seasonPart?.anilistId ?? s?.anilistId ?? null;
-  const malId = seasonPart?.malId ?? (ani ? ctx.live[ani]?.malId : null) ?? s?.malId ?? null;
+  const seasonPart=s?workPart(s,seasons(s),partIndex):{};
+  const ani=seasonPart.anilistId??null;
+  const ownLive=ani?ctx.live[ani]:undefined;
+  const malId=seasonPart.malId??(ownLive?.anilistId===ani?ownLive?.malId:null)??null;
+  const episodeOffset=s?seasons(s).slice(0,partIndex).reduce((n,p)=>n+p.episodes,0):0;
+  let watchedThrough=0;
+  const watchedSet=new Set(watched);
+  while(watchedSet.has(episodeOffset+watchedThrough+1))watchedThrough++;
   const key = malId ?? -(ani ?? 0);
   const songs = ctx.mal[key];
   const [rating, setRating] = useState(false);
@@ -62,7 +68,7 @@ export default function SeriesScreen() {
     try { await loadTracks(malId, ani); } catch { toast.show({message:"No se pudieron consultar canciones. Reintenta."}); } finally { setLoadingKeys(prev=>({...prev,[key]:false})); }
   };
   const needsSongs = !!s && !!key && s.kind !== "liveaction";
-  const stale = !!s && !hasMusic(s,songs) && !savedTracks(songs).length && Date.now() - (songs?.checkedAt ?? 0) > (songs?.failed?.length ? 60000 : savedTracks(songs).length ? 86400000 : 900000);
+  const stale = !!s && Date.now() - (songs?.checkedAt ?? 0) > (songs?.failed?.length ? 15*60000 : savedTracks(songs).length ? (s.kind==="finalizado"?7:1)*86400000 : 900000);
   useEffect(() => {
     if (needsSongs && stale) void retrySongs();
   }, [needsSongs, stale, loadTracks, malId, ani]);
@@ -74,19 +80,22 @@ export default function SeriesScreen() {
     );
   const baseLive = liveOf(s, ctx);
   const part = partIndex;
-  const live = seasonMedia(s,ctx.live,part) ?? (part === 0 ? baseLive : undefined);
-  const posters = [...new Set([live?.cover,...(live?.previousCovers ?? []),part===0 ? s.cover : null].filter((u):u is string=>!!u))];
+  const live = seasonMedia(s,ctx.live,part) ?? (!seasons(s).length ? baseLive : undefined);
+  const posters = [...new Set([live?.cover,...(live?.previousCovers ?? []),(!seasons(s).length||sameWork(s,seasonPart)) ? s.cover : null].filter((u):u is string=>!!u))];
   const picture = posters[artIndex] ?? posters[0] ?? null;
   const chooseSeason = (index:number) => {selectPart(index);selectArt(0);};
-  const mal = part === 0 ? malOf(s, ctx) : live?.malId ? ctx.mal[live.malId] : undefined;
-  const hype = hypeOf(s, ctx);
+  const mal = malId?ctx.mal[malId]:undefined;
+  const hype = seasons(s).length&&!sameWork(s,seasonPart)?{value:mal?.members??live?.popularity??0,source:mal?.members!=null?"MAL":live?"AniList":"Sin datos"}:hypeOf(s, ctx);
   const info = episodeFor(s, today, baseLive);
   const upcoming=live?.schedule.find(e=>e.at>Date.now()/1000);
   const synopsisEs=editorialSynopsis(malId);
   const total = s.totalEpisodes ?? live?.episodes ?? null;
   const week = weekStart(today);
   const hasDelay = s.delays.includes(week);
-  const themes = displayTracks(s, savedTracks(songs)).filter(t=>s.id!=="fruits-basket" || t.season!=="-prelude-");
+  const parts=seasons(s);
+  const partName=parts[part]?.name;
+  const scopedSeries=parts.length>1?{...s,themes:s.themes.filter(t=>t.season===partName||partName==="T1"&&t.season==="-1-"||partName==="T2"&&t.season==="-2-"||partName==="Final"&&t.season==="-final-")}:s;
+  const themes=parts.length>1?combineTracks(scopedSeries.themes,savedTracks(songs)):displayTracks(s,savedTracks(songs));
   const pick = replacement(state, s, ctx, today, rating);
   const preview = pick ? pick.series.title + " · " + pick.reason : "Sin candidatas disponibles para ese día";
   const setStatus = (status: Status) => {
@@ -120,7 +129,7 @@ export default function SeriesScreen() {
         </View>
       </View>
 
-      <Connections key={s.id+"-"+part} s={{...s,malId}} ani={ani}/>
+      <Connections key={s.id+"-"+part} s={{...s,malId,anilistId:ani}} ani={ani}/>
       {!film && <View className="rounded-card bg-card p-inset">
         <Text className={info?.delayed ? "text-[17px] font-bold text-amber-300 dark:text-amber-300" : "text-[17px] font-bold text-primary"}>
           {!info ? (s.status === "plan" ? "Hoy no toca (sin estrenar o terminada)" : "Fuera del calendario") : info.delayed ? `Retrasado esta semana${info.nextAir ? ` · vuelve el ${shortDate(info.nextAir)}` : ""}` : `Episodio ${info.ep} · ${info.estimated ? "previsto" : "confirmado por emisión"}`}
@@ -161,7 +170,7 @@ export default function SeriesScreen() {
       {live?.genres.length ? <Text className="text-[15px] text-muted-foreground">{live.genres.join(" · ")}</Text> : null}
       {posters.length > 1 ? <Button variant="tinted" onPress={()=>selectArt(i=>(i+1)%posters.length)}>{"Portada "+(artIndex+1)+" de "+posters.length+" · Ver otra"}</Button> : null}
       <ArtworkGallery uris={posters} title={s.title} />
-      {s.kind !== "liveaction" ? <AnimeProfile season={part} choose={chooseSeason} key={s.id} s={s} fallbackMal={live?.malId} hasSynopsis={!!(synopsisEs||live?.synopsis)} episodeRatings={state.ratings} onEpisodeRate={(episode, score) => rate("episode", `${s.id}:${episode}`, score)} /> : null}
+      {s.kind !== "liveaction" ? <AnimeProfile season={part} choose={chooseSeason} key={s.id} s={s} fallbackMal={malId} released={airedThrough({anilistId:ani,malId},live)} watchedThrough={watchedThrough} episodeOffset={episodeOffset} hasSynopsis={!!(synopsisEs||live?.synopsis)} episodeRatings={state.ratings} onEpisodeRate={(episode, score) => rate("episode", `${s.id}:${episode}`, score)} /> : null}
       {s.notes ? <Text className="text-[15px] text-muted-foreground">{s.notes}</Text> : null}
 
       <View className="gap-stack">
@@ -181,7 +190,11 @@ export default function SeriesScreen() {
           </Pressable>
         ) : null}
         {themes.map((t, i) => {
-          const songId = `${s.id}:${t.kind}:${t.title}`;
+          const songScope=parts.length>1?`${s.id}:part:${ani?"al"+ani:"mal"+malId}`:s.id;
+          const variants=[{kind:t.kind,title:t.title},...(t.ratingAliases??[])];
+          const possible=variants.map(a=>`${songScope}:${a.kind}:${a.title}`);
+          // Legacy keys are safe only for single-work entries; keep ambiguous old ratings untouched.
+          const songId=possible.find(id=>readRating(state,"song",id)!=null)??possible[0]!;
           const mine = readRating(state, "song", songId);
           return (
             <View key={`${t.kind}-${i}`} className="gap-stack rounded-control bg-card p-item">
