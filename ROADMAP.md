@@ -73,7 +73,7 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 |---|---|
 | Canciones y enlaces existentes | 🟡 Parcial; pendiente de auditoría |
 | TV/Full, MV y reproductor | ⚪ Pendiente de auditoría |
-| Enlaces exactos y streaming Chile | ⚪ Pendiente de auditoría |
+| Enlaces exactos y streaming Chile | 🟡 [C][P] Botones del calendario móvil y ficha web con degradado oscuro, texto blanco sombreado y proveedor legible; conserva Abrir vs. Buscar y muestra todos los proveedores Multi. No hay logos oficiales locales. Pendiente: validar enlaces y deep links oficiales de Chile; la ficha móvil se trabaja en PR18. |
 | Correcciones manuales y sincronización MAL | ⚪ Pendiente |
 
 #### Fase 5 — Perfiles y redes
