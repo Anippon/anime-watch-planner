@@ -5,7 +5,8 @@ import { reconcile, snapshot, type Snapshot } from "./offline";
 import { readDisk, writePublicDisk } from "./disk";
 import { fetchTracks } from "./sources";
 import { getNetworkMode, networkReady, subscribeNetworkMode } from "./network-policy";
-import { startBackgroundDownload } from "./background-download";
+import { queueLibraryTranslations, startBackgroundDownload } from "./background-download";
+import { idleTranslationQueue, resumeTranslationQueue } from "./translate";
 import { LAST_KEY_POINTER, registerBackgroundSync } from "./background-sync";
 import { enableMalOfficial } from "./mal-transport";
 import { deviceOffline, subscribeConnectivity, useConnectivity } from "./connectivity";
@@ -255,6 +256,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         // La tarea en segundo plano de Android necesita saber qué calendario leer.
         void AsyncStorage.setItem(LAST_KEY_POINTER, storageKey).catch(() => undefined);
         void registerBackgroundSync();
+        // Traducción de la biblioteca: funciona sin red con los textos ya guardados y reanuda lo pendiente de la sesión anterior.
+        void queueLibraryTranslations(doc.local, cached.data).catch(() => undefined);
         // La base histórica y las imágenes conocidas se preparan después de mostrar el calendario.
         // Nunca bloquea el primer render ni reemplaza datos guardados si la red falla.
         if (mode === "account"){lastBackground=Date.now();void startBackgroundDownload(doc.local,cached.data);}
@@ -271,7 +274,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // Al volver la red se reanuda sola la sincronización pendiente y las descargas.
     const connectivityUnsubscribe=subscribeConnectivity(()=>{if(!deviceOffline()&&getNetworkMode()!=="offline"){lastPull=0;lastCheck=0;resume();}});
     const subscription = AppState.addEventListener("change", x => {
-      if (x === "active") { lastPull = 0; lastCheck = 0; resume(); }
+      if (x === "active") { lastPull = 0; lastCheck = 0; resume(); void resumeTranslationQueue(); }
+      // En segundo plano la cola de traducción se detiene tras el texto en curso; lo pendiente queda guardado.
+      else if (x === "background") void idleTranslationQueue();
     });
     return () => {
       generation.current++;

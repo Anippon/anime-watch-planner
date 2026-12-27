@@ -21,7 +21,7 @@ import { providerHealth, loadProviderHealth } from "@/lib/public-api";
 import { useRouter } from "expo-router";
 import { diagnose, deepDiagnose, detailedIssueReport, issueReport, issueStates, lastAutoDiagnosis, recordIssues, repairIssues, sendIssueReport, type AutoDiagnosis, type DiagnosticIssue, type IssueState } from "@/lib/diagnostics";
 import { parseBackup, serializeBackup } from "@/lib/backup";
-import { DAILY_CHARS, TRANSLATION_PROVIDER, setTranslationSettings, translationQuota, translationSettings } from "@/lib/translate";
+import { TranslationPanel } from "@/components/app/TranslationPanel";
 import { malOfficialReady } from "@/lib/mal-source";
 import { askNotificationPermission, useNotificationPermission } from "@/lib/anime-notifications";
 
@@ -50,8 +50,6 @@ export default function AccountScreen() {
   const [checkLabel,setCheckLabel]=useState("");
   const [outcome,setOutcome]=useState("");
   const [showAll,setShowAll]=useState(false);
-  const [autoTranslate,setAutoTranslate]=useState(true),[translated,setTranslated]=useState(0);
-  useEffect(()=>{void translationSettings().then(s=>setAutoTranslate(s.auto));void translationQuota().then(q=>setTranslated(q.used));},[]);
   const [states,setStates]=useState<Record<string,IssueState>>({});
   // El estado de cada incidencia (no comprobada, reparable, persistente…) se recalcula con cada análisis o reparación.
   useEffect(()=>{let on=true;void issueStates(diagnostic).then(s=>{if(on)setStates(s);});return()=>{on=false;};},[diagnostic]);
@@ -213,11 +211,10 @@ export default function AccountScreen() {
         {notification ? <Button variant={notification.enabled ? "tinted" : "ghost"} onPress={() => setNotification({ enabled: !notification.enabled })}>{notification.enabled ? "Recordatorios activados" : "Activar recordatorios"}</Button> : null}
       </View>
 
+      <TranslationPanel />
+
       <View className="gap-item rounded-card bg-card p-inset">
-        <Text className="text-[17px] font-bold">Idioma</Text>
-        <Text className="text-[13px] text-muted-foreground">Las sinopsis y descripciones se muestran en español. Si la fuente no tiene texto en español, se traducen una sola vez con {TRANSLATION_PROVIDER} (gratuito) y quedan guardadas para leerlas sin conexión. Los nombres propios no se traducen.</Text>
-        <Button variant={autoTranslate?"tinted":"ghost"} onPress={()=>{const next=!autoTranslate;setAutoTranslate(next);void setTranslationSettings({auto:next}).catch(()=>setAutoTranslate(!next));}}>{autoTranslate?"Traducción automática: activada":"Traducción automática: desactivada"}</Button>
-        <Text className="text-[13px] text-muted-foreground">Traducido hoy: {translated.toLocaleString("es-CL")} de {DAILY_CHARS.toLocaleString("es-CL")} caracteres. Al llegar al límite continúa al día siguiente.</Text>
+        <Text className="text-[17px] font-bold">Fuentes</Text>
         <Text className="text-[13px] text-muted-foreground">MyAnimeList: {malOfficialReady()?"API oficial (notas, votantes y seguidores originales)":"fuente de respaldo; la API oficial se usa con sesión iniciada y la credencial configurada"}.</Text>
       </View>
 

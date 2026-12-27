@@ -1,5 +1,7 @@
 import { ImageViewer } from "./ImageViewer";
 import { TranslatedText } from "./TranslatedText";
+import { Button } from "@/components/ui/Button";
+import { biography } from "@/lib/biography";
 import { copyText } from "@/lib/clipboard";
 import { SourceReferences } from "./SourceReferences";
 import { seasons } from "@/lib/artwork";
@@ -40,6 +42,26 @@ type Media = Awaited<ReturnType<typeof profile>>;
 type Member = NonNullable<Media["staff"]>["edges"][number]["node"];
 type Credit = NonNullable<Media["staff"]>["edges"][number];
 
+/** Biografía bajo demanda: se consulta al pedirla, queda guardada y se traduce con el mismo sistema que las sinopsis. */
+function Bio({ p }: { p: Member }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  // Solo con un identificador de AniList comprobado en el enlace: un número de otra fuente abriría la biografía de otra persona.
+  const ref = p.siteUrl?.match(/anilist\.co\/(character|staff)\/(\d+)/);
+  if (!ref) return null;
+  const kind = ref[1] as "character" | "staff", id = Number(ref[2]);
+  const load = () => { setFailed(false); setText(undefined); biography(kind, id).then(setText, () => setFailed(true)); };
+  if (!open) return <Button variant="ghost" onPress={() => { setOpen(true); load(); }}>Ver biografía</Button>;
+  return <Stack>
+    {failed ? <><Copy>No se pudo cargar la biografía.</Copy><Button variant="tinted" onPress={load}>Reintentar</Button></>
+      : text === undefined ? <View className="min-h-[44px] rounded-control bg-muted" />
+      : text ? <TranslatedText text={text} source="AniList" names={[p.name.full, p.name.native ?? ""]} />
+      : <Copy>La fuente no tiene biografía de esta persona o personaje.</Copy>}
+    <Button variant="ghost" onPress={() => setOpen(false)}>Ocultar biografía</Button>
+  </Stack>;
+}
+
 function PersonCard({ p, role }: { p: Member; role: string }) {
   return <Stack>
     <Portrait src={p.image?.large??p.image?.medium} label={p.name.full} />
@@ -50,6 +72,7 @@ function PersonCard({ p, role }: { p: Member; role: string }) {
       {social(p).map(url => <Link key={url} url={url} label={url.includes("instagram.com") ? "Instagram" : "X"} />)}
       {p.siteUrl ? <Link url={p.siteUrl} label="Perfil" /> : null}
     </Row>
+    <Bio p={p} />
   </Stack>;
 }
 
@@ -62,6 +85,7 @@ function Crew({ rows }: { rows: Credit[] }) {
         {social(node).map(url => <Link key={url} url={url} label={url.includes("instagram.com") ? "Instagram" : "X"} />)}
         {node.siteUrl ? <Link url={node.siteUrl} label="Perfil" /> : null}
       </Row>
+      <Bio p={node} />
     </Card>
   ))}</Stack>;
 }

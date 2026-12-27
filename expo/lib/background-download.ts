@@ -6,7 +6,10 @@ import { availableDeviceBytes, storePoster, savedPoster } from "./disk";
 import { getNetworkMode, heavyDownloadsAllowed, networkReady } from "./network-policy";
 import { episodes, profile, relatedWorks } from "./profile";
 import { seasons } from "./artwork";
-import { translateQuietly } from "./translate";
+import { enqueueTranslation, resumeTranslationQueue, translationSettings } from "./translate";
+import { downloadModels, mlkitAvailable } from "./mlkit";
+import { getConnectivity } from "./connectivity";
+import { aniQuery } from "./public-api";
 import type { LiveInfo, Series, UserState } from "./types";
 
 const STATUS_KEY = "background-download-status-v1";
@@ -64,6 +67,19 @@ function progressMessage(p: Progress): Partial<BackgroundDownloadStatus> {
   };
 }
 
+const activePriority = (s: Series) => (s.status === "plan" && s.days.length ? 1 : 2);
+/** Deja en la cola las sinopsis ya guardadas en el teléfono (sin red): primero las obras activas del calendario. */
+export async function queueLibraryTranslations(state: UserState, live: Record<number, LiveInfo>) {
+  for (const s of state.series) {
+    if (s.kind === "liveaction" || s.status === "descartado") continue;
+    for (const part of seasons(s)) {
+      const l = part.anilistId ? live[part.anilistId] : undefined;
+      if (l?.synopsis) await enqueueTranslation(l.synopsis, [s.title, l.title ?? ""], activePriority(s));
+    }
+  }
+  await resumeTranslationQueue();
+}
+
 /** Obras cuya ficha completa se guarda por adelantado, con los mismos identificadores que usa la pantalla de ficha. */
 export function detailTargets(state: UserState, live: Record<number, LiveInfo>): Series[] {
   const out: Series[] = [];
@@ -82,12 +98,14 @@ async function preloadDetails(state: UserState, live: Record<number, LiveInfo>, 
   const targets = detailTargets(state, live);
   const started = Date.now();
   let done = 0, failures = 0;
+  const related = new Map<number, string[]>();
   for (const s of targets) {
     if (!heavyDownloadsAllowed() || failures >= 6 || Date.now() - started > 10 * 60000) break;
     const finished = s.kind === "finalizado";
+    const priority = activePriority(s);
     const jobs: (() => Promise<unknown>)[] = [
-      // La sinopsis queda traducida por adelantado: abrir la ficha no vuelve a consultar al traductor.
-      () => profile(s, 1, 1, undefined, "info").then(async (m) => { await translateQuietly(m.description, [s.title, m.title?.romaji ?? "", m.title?.english ?? ""]); const l = s.anilistId ? live[s.anilistId] : undefined; if (l?.synopsis) await translateQuietly(l.synopsis, [s.title, l.title ?? ""]); }),
+      // Las sinopsis entran en la cola de traducción (primero las obras activas del calendario); abrir la ficha no vuelve a traducir.
+      () => profile(s, 1, 1, undefined, "info").then(async (m) => { await enqueueTranslation(m.description, [s.title, m.title?.romaji ?? "", m.title?.english ?? ""], priority); const l = s.anilistId ? live[s.anilistId] : undefined; if (l?.synopsis) await enqueueTranslation(l.synopsis, [s.title, l.title ?? ""], priority); }),
       () => profile(s, 1, 1, undefined, "cast").then(async (m) => {
         // Retratos originales del reparto principal, para verlos sin conexión.
         for (const edge of (m.characters?.edges ?? []).slice(0, 6)) {
@@ -97,7 +115,7 @@ async function preloadDetails(state: UserState, live: Record<number, LiveInfo>, 
       () => profile(s, 1, 1, undefined, "staff"),
     ];
     if (s.malId) jobs.push(() => episodes(s.malId!, 1, finished));
-    if (s.anilistId) jobs.push(() => relatedWorks(s.anilistId!));
+    if (s.anilistId) jobs.push(() => relatedWorks(s.anilistId!).then((list) => { for (const r of list) related.set(r.node.id, [r.node.title.romaji ?? "", r.node.title.english ?? ""]); }));
     let ok = true;
     for (const job of jobs) {
       try { await job(); failures = 0; } catch { ok = false; failures++; if (failures >= 6) break; }
@@ -105,7 +123,17 @@ async function preloadDetails(state: UserState, live: Record<number, LiveInfo>, 
     if (ok) done++;
     await report(done, targets.length);
   }
+  await queueRelated(related).catch(() => undefined);
   return { done, total: targets.length };
+}
+
+/** Descripciones de las obras relacionadas, pedidas en lotes de 50 y dejadas en la cola con prioridad baja. */
+async function queueRelated(related: Map<number, string[]>) {
+  const ids = [...related.keys()].slice(0, 300);
+  for (let i = 0; i < ids.length && heavyDownloadsAllowed(); i += 50) {
+    const d = await aniQuery<{ Page: { media: { id: number; description?: string | null }[] } }>("query($ids:[Int]){Page(perPage:50){media(id_in:$ids,type:ANIME){id description(asHtml:false)}}}", { ids: ids.slice(i, i + 50) });
+    for (const m of d.Page.media) await enqueueTranslation(m.description, related.get(m.id) ?? [], 3);
+  }
 }
 
 async function run(state: UserState, live: Record<number, LiveInfo>): Promise<BackgroundDownloadStatus> {
@@ -118,6 +146,11 @@ async function run(state: UserState, live: Record<number, LiveInfo>): Promise<Ba
   if (free !== undefined && free < MIN_FREE_BYTES) {
     return saveStatus({ state: "blocked", message: "Se protegió el espacio libre del teléfono; hay menos de 256 MiB disponibles.", finishedAt: Date.now() });
   }
+
+  // Modelos del traductor local: la descarga automática solo ocurre con Wi-Fi confirmado; con datos móviles queda el botón de Ajustes.
+  const net = getConnectivity();
+  if (mlkitAvailable && net.known && net.wifi && (await translationSettings()).auto) void downloadModels(true).catch(() => undefined);
+  void resumeTranslationQueue().catch(() => undefined);
 
   const startedAt = Date.now();
   let current: BackgroundDownloadStatus = await saveStatus({ state: "running", stage: "catalog", startedAt, message: "Preparando descarga en segundo plano…" });

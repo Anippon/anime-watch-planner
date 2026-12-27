@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { copyText } from "@/lib/clipboard";
-import { savedTranslation, translateText, translationSettings, type TranslationEntry } from "@/lib/translate";
-import { canonicalText, detectLang } from "@/lib/translate-core";
+import { LOCAL_PROVIDER, savedTranslation, translateText, translationSettings, type TranslationResult } from "@/lib/translate";
+import { canonicalText, detectLang, NoProviderError } from "@/lib/translate-core";
 
 /**
  * Texto informativo en español: primero el resumen oficial o propio en español si existe, luego la traducción guardada,
@@ -16,15 +16,16 @@ export function TranslatedText({ text, spanish, spanishLabel = "Resumen en espa�
   const toast = useToast();
   const original = text ? canonicalText(text) : "";
   const alreadySpanish = !!original && detectLang(original) === "es";
-  const [entry, setEntry] = useState<TranslationEntry>();
+  const [entry, setEntry] = useState<TranslationResult>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [showOriginal, setShowOriginal] = useState(false);
-  const run = async () => {
+  const run = async (force = false) => {
     if (!original || busy) return;
     setBusy(true); setError("");
-    try { const r = await translateText(original, names); if (r) setEntry(r); }
-    catch (e) { setError(/Límite diario/.test(String(e)) ? "Se alcanzó el límite diario del traductor gratuito. Mañana continúa solo." : "No se pudo traducir ahora. El texto original sigue disponible."); }
+    try { const r = await translateText(original, names, { force }); if (r) { setEntry(r); setShowOriginal(false); } }
+    // Si rehacer falla, la traducción anterior sigue guardada y a la vista.
+    catch (e) { setError(e instanceof NoProviderError ? e.message : "No se pudo traducir ahora. El texto original sigue disponible."); }
     finally { setBusy(false); }
   };
   useEffect(() => {
@@ -46,7 +47,7 @@ export function TranslatedText({ text, spanish, spanishLabel = "Resumen en espa�
   const translated = spanish ?? entry?.text;
   const showing = translated && !showOriginal ? translated : original || translated || "";
   const label = translated && !showOriginal
-    ? spanish ? spanishLabel : `Traducción automática (${entry!.provider}) · puede contener errores`
+    ? spanish ? spanishLabel : entry!.provider === LOCAL_PROVIDER ? "Traducción automática de Google, hecha en este teléfono · puede contener errores" : `Traducción automática (${entry!.provider}) · puede contener errores`
     : alreadySpanish ? "Texto en español de la fuente" : `Texto original${source ? " de " + source : ""}`;
   const copy = (value: string, what: string) => void copyText(value).then((ok) => { if (ok) toast.show({ message: what + " copiado" }); });
   return (
@@ -54,10 +55,12 @@ export function TranslatedText({ text, spanish, spanishLabel = "Resumen en espa�
       <Text className="text-[12px] text-muted-foreground">{label}</Text>
       <Text selectable className="text-[15px] leading-6">{showing}</Text>
       {busy ? <Text className="text-[13px] text-muted-foreground">Traduciendo al español…</Text> : null}
+      {entry?.unsaved && !showOriginal ? <Text accessibilityRole="alert" className="text-[13px] text-muted-foreground">No se pudo guardar esta traducción en el teléfono; se volverá a traducir la próxima vez. Revisa Ajustes → Idioma → Comprobar almacenamiento.</Text> : null}
       {error ? <Text accessibilityRole="alert" className="text-[13px] text-muted-foreground">{error}</Text> : null}
       <View className="flex-row flex-wrap gap-inline">
         {!translated && original && !alreadySpanish && !busy ? <Button variant="tinted" onPress={() => void run()}>{error ? "Reintentar traducción" : "Traducir al español"}</Button> : null}
         {translated && original ? <Button variant="tinted" onPress={() => setShowOriginal((v) => !v)}>{showOriginal ? "Ver en español" : "Ver original"}</Button> : null}
+        {entry && !spanish && !busy ? <Button variant="ghost" onPress={() => void run(true)}>Volver a traducir</Button> : null}
         {original ? <Button variant="ghost" onPress={() => copy(original, "Texto original")}>Copiar original</Button> : null}
         {translated ? <Button variant="ghost" onPress={() => copy(translated, "Texto en español")}>Copiar español</Button> : null}
       </View>
