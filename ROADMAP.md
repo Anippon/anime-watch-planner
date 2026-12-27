@@ -698,4 +698,6 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] El usuario confirmó el panel de Actions con facturación en $0 y almacenamiento incluido disponible, y autorizó un solo APK debug por run. Se añadió subida del APK verificado únicamente cuando su tamaño es ≤200,000,000 bytes, con retención de 1 día y `actions/upload-artifact` fijada a `v7.0.2`. Si excede el límite se omite la subida.
 - [C] El artefacto incluye solo `app-debug.apk`; permanece `contents:read`, sin secretos, caché, firma release ni publicación.
 - [Tests] YAML parseado; `bash -n`, regresiones del verificador y `git diff --check` pasan. Se probó el límite exacto de 200,000,000 bytes y el rechazo a 200,000,001 bytes.
-- [R] El commit de workflow activa una sola compilación completa local-only; el run y el artefacto se registrarán al completarse.
+- [Tests] El único run completo activado fue [52180385600](https://github.com/Anippon/anime-watch-planner/actions/runs/52180385600) sobre el commit `1b8d2cd`; terminó `success`, incluida la compilación y verificación del APK.
+- [C] La validación de tamaño terminó y la subida quedó omitida; conforme a la condición del workflow, el APK superó 200,000,000 bytes. El run no produjo artefactos y no hay APK descargable. El tamaño exacto no está disponible en la salida consultable.
+- [C] La tercera compilación fue la única iniciada. No se modificaron permisos ni presupuesto; no hubo caché, release ni publicación.
