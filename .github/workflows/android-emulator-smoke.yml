@@ -57,7 +57,14 @@ jobs:
           command -v avdmanager
           command -v emulator
           emulator -accel-check
-          printf 'no\n' | avdmanager create avd --force --name awp-ci --package "system-images;android-35;google_apis;x86_64"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/awp-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_USER_HOME=$ANDROID_USER_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          avdmanager create avd --force --name awp-ci --path "$ANDROID_AVD_HOME/awp-ci.avd" --package "system-images;android-35;google_apis;x86_64" <<< no
+          test -f "$ANDROID_AVD_HOME/awp-ci.ini"
+          emulator -list-avds | grep -Fx awp-ci
       - name: Arrancar Android y comprobar interacción por ADB
         shell: bash
         run: |
@@ -65,7 +72,55 @@ jobs:
           emulator -avd awp-ci -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on -wipe-data > "$RUNNER_TEMP/awp-emulator.log" 2>&1 &
           emulator_pid=$!
           trap 'adb emu kill >/dev/null 2>&1 || kill "$emulator_pid" 2>/dev/null || true; tail -35 "$RUNNER_TEMP/awp-emulator.log" || true' EXIT
-          timeout 180 adb wait-for-device
+          adb start-server
+          for i in $(seq 1 60); do
+            kill -0 "$emulator_pid" || { echo "El emulador terminó antes de conectar ADB"; exit 1; }
+            if adb devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device
+          booted=0
+          for i in $(seq 1 72); do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
+              booted=1
+              break
+            fi
+            sleep 5
+          done
+          test "$booted" = 1
+          adb shell getprop ro.build.version.release
+          adb shell getprop ro.product.cpu.abi
+          adb shell getprop ro.build.version.sdk | grep -q '^35'
+          adb shell wm dismiss-keyguard
+          adb shell am start -W -a android.settings.SETTINGS | tee "$RUNNER_TEMP/awp-settings.log"
+          grep -q 'Status: ok' "$RUNNER_TEMP/awp-settings.log"
+          adb shell input keyevent KEYCODE_HOME
+          echo "Android 15 booted; Settings launched successfully; ADB input verified."
+          echo "## Emulador disponible" >> "$GITHUB_STEP_SUMMARY"
+          echo "Android 15 / API 35, KVM, arranque y navegación ADB comprobados. No se instaló todavía el APK del proyecto." >> "$GITHUB_STEP_SUMMARY"
+; then
+              break
+            fi
+            sleep 3
+          done
+          adb devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device
+          booted=0
+          for i in $(seq 1 72); do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
+              booted=1
+              break
+            fi
+            sleep 5
+          done
+          test "$booted" = 1
+          adb shell getprop ro.build.version.release
+          adb shell getprop ro.product.cpu.abi
+          adb shell getprop ro.build.version.sdk | grep -q '^35'
+          adb shell wm dismiss-keyguard
+          adb shell am start -W -a android.settings.SETTINGS | tee "$RUNNER_TEMP/awp-settings.log"
+          grep -q 'Status: ok' "$RUNNER_TEMP/awp-settings.log"
+          adb shell input keyevent KEYCODE_HOME
+          echo "Android 15 booted; Settings launched successfully; ADB input verified."
+          echo "## Emulador disponible" >> "$GITHUB_STEP_SUMMARY"
+          echo "Android 15 / API 35, KVM, arranque y navegación ADB comprobados. No se instaló todavía el APK del proyecto." >> "$GITHUB_STEP_SUMMARY"
+
           booted=0
           for i in $(seq 1 72); do
             if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
