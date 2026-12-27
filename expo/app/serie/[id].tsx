@@ -1,5 +1,6 @@
 import { AgentWorkPanel } from "@/components/app/AgentPanel";
 import { TranslatedText } from "@/components/app/TranslatedText";
+import { ServiceLink } from "@/components/app/ServiceLink";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { editorialSynopsis } from "@/lib/catalog";
 import { asSeries } from "@/lib/franchise";
@@ -13,7 +14,7 @@ import { replacement, changeSlot } from "@/lib/replacement";
 import { displayTracks } from "@/lib/credits";
 import { useEffect, useMemo, useState } from "react";
 import { useLocalSearchParams } from "expo-router";
-import { Linking, Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Chip, Cover, fmt } from "@/components/app/parts";
@@ -112,43 +113,24 @@ export default function SeriesScreen() {
         action: { label: "Deshacer", onPress: () => update(move.undo) } });
     }
   };
-  const small = "min-h-[44px] items-center justify-center rounded-control bg-secondary px-3 active:opacity-70";
 
   return (
-    <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 16 }}>
+    <ScrollView className="flex-1 bg-background" contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: 16, paddingBottom: insets.bottom + 32, gap: 12 }}>
       <View className="flex-row gap-item">
         <Cover expandable src={picture} title={s.title} className="h-[150px] w-[104px]" />
         <View className="flex-1 gap-inline">
           <Chip tone="warn">{s.platform}</Chip>
-          <Text className="text-[22px] font-extrabold leading-[28px]">{s.title}</Text>
+          <Text className="text-[19px] font-extrabold leading-[23px]">{s.title}</Text>
           <Text className="text-[15px] text-muted-foreground">{[s.category, s.premiere ? `estrena ${shortDate(s.premiere)}` : s.premiereNote].filter(Boolean).join(" · ")}</Text>
           <Text className="text-[15px] text-muted-foreground">
             {film ? (film.watched ? "Vista" : "Pendiente") : (total ? `${total} episodios` : "Episodios por confirmar")+" · "+(state.watched[s.id] ?? []).length+" vistos"}
           </Text>
+          {s.kind==="simulcast" && upcoming?<AiringCountdown {...upcoming} compact/>:null}
         </View>
       </View>
-
-      <Connections key={s.id+"-"+part} s={{...s,malId}} ani={ani}/>
-      {!film && <View className="rounded-card bg-card p-inset">
-        <Text className={info?.delayed ? "text-[17px] font-bold text-amber-300 dark:text-amber-300" : "text-[17px] font-bold text-primary"}>
-          {!info ? (s.status === "plan" ? "Hoy no toca (sin estrenar o terminada)" : "Fuera del calendario") : info.delayed ? `Retrasado esta semana${info.nextAir ? ` · vuelve el ${shortDate(info.nextAir)}` : ""}` : `Episodio ${info.ep} · ${info.estimated ? "previsto" : "confirmado por emisión"}`}
-        </Text>
-        <Text className="mt-inline text-[13px] text-muted-foreground">{live?.schedule.length ? "Las fechas vienen de la emisión real; los retrasos se avisan solos." : "Sin emisión confirmada aún: el número se calcula desde el estreno."}</Text>
-        {s.kind !== "finalizado" && !live?.schedule.length ? (
-          <Button variant="tinted" className="mt-item" onPress={() => patchSeries(s.id, { delays: hasDelay ? s.delays.filter((w) => w !== week) : [...s.delays, week] })}>
-            {hasDelay ? "Quitar retraso de esta semana" : "Anotar retraso esta semana"}
-          </Button>
-        ) : null}
-      </View>}
-
-      {s.kind==="simulcast" && upcoming?<AiringCountdown {...upcoming}/>:null}
       <View className="flex-row flex-wrap gap-stack">
         {streamLinks(s, live).map((l) => (
-          <Pressable key={l.site} accessibilityRole="link" onPress={() => void Linking.openURL(l.url)} className="min-h-[48px] items-center justify-center rounded-control bg-primary px-4 active:opacity-80">
-            <Text className="text-[15px] font-bold text-primary-foreground">
-              {l.direct ? "Abrir en" : "Buscar en"} {l.site}
-            </Text>
-          </Pressable>
+          <ServiceLink key={l.site} service={l.site} url={l.url} label={`${l.direct ? "Abrir en" : "Buscar en"} ${l.site}`} />
         ))}
       </View>
 
@@ -211,18 +193,27 @@ export default function SeriesScreen() {
                 <RatingInput value={mine ?? 0} max={10} half accessibilityLabel={"Nota de " + t.title} onChange={(score) => rate("song", songId, score)} size={22} gap={4} />
               </AuditBox>
               <AuditBox name={`song-links-${i}`} group={`song-${i}`} className="flex-row gap-stack">
-                <Pressable accessibilityRole="link" accessibilityLabel={`${t.kind} ${t.title}: versión TV`} className={small + " flex-1"} onPress={() => void Linking.openURL(t.tvUrl ?? youtubeSearch(`${s.title} ${t.kind} ${t.title} ${t.artist} TV size`))}>
-                  <Text className="text-[13px] font-bold">{t.tvUrl ? "TV" : "Buscar TV"}</Text>
-                </Pressable>
-                <Pressable accessibilityRole="link" accessibilityLabel={`${t.kind} ${t.title}: versión completa`} className={small + " flex-1"} onPress={() => void Linking.openURL(t.fullUrl ?? youtubeSearch(`${t.title} ${t.artist} full`))}>
-                  <Text className="text-[13px] font-bold">{t.fullUrl ? "Full" : "Buscar Full"}</Text>
-                </Pressable>
+                <ServiceLink stretch url={t.tvUrl ?? youtubeSearch(`${s.title} ${t.kind} ${t.title} ${t.artist} TV size`)} label={t.tvUrl ? "TV" : "Buscar TV"} />
+                <ServiceLink stretch url={t.fullUrl ?? youtubeSearch(`${t.title} ${t.artist} full`)} label={t.fullUrl ? "Full" : "Buscar Full"} />
               </AuditBox>
             </View>
           );
         })}
       </View>
 
+      {!film && <View className="rounded-control bg-card p-item">
+        <Text className={info?.delayed ? "text-[14px] font-bold text-amber-300 dark:text-amber-300" : "text-[14px] font-bold text-primary"}>
+          {!info ? (s.status === "plan" ? "Hoy no toca (sin estrenar o terminada)" : "Fuera del calendario") : info.delayed ? `Retrasado esta semana${info.nextAir ? ` · vuelve el ${shortDate(info.nextAir)}` : ""}` : `Episodio ${info.ep} · ${info.estimated ? "previsto" : "confirmado por emisión"}`}
+        </Text>
+        <Text className="mt-inline text-[13px] text-muted-foreground">{live?.schedule.length ? "Las fechas vienen de la emisión real; los retrasos se avisan solos." : "Sin emisión confirmada aún: el número se calcula desde el estreno."}</Text>
+        {s.kind !== "finalizado" && !live?.schedule.length ? (
+          <Button variant="tinted" className="mt-item" onPress={() => patchSeries(s.id, { delays: hasDelay ? s.delays.filter((w) => w !== week) : [...s.delays, week] })}>
+            {hasDelay ? "Quitar retraso de esta semana" : "Anotar retraso esta semana"}
+          </Button>
+        ) : null}
+      </View>}
+
+      <Connections key={s.id+"-"+part} s={{...s,malId}} ani={ani}/>
       <RatingPanel state={state} target="series" id={s.id} onRate={(category, score) => rate("series", s.id, score, category)} />
       {seasons(s).length > 1 ? <RatingPanel compact state={state} target="season" id={`${s.id}:${part}`} onRate={(category, score) => rate("season", `${s.id}:${part}`, score, category)} /> : null}
 
