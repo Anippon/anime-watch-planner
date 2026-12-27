@@ -1,0 +1,60 @@
+name: Android - prueba manual de emulador
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: awp-android-emulator
+  cancel-in-progress: false
+jobs:
+  emulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Comprobar aceleración KVM y herramientas
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -c /dev/kvm
+          sudo chgrp "$(id -gn)" /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          test -r /dev/kvm && test -w /dev/kvm
+          echo "KVM disponible"
+          command -v adb
+          command -v sdkmanager
+          command -v avdmanager
+          command -v emulator
+          emulator -accel-check
+      - name: Preparar Android 15 x86_64
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Use the official SDK and its Google APIs image. No third-party CI action.
+          sdkmanager --install "system-images;android-35;google_apis;x86_64"
+          printf 'no\n' | avdmanager create avd --force --name awp-ci --package "system-images;android-35;google_apis;x86_64"
+      - name: Arrancar Android y comprobar interacción por ADB
+        shell: bash
+        run: |
+          set -euo pipefail
+          emulator -avd awp-ci -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on -wipe-data > "$RUNNER_TEMP/awp-emulator.log" 2>&1 &
+          emulator_pid=$!
+          trap 'adb emu kill >/dev/null 2>&1 || kill "$emulator_pid" 2>/dev/null || true; tail -35 "$RUNNER_TEMP/awp-emulator.log" || true' EXIT
+          timeout 180 adb wait-for-device
+          booted=0
+          for i in $(seq 1 72); do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
+              booted=1
+              break
+            fi
+            sleep 5
+          done
+          test "$booted" = 1
+          adb shell getprop ro.build.version.release
+          adb shell getprop ro.product.cpu.abi
+          adb shell getprop ro.build.version.sdk | grep -q '^35'
+          adb shell wm dismiss-keyguard
+          adb shell am start -W -a android.settings.SETTINGS | tee "$RUNNER_TEMP/awp-settings.log"
+          grep -q 'Status: ok' "$RUNNER_TEMP/awp-settings.log"
+          adb shell input keyevent KEYCODE_HOME
+          echo "Android 15 booted; Settings launched successfully; ADB input verified."
+          echo "## Emulador disponible" >> "$GITHUB_STEP_SUMMARY"
+          echo "Android 15 / API 35, KVM, arranque y navegación ADB comprobados. No se instaló todavía el APK del proyecto." >> "$GITHUB_STEP_SUMMARY"
