@@ -97,7 +97,7 @@ Actualizar también este desglose al cambiar el estado de cualquier bloque; aña
 - Las barras son texto Markdown compatible con GitHub, sin dependencias externas. El detalle de cada fase permanece en sus secciones correspondientes.
 
 ## Continuidad y alcance
-- Único objetivo: Anippon/anime-watch-planner, app móvil conectada a Lovable. No modificar Floot, versión web ni automatización del sitio antiguo.
+- Único objetivo: Anippon/anime-watch-planner, app móvil conectada a Lovable. Limitar cambios a los componentes autorizados de Lcr.
 - Leer este archivo antes de cada intervención, incluso en chats nuevos. Registrar cada mejora nueva en su fase, sin borrar requisitos previos; actualizar memoria y este archivo incluso en Instant cuando GitHub esté disponible.
 - Distinguir pendiente, implementado y verificado; registrar commits, pruebas, errores, decisiones y limitaciones. No pedir al usuario repetir información ya registrada.
 - Agrupar implementaciones por fase para ahorrar créditos; Instant para documentación, Medio para cambios simples, Alto para integración, Muy alto para arquitectura. No garantizar consumo exacto. Probar antes de integrar cambios funcionales a main; preservar datos personales.
@@ -192,7 +192,7 @@ Actualizar también este desglose al cambiar el estado de cualquier bloque; aña
 
 
 ## Implementación conectada — 2026-12-26
-Esta tanda se aplicó exclusivamente a `expo/` (app móvil) y a módulos compartidos permitidos; no se modificó Floot, la versión web ni migraciones de Lovable.
+Esta tanda se aplicó exclusivamente a `expo/` (app móvil) y a módulos compartidos permitidos; no se modificó la versión web ni migraciones de Lovable.
 
 ### Fase 1 — completado en código, pendiente de verificación nativa
 - Respaldo JSON de calendario, progreso, colección, valoraciones y preferencias; restauración mediante texto pegado con validación de aplicación/versión y sin credenciales.
@@ -405,3 +405,11 @@ Commit de código: `38a1937`. Punto de partida: `ac870e6` (ChatGPT), conservado 
 4. **Claude:** revisar `titleKey`/`safeMatch` con títulos reales de la temporada y reunificar `src/lib` ↔ `expo/lib`.
 5. **ChatGPT:** widget Android con compilación propia; fuente autorizada para galería histórica e imágenes por temporada.
 6. **Lovable/ChatGPT:** traducir biografías y descripciones de personajes; rōmaji de artistas y seiyuus; reintento único por consulta en el coordinador.
+
+
+## Revisión Android posterior — portadas y traducción (ChatGPT, 26 dic 2026)
+- [A/R] Informes #11–#15 recibidos: portadas series 27→11, películas 8→4 (35→15, reducción 57,1%); IDs faltantes 4→4; nuevo #15 archivo de portada Pole Princess: Croix du Nord no verificado, pese a ID AniList 219237. No cerrar incidencias sin comprobar. #14 conserva reporte anterior de Jikan; no prueba estado actual. Los informes específicos ya funcionan en Android.
+- Fase 1/2 [Pend]: distinguir fecha de estreno original de fecha de episodio/visionado (Detective Conan), separar alias entre paréntesis y variantes lingüísticas sin relajar seguridad de temporada/parte/formato; revisar candidatos de #11–#13 y descarga/decodificación/fallback de #15. No modificar calendario ni asignar IDs ambiguos. Verificar API MAL real con sesión, no inferir éxito de una traza de intento.
+- Fase 3 [Pend]: usuario informa cuota de traducción agotada/caducada. Código translate.ts usa MyMemory con 4.500 caracteres/día; cache-db.ts devuelve false silenciosamente si falla escritura y translate.ts no comprueba ese resultado. Investigar persistencia tras reinicio, modo avión y cambios de texto; no caducar traducciones válidas por cuota. Distinguir cuota agotada de pérdida de caché. 
+- Fase 3 [Pend, prioridad]: evaluar Google ML Kit Translation local Android como proveedor principal, modelos en dispositivo descargables por Wi-Fi, sin cuota de API por caracteres; MyMemory respaldo opcional. Requiere puente nativo compatible con Expo SDK 58, compilación de desarrollo/APK, prueba de descarga de modelos en/es/ja, gestión de espacio, cola y cancelación, preservar caché existente y textos originales. Japonés→español puede pasar por inglés; evaluar calidad y atribución/condiciones de Google. No activar servicios de pago sin permiso. Alternativa DeepL API Free si elegible y autorizado. No se ha integrado módulo nativo ni ejecutado compilación en esta revisión.
+- Mantener porcentajes actuales (89/71/42/30/15/0): revisión de incidencias y planificación no equivalen a implementación. Actualizar desglose tras pruebas.
