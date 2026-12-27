@@ -31,7 +31,7 @@ export function buildCatalog(env, remote = []) {
   }
   return [...new Map(models.map(m=>[`${m.provider}/${m.id}`,m])).values()].slice(0,200);
 }
-export function chooseModels(catalog, preferred, task) {
+export function chooseModels(catalog, preferred, task, max=3) {
   const chosen = preferred ? catalog.find(m=>`${m.provider}/${m.id}`===preferred) : undefined;
   if(preferred && !chosen) throw new Error("MODEL_NOT_AVAILABLE");
   // Prioritize models suited to the task within the native Cloudflare fallback group.
@@ -44,7 +44,7 @@ export function chooseModels(catalog, preferred, task) {
   // On failure try a different provider before another model of the same provider.
   const providers=new Set(); const first=[], rest=[];
   for(const m of ordered) {if(providers.has(m.provider)) rest.push(m); else {providers.add(m.provider);first.push(m);}}
-  return [...first,...rest].slice(0,3);
+  return [...first,...rest].slice(0,max);
 }
 const clean = (v,max) => typeof v === "string" ? v.trim().slice(0,max) : "";
 export function validateInput(raw) {
@@ -80,9 +80,50 @@ export function quotaNext(prev,now,dailyLimit,minuteLimit) {
   return {allowed:true,remaining:dailyLimit-daily-1,state:{day,minute,daily:daily+1,recent:recent+1}};
 }
 export function limit(value, fallback, ceiling) {const n=Number(value); return Number.isSafeInteger(n)&&n>=1&&n<=ceiling?n:fallback;}
+// These are application safety budgets, not promises of provider availability.
+const FREE_BUDGETS=Object.freeze({
+  openrouter:{daily:50,minute:4,ceiling:50},
+  cloudflare:{daily:40,minute:4,ceiling:40},
+  gemini:{daily:20,minute:3,ceiling:10000},
+  groq:{daily:40,minute:4,ceiling:10000},
+  cerebras:{daily:20,minute:3,ceiling:10000},
+  nvidia:{daily:20,minute:3,ceiling:10000},
+  sambanova:{daily:20,minute:3,ceiling:10000},
+});
+export function quotaPolicy(env,models,modern=true){
+  const byProvider=[...new Set(models.map(m=>m.provider))].filter(p=>Object.hasOwn(FREE_BUDGETS,p)).map(provider=>{
+    const {daily,minute,ceiling}=FREE_BUDGETS[provider],prefix=`FREE_${provider.toUpperCase()}_`;
+    return {provider,daily:limit(env[prefix+'DAILY_LIMIT'],daily,ceiling),minute:limit(env[prefix+'MINUTE_LIMIT'],minute,10)};
+  });
+  const sum=byProvider.reduce((acc,p)=>acc+p.daily,0);
+  const minSum=byProvider.reduce((acc,p)=>acc+p.minute,0);
+  return {byProvider,dailyLimit:Math.min(sum,limit(env.DAILY_LIMIT,sum,70000),modern?Infinity:100),minuteLimit:Math.min(minSum,limit(env.MINUTE_LIMIT,10,10))};
+}
+export function validQuotaPolicy(policy){
+  const rows=policy?.byProvider;
+  return Array.isArray(rows)&&rows.length>0&&rows.length<=7&&new Set(rows.map(p=>p?.provider)).size===rows.length&&rows.every(p=>p&&Object.hasOwn(FREE_BUDGETS,p.provider)&&Number.isSafeInteger(p.daily)&&p.daily>=1&&p.daily<=FREE_BUDGETS[p.provider].ceiling&&Number.isSafeInteger(p.minute)&&p.minute>=1&&p.minute<=10)&&Number.isSafeInteger(policy.dailyLimit)&&policy.dailyLimit>=1&&policy.dailyLimit<=rows.reduce((s,p)=>s+p.daily,0)&&Number.isSafeInteger(policy.minuteLimit)&&policy.minuteLimit>=1&&policy.minuteLimit<=10;
+}
+export function quotaNextForProvider(prev,now,policy,provider){
+  const day=Math.floor(now/86400000),minute=Math.floor(now/60000);
+  const daily=prev?.day===day?prev.daily:0,recent=prev?.minute===minute?prev.recent:0;
+  // Older counters did not record provider identity. Preserve their consumption
+  // against each provider for that UTC window, rather than granting a fresh quota.
+  const legacyDaily=prev?.day===day?(prev.legacyDaily??(prev.byDay?0:daily)):0;
+  const legacyRecent=prev?.minute===minute?(prev.legacyRecent??(prev.byMinute?0:recent)):0;
+  const byDay=prev?.day===day?{...prev.byDay}:{},byMinute=prev?.minute===minute?{...prev.byMinute}:{};
+  const remaining=()=>Math.max(0,Math.min(policy.dailyLimit-daily,policy.byProvider.reduce((s,p)=>s+Math.max(0,p.daily-legacyDaily-(byDay[p.provider]??0)),0)));
+  const row=policy.byProvider.find(p=>p.provider===provider);
+  if(!row)throw Error('INVALID_PROVIDER');
+  if(daily>=policy.dailyLimit||recent>=policy.minuteLimit)return {allowed:false,reason:'global',remaining:remaining(),state:prev};
+  if(legacyDaily+(byDay[provider]??0)>=row.daily||legacyRecent+(byMinute[provider]??0)>=row.minute)return {allowed:false,reason:'provider',remaining:remaining(),state:prev};
+  byDay[provider]=(byDay[provider]??0)+1;byMinute[provider]=(byMinute[provider]??0)+1;
+  const state={day,minute,daily:daily+1,recent:recent+1,legacyDaily,legacyRecent,byDay,byMinute};
+  return {allowed:true,remaining:Math.max(0,Math.min(policy.dailyLimit-state.daily,policy.byProvider.reduce((s,p)=>s+Math.max(0,p.daily-legacyDaily-(byDay[p.provider]??0)),0))),state};
+}
 export const providerEndpoint = provider => provider==="openrouter"?"https://openrouter.ai/api/v1/chat/completions":DIRECT[provider]?.base;
 export function requestBody(model,input) {
   const body={model:model.id,messages:messages(input),max_tokens:1200,stream:false};
   if(model.provider==="openrouter") body.provider={allow_fallbacks:false,max_price:{prompt:0,completion:0,request:0,image:0}};
   return body;
 }
+
