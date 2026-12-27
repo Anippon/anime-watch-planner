@@ -11,12 +11,30 @@
 | Validación en teléfono | Pendiente |
 
 ## Activar los workflows
-El token usado para publicar esta rama no tiene permiso `workflow`, así que GitHub no permitió crearlos.
-Para activarlos, con una credencial propia que sí lo tenga:
+El token usado para publicar esta rama no tiene permiso `workflow`, así que GitHub no permitió crear workflows
+activos. **No muevas todas las plantillas a la vez.** Si el propietario autoriza más adelante el APK de prueba:
 ```
-git mv docs/ci-pendiente/*.yml .github/workflows/
+git mv docs/ci-pendiente/build-android-debug-pr24.yml .github/workflows/build-android-debug-pr24.yml
 ```
-Haz primero la configuración de abajo y revisa la primera ejecución de CI: el APK nunca se ha compilado con Gradle.
+GitHub solo permite `workflow_dispatch` para workflows presentes en la rama por defecto. Por eso esta plantilla no se
+puede ejecutar desde PR24 mientras siga solo en `docs/ci-pendiente/`; requiere autorización `workflow` y que el
+workflow llegue a `main`. Este lote **no lo movió, no lo activó, no fusionó ni publicó**. Los workflows de CI y
+release existentes siguen aparte e inactivos.
+
+## APK de prueba de PR24
+`docs/ci-pendiente/build-android-debug-pr24.yml` es una plantilla manual que toma la rama `replit/update-infrastructure`
+(PR24, apilada sobre PR23), instala dependencias Bun bloqueadas, genera Android desde `app.config.js`, compila
+`assembleDebug`, verifica paquete y firma de depuración y deja un artefacto de un día. No crea un Release.
+
+Usa Java 17, Node 24, Bun 1.4.5, Android API/build-tools 36 y 37, NDK 27.1.12297006, CMake 3.22.1 y el wrapper
+Gradle generado por Expo 9.4.1 con checksum verificado. Solo lee las variables públicas Lovable que ya utiliza el build; no consume secretos,
+keystore de distribución ni clave definitiva. El APK de depuración sí lleva una firma de prueba; Android necesita que
+todo APK instalable esté firmado. Esa firma no permite actualizar encima de una instalación con otro certificado.
+
+El repositorio es público: los artefactos de Actions pueden descargarse por lectores del repositorio, aunque no sean
+Releases. En GitHub Free, los runners estándar para repos públicos no consumen minutos de pago, pero los artefactos
+comparten el límite de almacenamiento incluido de 500 MB con Packages; el exceso puede tener costo. El uso actual no
+es visible desde esta credencial, así que no se ejecutó ningún build remoto ni se generó APK.
 
 ### Permisos mínimos de las plantillas
 - CI, comprobaciones y compilación de APK: `contents: read`; no requieren secretos ni permisos de escritura.

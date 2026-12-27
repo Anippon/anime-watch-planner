@@ -1,0 +1,110 @@
+# Plantilla INACTIVA: debe copiarse a .github/workflows en la rama por defecto
+# antes de que GitHub permita ejecutarla manualmente. Compila solo PR24 y no crea Releases.
+name: APK de prueba Android PR24
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: apk-debug-pr24
+  cancel-in-progress: false
+jobs:
+  debug-apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    env:
+      # Variables públicas ya usadas por la app; no se inyectan secretos.
+      EXPO_PUBLIC_LOVABLE_API_URL: ${{ vars.EXPO_PUBLIC_LOVABLE_API_URL }}
+      EXPO_PUBLIC_LOVABLE_AUTH_ISSUER: ${{ vars.EXPO_PUBLIC_LOVABLE_AUTH_ISSUER }}
+      EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID: ${{ vars.EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID }}
+      EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE: ${{ vars.EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE }}
+      EXPO_PUBLIC_UPDATE_PUBLIC_KEY: ${{ vars.EXPO_PUBLIC_UPDATE_PUBLIC_KEY }}
+    steps:
+      - name: Obtener PR24 que ya contiene la base de PR23
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: replit/update-infrastructure
+          persist-credentials: false
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Configurar Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Configurar Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+
+      - name: Instalar Android SDK fijado
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          cmdline-tools-version: "15859902"
+          packages: "platforms;android-36 platforms;android-37 build-tools;36.0.0 build-tools;37.0.0 ndk;27.1.12297006 cmake;3.22.1"
+
+      - name: Validar configuración pública de Lovable
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in \
+            EXPO_PUBLIC_LOVABLE_API_URL \
+            EXPO_PUBLIC_LOVABLE_AUTH_ISSUER \
+            EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID \
+            EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "Falta la variable pública requerida: $name"
+              exit 1
+            fi
+          done
+
+      - name: Instalar dependencias Expo bloqueadas
+        working-directory: expo
+        run: bun install --frozen-lockfile
+
+      - name: Generar Android desde la configuración existente
+        working-directory: expo
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Comprobar wrapper Gradle generado
+        shell: bash
+        run: |
+          set -euo pipefail
+          wrapper="expo/android/gradle/wrapper/gradle-wrapper.properties"
+          grep -Fqx 'distributionUrl=https\://services.gradle.org/distributions/gradle-9.4.1-bin.zip' "$wrapper"
+          if grep -q '^distributionSha256Sum=' "$wrapper"; then
+            echo "El wrapper ya contiene un checksum; revisa el cambio antes de continuar."
+            exit 1
+          fi
+          printf '%s\n' 'distributionSha256Sum=2ab2958f2a1e51120c326cad6f385153bb11ee93b3c216c5fccebfdfbb7ec6cb' >> "$wrapper"
+
+      - name: Compilar APK de depuración
+        working-directory: expo/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Verificar paquete y firma de depuración
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="expo/android/app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$apk" \
+            | grep -q "^package: name='app.animewatchplanner.rmzg3s' "
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$apk"
+
+      # El artefacto dura un día. En este repositorio público puede descargarlo
+      # cualquier persona con acceso de lectura; no es un Release de GitHub.
+      - name: Guardar el APK de prueba por un día
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mi-anime-pr24-debug-${{ github.run_number }}
+          path: expo/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 1
