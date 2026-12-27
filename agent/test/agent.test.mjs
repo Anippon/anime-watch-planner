@@ -59,6 +59,28 @@ test('catalogue reports safe diagnostic codes and keeps Cloudflare available on 
     assert.equal(d.openrouterDiagnostic,expected);assert.equal(d.models.filter(m=>m.provider==='cloudflare').length,4);assert.equal(d.models.filter(m=>m.provider==='openrouter').length,0);assert(!JSON.stringify(d).includes('fake-or'));
   }
 });
+test('default production fetch retains the global receiver and works even without static AbortSignal.timeout',async()=>{
+  const oldFetch=globalThis.fetch, oldTimeout=AbortSignal.timeout;
+  const calls=[];
+  try{
+    AbortSignal.timeout=undefined;
+    globalThis.fetch=async function(url,init){
+      assert.equal(this,globalThis);assert.equal(init.redirect,'error');assert(init.signal instanceof AbortSignal);
+      calls.push(String(url));
+      if(String(url).includes('/models'))return Response.json({data:[free]});
+      if(String(url).includes('anilist'))return anilist();
+      return good();
+    };
+    const h=createHandler();const r=await h(request(),env({QUOTA:quota()}));const d=await r.json();
+    assert.equal(r.status,200);assert.equal(d.sourceStatus,'checked');assert.equal(d.model.provider,'openrouter');assert.equal(calls.length,3);
+  }finally{globalThis.fetch=oldFetch;AbortSignal.timeout=oldTimeout;}
+});
+test('catalogue identifies local invocation and network failures without leaking exception messages',async()=>{
+  for(const [message,expected] of [['Illegal invocation: fake-or','runtime-invocation'],['fetch failed fake-or','network-type-error']]){
+    const h=createHandler(async()=>{throw new TypeError(message)});const d=await(await h(request(null,'/v1/config'),env())).json();
+    assert.equal(d.openrouterDiagnostic,expected);assert(!JSON.stringify(d).includes('fake-or'));
+  }
+});
 test('quota exhaustion refuses inference',async()=>{
   let calls=0;const h=createHandler(async url=>String(url).includes('/models')?Response.json({data:[free]}):String(url).includes('anilist')?anilist():(calls++,good()));const r=await h(request(),env({QUOTA:quota(false)}));assert.equal(r.status,429);assert.equal(calls,0);
 });
