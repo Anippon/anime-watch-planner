@@ -5,6 +5,7 @@ import { Text } from "@/components/ui/Text";
 import { useThemeColors } from "@/lib/theme";
 import { AGENT_ORIGIN, probeAgent, askAgent, disconnectAgent, forgetProposal, lastProposal, readPair, refreshAgentConfig, savePair, savedAgentConfig, type AgentConfig, type AgentProposal, type AgentTask, type AgentWork, type SavedProposal } from "@/lib/agent-client";
 const note="text-[13px] text-muted-foreground";
+const routerDiagnostic:Record<string,string>={"not-configured":"Falta configurar la clave","catalogue-received":"Catálogo recibido","no-eligible-free-models":"No se encontraron modelos con precio cero verificado","http-401":"Clave rechazada","http-403":"Acceso rechazado","http-429":"Límite del proveedor","timeout":"Tiempo de espera agotado","runtime-invocation":"Error de conexión del servidor","network-type-error":"Error de conexión del servidor","network-error":"Error de conexión del servidor","catalogue-unreachable":"Catálogo inaccesible","invalid-catalogue":"Catálogo inválido","redirect-refused":"Redirección rechazada","runtime-function":"Error de conexión del servidor"};
 const inputClass="rounded-control bg-secondary px-3 py-3 min-h-[44px]";
 const message=(e:unknown)=>e instanceof Error?e.message:"No se pudo completar la consulta.";
 export function AgentPanel(){
@@ -20,7 +21,7 @@ export function AgentPanel(){
         <Text className="font-semibold">Servicio vinculado</Text><Text className={note}>{AGENT_ORIGIN}</Text>
         <Button disabled={busy} onPress={()=>void run(async()=>{setConfig(await refreshAgentConfig());setStatus("Catálogo actualizado.");})}>Actualizar modelos</Button>
         <Button variant="tinted" disabled={busy||!config?.models.length} onPress={()=>void run(async()=>{setProbe(undefined);const result=await probeAgent();setProbe(result);setStatus("El servidor respondió con una inferencia real.");})}>Probar respuesta de IA</Button>
-        {probe?<View className="rounded-control bg-secondary gap-inline p-item"><Text className="font-semibold">{probe.model.provider} · {probe.model.id}</Text><Text>{probe.reply}</Text><Text className={note}>{`${probe.remaining} intentos diarios restantes del servicio`}</Text></View>:null}
+        {probe?<View className="rounded-control bg-secondary gap-inline p-item"><Text className="font-semibold">{probe.model.provider} · {probe.model.id}</Text><Text>{probe.reply}</Text><Text className={note}>{`${probe.remaining} intentos diarios restantes según las cuotas del servicio`}</Text></View>:null}
         <Button variant="ghost" disabled={busy} onPress={()=>void run(async()=>{await disconnectAgent();setPaired(false);setToken("");setConfig(undefined);setProbe(undefined);setStatus("Servicio desvinculado. Las propuestas guardadas en fichas se conservan.");})}>Desvincular</Button>
       </>:<>
         <Text className={note}>Servidor privado ya configurado. Introduce solo el código de vinculación que guardaste en Cloudflare; no pegues claves de proveedores.</Text>
@@ -29,9 +30,11 @@ export function AgentPanel(){
         <Button disabled={busy||!token} onPress={()=>void run(async()=>{const c=await savePair(AGENT_ORIGIN,token);setConfig(c);setToken("");setPaired(true);setStatus("Servicio vinculado.");})}>Comprobar y vincular</Button>
       </>}
       {config?<>
-        <Text className="font-semibold">{config.models.length} modelos habilitados · hasta {config.dailyLimit} intentos diarios del servicio</Text>
-        <Text className={note}>{`Última consulta: ${new Date(config.checkedAt).toLocaleString("es-CL")} · los límites de cada proveedor pueden ser menores.`}</Text>
-        {config.providers.map(provider=>{const count=config.models.filter(m=>m.provider===provider).length;return <Text key={provider} className={note}>{provider}: {count?`${count} modelos ${provider==="openrouter"?"con precio cero comprobado":"confirmados por el propietario"}`:"sin modelos habilitados"}</Text>;})}
+        <Text className="font-semibold">{config.models.length} modelos habilitados · hasta {config.dailyLimit.toLocaleString("es-CL")} intentos diarios combinados</Text>
+        <Text className={note}>{`Última consulta: ${new Date(config.checkedAt).toLocaleString("es-CL")} · cada intento de modelo consume cuota; el límite real del proveedor puede ser menor.`}</Text>
+        {config.providers.map(provider=>{const count=config.models.filter(m=>m.provider===provider).length;const quota=config.quotaByProvider?.find(q=>q.provider===provider);return <Text key={provider} className={note}>{provider}: {count?`${count} modelos ${provider==="openrouter"?"con precio cero comprobado":"confirmados por el propietario"}`:"sin modelos habilitados"}{quota? ` · hasta ${quota.daily.toLocaleString("es-CL")}/día`:""}</Text>;})}
+        {config.minuteLimit!==undefined?<Text className={note}>Protección del servicio: hasta {config.minuteLimit} intentos por minuto. Si se agota un proveedor, se intenta otro disponible.</Text>:null}
+        {config.openrouterDiagnostic?<Text className={note}>OpenRouter: {routerDiagnostic[config.openrouterDiagnostic]??"No se pudo comprobar el catálogo"}</Text>:null}
         {config.models.slice(0,50).map(m=><Text key={`${m.provider}/${m.id}`} className={note}>{m.provider} · {m.label}</Text>)}
         {config.models.length>50?<Text className={note}>Se muestran los primeros 50; las consultas pueden usar los demás.</Text>:null}
       </>:null}
@@ -63,9 +66,10 @@ export function AgentWorkPanel({work}:{work:AgentWork}){
         <Text>{last.proposal.reply}</Text><Text className={note}>{last.proposal.uncertainty||"La IA no indicó incertidumbre; requiere comprobación independiente."}</Text>
         <Text className={note}>{last.proposal.sourceStatus==="checked"?"Consulta externa por ID: AniList respondió.":last.proposal.sourceStatus==="unavailable"?"AniList no respondió; solo se usaron datos enviados desde la ficha.":"Sin consulta externa para esta tarea."}</Text>
         <Text className={note}>{last.sourceLabels.length?`Datos de entrada citados: ${last.sourceLabels.join(", ")}`:"Sin evidencia de entrada citada."}</Text>
-        <Text className={note}>{`Consulta: ${new Date(last.proposal.checkedAt).toLocaleString("es-CL")} · ${last.proposal.remaining} intentos diarios restantes del servicio al responder.`}</Text>
+        <Text className={note}>{`Consulta: ${new Date(last.proposal.checkedAt).toLocaleString("es-CL")} · ${last.proposal.remaining} intentos diarios restantes según las cuotas del servicio al responder.`}</Text>
         <Button variant="ghost" disabled={busy} onPress={()=>void forgetProposal(work).then(()=>setLast(undefined),e=>setStatus(message(e)))}>Borrar propuesta guardada</Button>
       </View>:null}
     </>:null}
   </View>;
 }
+
