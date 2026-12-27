@@ -676,3 +676,7 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] Separé la validación del APK en una rutina comprobable sin Android SDK: captura completa de `aapt2`/`apksigner`, comparación del package con `expo/app.json`, rechazo de rutas ausentes, vacías o symlink y validación de firma, huella SHA-256, hash APK y tamaño. Los errores ahora nombran la etapa, incluidos resumen y limpieza.
 - [Tests] Casos positivos y negativos con herramientas simuladas, incluido output grande sin recompilar; `bash -n`, prueba del opt-in de caché/artefacto, YAML y `git diff --check` aprobados. No se recompiló ni se generó APK; el commit usará `[skip ci]`.
 - [R] La salida de `aapt2 | grep -q` bajo `pipefail` y un posible mismatch siguen como hipótesis, no causa confirmada. El `android.package` de `expo/app.json` coincide con el esperado; el APK del run no está disponible para inspección.
+
+## 27-12-2026 — Segundo diagnóstico autorizado; almacenamiento no habilitado
+- [R] La API del repositorio informa cero artefactos y una caché activa de 50,544,727 bytes. Las APIs de facturación devuelven 403, por lo que no se puede confirmar el uso total de almacenamiento ni una protección contra cargos; artefactos y caché permanecen desactivados.
+- [C] El único cambio operativo es un nombre de run con el SHA para identificar el diagnóstico. El push de este commit iniciará un solo build local-only; no publica un artefacto ni cambia servicios.

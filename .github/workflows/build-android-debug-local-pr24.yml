@@ -1,6 +1,7 @@
 # Test-only offline/debug build. Lovable backend and sign-in config are deliberately absent.
 # No secrets, release signing, GitHub Release, or uploaded APK artifact.
 name: APK debug local-only PR24
+run-name: PR24 local-only diagnostic (${{ github.sha }})
 on:
   push:
     branches:
