@@ -693,3 +693,9 @@ Porcentajes sin cambios. Nada validado en Android.
 - [Tests] `bash -n` y todas las regresiones sintéticas pasan sin Gradle. El fixture usa la línea de certificado exacta reportada; la huella de clave pública es sintética.
 - [R] La validación real queda a cargo del diagnóstico ligero que activa este push; no hay tercera compilación completa.
 - [Tests] Diagnóstico real aprobado en el commit `9299dad`: [run 52177438059](https://github.com/Anippon/anime-watch-planner/actions/runs/52177438059), job 161346721108, con todos los pasos en `success` (incluido APK mínimo firmado con clave temporal y verificado por el helper con Build Tools 37). Esto sustituye la validación pendiente anterior. Los logs no se pudieron leer (HTTP 403), así que la evidencia es la conclusión de los pasos. 0 artefactos; no se compiló Gradle.
+
+## 27-12-2026 — APK debug PR24 con límite y retención corta
+- [C] El usuario confirmó el panel de Actions con facturación en $0 y almacenamiento incluido disponible, y autorizó un solo APK debug por run. Se añadió subida del APK verificado únicamente cuando su tamaño es ≤200,000,000 bytes, con retención de 1 día y `actions/upload-artifact` fijada a `v7.0.2`. Si excede el límite se omite la subida.
+- [C] El artefacto incluye solo `app-debug.apk`; permanece `contents:read`, sin secretos, caché, firma release ni publicación.
+- [Tests] YAML parseado; `bash -n`, regresiones del verificador y `git diff --check` pasan. Se probó el límite exacto de 200,000,000 bytes y el rechazo a 200,000,001 bytes.
+- [R] El commit de workflow activa una sola compilación completa local-only; el run y el artefacto se registrarán al completarse.

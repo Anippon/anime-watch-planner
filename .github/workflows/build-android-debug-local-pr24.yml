@@ -1,5 +1,6 @@
 # Test-only offline/debug build. Lovable backend and sign-in config are deliberately absent.
-# No secrets, release signing, GitHub Release, or uploaded APK artifact.
+# Upload only the verified APK when it is at most 200,000,000 bytes; retain it for one day.
+# No secrets, release signing, GitHub Release, or dependency cache.
 name: APK debug local-only PR24
 run-name: PR24 local-only diagnostic (${{ github.sha }})
 on:
@@ -60,3 +61,37 @@ jobs:
         env:
           EXPO_NO_DOTENV: "1"
         run: bash scripts/build-android-debug-local-only.sh
+
+      - name: Check the verified APK against the artifact size limit
+        id: apk-size
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="expo/android/app/build/outputs/apk/debug/app-debug.apk"
+          max_bytes=200000000
+          if [[ -L "$apk" || ! -f "$apk" || ! -s "$apk" ]]; then
+            echo "::error::Verified APK is missing, empty, or a symlink; refusing artifact upload."
+            exit 1
+          fi
+          size_bytes="$(stat -c '%s' "$apk")"
+          if [[ ! "$size_bytes" =~ ^[0-9]+$ ]]; then
+            echo "::error::Could not determine APK size; refusing artifact upload."
+            exit 1
+          fi
+          if (( size_bytes > max_bytes )); then
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::APK is ${size_bytes} bytes, over the 200,000,000-byte limit; skipping artifact upload."
+          else
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+            echo "APK is ${size_bytes} bytes; uploading only this APK."
+          fi
+
+      - name: Upload the single debug APK for one day
+        if: steps.apk-size.outputs.upload == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr24-debug-apk-${{ github.run_id }}
+          path: expo/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
