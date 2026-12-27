@@ -16,20 +16,42 @@ async function readBounded(req,max=20000) {
   const buf=new Uint8Array(len);let offset=0;for(const chunk of chunks){buf.set(chunk,offset);offset+=chunk.length;}
   return JSON.parse(new TextDecoder().decode(buf));
 }
+// Workers requires a request-scoped fetch with the correct global receiver. Keep
+// timeouts compatible with its runtime, and clear timers after reading the body.
+async function fetchJson(fetcher,url,init,ms){
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),ms);
+  try{
+    const r=await fetcher(url,{...init,redirect:'error',signal:controller.signal});
+    if(!r.ok)return {ok:false,status:r.status};
+    let data;try{data=await r.json();}catch(e){if(controller.signal.aborted)throw new Error('deadline');throw new Error('invalid-json');}
+    return {ok:true,status:r.status,data};
+  }catch(e){if(controller.signal.aborted)throw new Error('deadline');throw e;}
+  finally{clearTimeout(timer);}
+}
+function safeFetchError(e){
+  const m=typeof e?.message==='string'?e.message:'';
+  if(m==='deadline'||e?.name==='TimeoutError'||e?.name==='AbortError')return 'timeout';
+  if(m==='invalid-json')return 'invalid-json';
+  if(/illegal invocation|incorrect this|incompatible receiver/i.test(m))return 'runtime-invocation';
+  if(/redirect/i.test(m))return 'redirect-refused';
+  if(/not a function|undefined.*function/i.test(m))return 'runtime-function';
+  return e?.name==='TypeError'?'network-type-error':'network-error';
+}
 async function catalogue(env,fetcher) {
   let remote=[],openrouterStatus=env.OPENROUTER_API_KEY?'unavailable':'not-configured';
   let openrouterDiagnostic=env.OPENROUTER_API_KEY?'catalogue-unreachable':'not-configured';
   if(env.OPENROUTER_API_KEY) try {
     // Authenticate catalogue discovery, not just inference. Never follow redirects with the key.
-    const r=await fetcher('https://openrouter.ai/api/v1/models?min_price=0&max_price=0&input_modalities=text&output_modalities=text',{headers:{Authorization:`Bearer ${env.OPENROUTER_API_KEY}`},redirect:'error',signal:AbortSignal.timeout(12000)});
-    if(r.ok){const d=await r.json();if(Array.isArray(d.data)){remote=d.data;openrouterStatus='catalogue-received';openrouterDiagnostic='catalogue-received';}else openrouterDiagnostic='invalid-catalogue';}
+    const r=await fetchJson(fetcher,'https://openrouter.ai/api/v1/models?min_price=0&max_price=0&input_modalities=text&output_modalities=text',{headers:{Authorization:`Bearer ${env.OPENROUTER_API_KEY}`}},8000);
+    if(r.ok){const d=r.data;if(Array.isArray(d?.data)){remote=d.data;openrouterStatus='catalogue-received';openrouterDiagnostic='catalogue-received';}else openrouterDiagnostic='invalid-catalogue';}
     else openrouterDiagnostic=`http-${r.status}`;
-  }catch{/* fail closed: no stale pricing */}
+  }catch(e){openrouterDiagnostic=safeFetchError(e);/* fail closed: no stale pricing */}
   const models=buildCatalog(env,remote);
   const openrouterCount=models.filter(m=>m.provider==='openrouter').length;
   if(openrouterStatus==='catalogue-received'&&!openrouterCount)openrouterDiagnostic='no-eligible-free-models';
   // Metadata only, never vendor response bodies, URLs, prompts or secrets.
-  if(env.OPENROUTER_API_KEY&&!openrouterCount)console.warn('OpenRouter catalogue:',openrouterDiagnostic,'entries:',remote.length);
+  if(env.OPENROUTER_API_KEY)console.log('OpenRouter catalogue:',openrouterDiagnostic,'entries:',remote.length,'eligible:',openrouterCount);
   return {models,openrouterStatus,openrouterDiagnostic};
 }
 // One bounded, keyless lookup by exact ID. Do not use name search or infer other seasons.
@@ -37,9 +59,9 @@ async function anilistEvidence(input,fetcher) {
   if(input.task==="translate"||!Object.keys(input.ids).length)return {rows:[],status:"not-requested"};
   try{
     const query=`query($id:Int,$mal:Int){Media(id:$id,idMal:$mal,type:ANIME){id idMal title{romaji english native} format status episodes seasonYear siteUrl characters(page:1,perPage:12,sort:[ROLE,RELEVANCE]){pageInfo{hasNextPage} edges{role node{id name{full}}}}}}`;
-    const res=await fetcher('https://graphql.anilist.co',{method:'POST',redirect:'error',signal:AbortSignal.timeout(7000),headers:{'Content-Type':'application/json'},body:JSON.stringify({query,variables:{id:input.ids.anilist??null,mal:input.ids.anilist?null:input.ids.mal??null}})});
+    const res=await fetchJson(fetcher,'https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({query,variables:{id:input.ids.anilist??null,mal:input.ids.anilist?null:input.ids.mal??null}})},7000);
     if(!res.ok)return {rows:[],status:"unavailable"};
-    const data=await res.json(),m=data?.data?.Media;
+    const data=res.data,m=data?.data?.Media;
     if(!m||data.errors?.length)return {rows:[],status:"unavailable"};
     if((input.ids.anilist&&m.id!==input.ids.anilist)||(input.ids.mal&&m.idMal!==input.ids.mal))return {rows:[],status:"identity-mismatch"};
     const identity=[m.title?.romaji,m.format,m.seasonYear,m.status,m.episodes?`${m.episodes} episodios`:null,`AniList ${m.id}`,m.idMal?`MAL ${m.idMal}`:null].filter(Boolean).join(' · ');
@@ -54,9 +76,9 @@ async function invoke(model,input,env,fetcher) {
     return parseProposal(data?.response??data?.choices?.[0]?.message?.content,input.evidence.length);
   }
   const key=model.provider==='openrouter'?env.OPENROUTER_API_KEY:env[DIRECT[model.provider]?.key];
-  const response=await fetcher(providerEndpoint(model.provider),{method:'POST',redirect:'error',signal:AbortSignal.timeout(18000),headers:{'Authorization':`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify(requestBody(model,input))});
+  const response=await fetchJson(fetcher,providerEndpoint(model.provider),{method:'POST',headers:{'Authorization':`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify(requestBody(model,input))},18000);
   if(!response.ok) throw new Error(`HTTP_${response.status}`);
-  const data=await response.json();
+  const data=response.data;
   return parseProposal(data?.choices?.[0]?.message?.content,input.evidence.length);
 }
 export class AgentQuota {
@@ -75,7 +97,7 @@ export class AgentQuota {
   }
 }
 // Dependency injection makes tests deterministic and never calls real APIs with secrets.
-export function createHandler(fetcher=fetch) {
+export function createHandler(fetcher=(url,init)=>globalThis.fetch(url,init)) {
   return async (req,env)=>{
     const path=new URL(req.url).pathname;
     if(!await authorized(req,env))return error('UNAUTHORIZED',401);
