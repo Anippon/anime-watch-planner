@@ -149,8 +149,33 @@ else
   printf '%s\n' "$expected_checksum" >> "$wrapper"
 fi
 
+# Use the exact prebuild debug signing configuration, but a non-debuggable
+# release variant so React Native embeds its JS bundle and Expo skips dev launcher.
+run_clean "$expo_dir/android/gradlew" -p "$expo_dir/android" :app:signingReport --no-daemon > "$temp_dir/signing-report.txt"
+python3 - "$temp_dir/signing-report.txt" <<'PY'
+import re, sys
+s=open(sys.argv[1]).read()
+expected="fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c"
+for variant in ("debug","release"):
+    m=re.search(r"(?im)^Variant: "+variant+r"\s*$([\s\S]*?)(?=^Variant:|^----------|\Z)",s)
+    if not m: raise SystemExit("Missing signing report variant "+variant)
+    d=re.search(r"(?im)^SHA-256:\s*([0-9a-f:]+)",m.group(1))
+    if not d or d.group(1).replace(":","").lower()!=expected:
+        raise SystemExit("Signing fingerprint mismatch for "+variant)
+print("OK: both variants match previous installed APK certificate")
+PY
 run_clean "$expo_dir/android/gradlew" -p "$expo_dir/android" \
-  -PreactNativeArchitectures=arm64-v8a assembleDebug --no-daemon
+  -PreactNativeArchitectures=arm64-v8a assembleRelease --no-daemon
+release_apk="$expo_dir/android/app/build/outputs/apk/release/app-release.apk"
+python3 - "$release_apk" <<'PY'
+import sys,zipfile
+with zipfile.ZipFile(sys.argv[1]) as z:
+    bundles=[i for i in z.infolist() if i.filename=="assets/index.android.bundle" and i.file_size>10000]
+    if not bundles: raise SystemExit("Missing embedded React Native JS bundle")
+    print("OK: embedded JS bundle",bundles[0].file_size,"bytes")
+PY
+mkdir -p "$expo_dir/android/app/build/outputs/apk/debug"
+cp "$release_apk" "$expo_dir/android/app/build/outputs/apk/debug/app-debug.apk"
 
 apk="$expo_dir/android/app/build/outputs/apk/debug/app-debug.apk"
 tools="$sdk_root/build-tools/37.0.0"
@@ -163,17 +188,18 @@ fi
 apk_sha256="$PR24_APK_SHA256"
 cert_sha256="$PR24_CERT_SHA256"
 apk_size="$PR24_APK_SIZE_BYTES"
+[[ "$cert_sha256" == "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" ]] || { echo "Unexpected final certificate"; exit 1; }
 
 summary_file="$temp_dir/summary.md"
 if ! {
-  printf '%s\n' "## LOCAL-ONLY debug APK"
+  printf '%s\n' "## LOCAL-ONLY standalone APK (debug signing)"
   printf '%s\n' "- Package: ${expected_package}"
   printf '%s\n' "- Native ABI: arm64-v8a only"
   printf '%s\n' "- Size: ${apk_size} bytes"
   printf '%s\n' "- APK SHA-256: ${apk_sha256}"
   printf '%s\n' "- Debug certificate SHA-256: ${cert_sha256}"
   printf '%s\n' "- Lovable sign-in and backend are deliberately unconfigured in this local-only build."
-  printf '%s\n' "- No release signing; workflow uploads only this APK when it is under the size cap."
+  printf '%s\n' "- Release variant with existing debug certificate; workflow uploads only this APK when under the size cap."
   printf '%s\n' "- Local APK path: \`$apk\`"
 } > "$summary_file"; then
   printf 'ERROR [summary-write]: could not create summary file %s\n' "$summary_file" >&2
