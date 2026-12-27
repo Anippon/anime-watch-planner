@@ -22,7 +22,7 @@ import { savedTracks } from "@/lib/sources";
 import { youtubeSearch } from "@/lib/schedule";
 
 export default function WorkScreen(){
-  const params=useLocalSearchParams<{key:string;title?:string}>(),router=useRouter(),insets=useSafeAreaInsets();
+  const params=useLocalSearchParams<{key:string;title?:string;relation?:string;from?:string}>(),router=useRouter(),insets=useSafeAreaInsets();
   const ids=useMemo(()=>fromWorkKey(params.key??""),[params.key]),{state,update,ctx,today,loadTracks,rate}=useStore();
   const toast=useToast();
   const [work,setWork]=useState<Work>(),[error,setError]=useState(""),[attempt,setAttempt]=useState(0);
@@ -101,6 +101,10 @@ export default function WorkScreen(){
         <Text className="text-muted-foreground">{work.status==="FINISHED"?"Finalizado":work.status==="RELEASING"?"En emisión":work.status==="NOT_YET_RELEASED"?"Próximamente":"Estado por confirmar"}</Text>
       </View>
     </View>
+    {params.relation&&params.from?<View className="rounded-control bg-secondary p-item">
+      <Text className="font-semibold">{relationLabel(params.relation)} de «{params.from}»</Text>
+      <Text className="text-[13px] text-muted-foreground">Solo consulta: esta ficha no cambia tu calendario. Si quieres, añádela después con los botones de abajo.</Text>
+    </View>:null}
     {error?<View className="gap-stack"><Text className="text-muted-foreground">{error}</Text><Button variant="tinted" onPress={()=>setAttempt(n=>n+1)}>Reintentar</Button></View>:null}
     {work.nextAiring?<AiringCountdown {...work.nextAiring}/>:work.status!=="FINISHED"?<Text className="text-muted-foreground">Próxima emisión sin horario confirmado.</Text>:null}
     <ArtworkGallery uris={[work.cover ?? "", ...pictures]} title={work.title} />
@@ -119,7 +123,7 @@ export default function WorkScreen(){
       <Text className="font-bold">Obras relacionadas</Text>
       <Button variant="tinted" onPress={()=>void rel()}>{relState==="loading"?"Consultando…":relState==="error"?"Reintentar":"Consultar relaciones"}</Button>
       {relState==="ready"&&!relations.length?<Text>Sin relaciones registradas en la fuente.</Text>:null}
-      {relations.map(r=><Pressable key={workKey(r.work)+"|"+r.relation} className="rounded-control bg-secondary p-item" onPress={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(r.work),title:r.work.title}})}>
+      {relations.map(r=><Pressable key={workKey(r.work)+"|"+r.relation} className="rounded-control bg-secondary p-item" onPress={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(r.work),title:r.work.title,relation:r.relation,from:work.romaji??work.title}})}>
         <Text className="font-semibold">{r.work.title} ›</Text><Text className="text-muted-foreground">{relationLabel(r.relation)}</Text>
       </Pressable>)}
     </View>

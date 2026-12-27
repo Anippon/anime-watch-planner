@@ -124,7 +124,17 @@ export async function fetchMal(malId: number): Promise<MalInfo> {
 }
 
 /** `1: "Again" by Beverly (eps 1-13)` → título y artista. */
-export function parseTheme(raw: string): { title: string; artist: string } {
+const JP = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+/** «Kaikai Kitan (廻廻奇譚)» → título romanizado y original japonés, solo si la fuente trae ambos. */
+function splitOriginal(t: { title: string; artist: string }): { title: string; artist: string; original?: string } {
+  const m = /^(.+?)\s*[(（]([^()（）]+)[)）]$/.exec(t.title.trim());
+  if (m && m[1] && m[2] && JP.test(m[2]) && !JP.test(m[1])) return { ...t, title: m[1].trim(), original: m[2].trim() };
+  return t;
+}
+export function parseTheme(raw: string): { title: string; artist: string; original?: string } {
+  return splitOriginal(parseThemeRaw(raw));
+}
+function parseThemeRaw(raw: string): { title: string; artist: string } {
   const m = /"(.+?)"\s*(?:\(.+?\))?\s+by\s+(.+?)(?:\s*\((?:eps?|ep)\b.*\))?$/.exec(raw);
   if (m) return { title: m[1] ?? raw, artist: (m[2] ?? "").trim() };
   const plain = /^(.+?)\s+by\s+(.+?)(?:\s*\(eps?\b.*\))?$/i.exec(raw.replace(/^#?\d+:\s*/, ""));
@@ -150,7 +160,9 @@ export function combineTracks(first: Theme[], rest: Theme[]): Theme[] {
       (sequence(x.kind)===sequence(t.kind)&&x.artist&&t.artist&&clean(x.artist)===clean(t.artist)&&japanese(x.title)!==japanese(t.title))));
     const prev = out[match];
     if (!prev) out.push(t);
-    else out[match] = { ...prev, title:japanese(prev.title)&&!japanese(t.title)?t.title:prev.title, artist: prev.artist || t.artist, tvUrl: prev.tvUrl || t.tvUrl,
+    else out[match] = { ...prev, title:japanese(prev.title)&&!japanese(t.title)?t.title:prev.title,
+      original: prev.original ?? t.original ?? (japanese(prev.title)&&!japanese(t.title)?prev.title:japanese(t.title)&&!japanese(prev.title)?t.title:null),
+      artist: prev.artist&&japanese(prev.artist)&&t.artist&&!japanese(t.artist)?t.artist:prev.artist || t.artist, tvUrl: prev.tvUrl || t.tvUrl,
       fullUrl: prev.fullUrl || t.fullUrl, sources: { ...t.sources, ...prev.sources } };
   }
   return out;

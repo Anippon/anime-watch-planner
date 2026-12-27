@@ -106,3 +106,16 @@ test("las canciones con el formato real de la API oficial quedan con título y a
   expect(parseTheme('#2: "One Step Closer" by INTERSECTION (eps 14-25)')).toEqual({ title: "One Step Closer", artist: "INTERSECTION" });
   expect(parseTheme("#1: Lucky Ending by Vickeblanka")).toEqual({ title: "Lucky Ending", artist: "Vickeblanka" });
 });
+
+test("canciones: título romanizado como principal y original japonés como complemento", async () => {
+  const { combineTracks } = await import("../lib/sources");
+  expect(parseTheme('"Kaikai Kitan (廻廻奇譚)" by Eve (eps 1-13)')).toEqual({ title: "Kaikai Kitan", artist: "Eve", original: "廻廻奇譚" });
+  expect(parseTheme('"Again (TV Size)" by Beverly').original).toBeUndefined();
+  const base = { season: null, tvUrl: null, fullUrl: null };
+  const merged = combineTracks(
+    [{ ...base, kind: "OP 1", title: "廻廻奇譚", artist: "Eve", fullUrl: "https://example.test/full" }],
+    [{ ...base, kind: "OP 1", title: "Kaikai Kitan", artist: "Eve" }],
+  );
+  expect(merged).toHaveLength(1);
+  expect(merged[0]).toMatchObject({ title: "Kaikai Kitan", original: "廻廻奇譚", fullUrl: "https://example.test/full" });
+});

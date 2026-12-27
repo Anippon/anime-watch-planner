@@ -32,7 +32,7 @@ seen(3,103,{score:9,votes:100000}); // legacy follower count
 seen(4,104,{score:8.1,votes:15,popularity:30,startDate:'2017-04-02'});
 seen(5,555,{score:10,votes:100,popularity:200}); // conflicting AniList ID
 seen(null,106,{source:'AniList',score:8.5,votes:null,popularity:250});
-assert.deepEqual(query({year:'2017',season:'SPRING',minScore:'8',order:'score'}).map(x=>x.malId),[1,2,6,4]);
+assert.deepEqual(query({year:'2017',season:'SPRING',minScore:'8',order:'score'}).map(x=>x.malId),[1,2,4]); // la nota mínima solo usa la nota original de MAL: la obra 6 (AniList 8.5) queda fuera
 assert.deepEqual(query({year:'2017',minVotes:'100',order:'popularity'}).map(x=>x.malId),[2,1]);
 const legacy=query({q:'title 3'})[0];assert.equal(legacy.votes,null);assert.equal(legacy.popularity,100000);
 assert.equal(query({q:'title 2'})[0].cover,'https://example.test/cover.jpg');

@@ -198,6 +198,7 @@ export default function SeriesScreen() {
                 <Text className="text-[15px] font-semibold">
                   <Text className="text-[15px] font-semibold text-primary">{t.kind}</Text> · {t.title}
                 </Text>
+                {t.original && t.original !== t.title ? <Text className="text-[13px] text-muted-foreground">Original: {t.original}</Text> : null}
                 <Text className="text-[13px] text-muted-foreground">{[t.artist, t.season, Object.keys(t.sources ?? {}).join(" + ")].filter(Boolean).join(" · ")}</Text>
               </View>
               {/* Las diez estrellas van en su propia fila para que los botones TV/Full nunca las tapen. */}

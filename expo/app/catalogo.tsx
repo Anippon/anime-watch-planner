@@ -35,7 +35,7 @@ export default function CatalogScreen(){
     const season=(w.season && w.season!=="UNDEFINED"?w.season.toUpperCase():undefined) ?? (month>=1&&month<=3?"WINTER":month>=4&&month<=6?"SPRING":month>=7&&month<=9?"SUMMER":month>=10?"FALL":"");
     return (!yearFilter || String(w.year ?? w.startDate?.slice(0,4) ?? "") === yearFilter)
       && (seasonFilter==="all" || season===seasonFilter)
-      && (!scoreFilter || (w.score ?? -1) >= Number(scoreFilter.replace(",",".")))
+      && (!(Number(scoreFilter.replace(",","."))>0) || (w.source==="MyAnimeList" && (w.score ?? -1) >= Number(scoreFilter.replace(",","."))))
       && (!votesFilter || (w.votes ?? -1) >= Number(votesFilter))
       // Género y estudio: si la fuente no los entrega para una obra, no se descarta por suposición.
       && (!genreFilter || !w.genres || GENRES.find(g=>g.key===genreFilter)?.tags.some(t=>w.genres!.includes(t)) === true)
@@ -110,8 +110,8 @@ export default function CatalogScreen(){
       </View>
       <View className="flex-row flex-wrap gap-stack">
         <TextInput className="min-w-[100px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Filtrar por año" value={yearFilter} onChangeText={v=>{setPage(1);setYearFilter(v);}} placeholder="Año" maxLength={4} keyboardType="number-pad" />
-        <TextInput className="min-w-[100px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Nota mínima" value={scoreFilter} onChangeText={v=>{setPage(1);setScoreFilter(v);}} placeholder="Nota mínima" keyboardType="decimal-pad" />
-        <TextInput className="min-w-[110px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Votos mínimos" value={votesFilter} onChangeText={v=>{setPage(1);setVotesFilter(v);}} placeholder="Votos mínimos" keyboardType="number-pad" />
+        <TextInput className="min-w-[100px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Nota MAL mínima" value={scoreFilter} onChangeText={v=>{setPage(1);setScoreFilter(v);}} placeholder="Nota MAL mín." keyboardType="decimal-pad" />
+        <TextInput className="min-w-[110px] flex-1 rounded-control bg-card text-foreground p-item" accessibilityLabel="Votantes MAL mínimos" value={votesFilter} onChangeText={v=>{setPage(1);setVotesFilter(v);}} placeholder="Votantes mín." keyboardType="number-pad" />
       </View>
       <Text className="text-[13px] text-muted-foreground">Género</Text>
       <View className="flex-row flex-wrap gap-stack">
@@ -157,7 +157,7 @@ export default function CatalogScreen(){
         <View className="flex-1 justify-center gap-inline">
           <Text className="font-bold text-[16px]">{w.romaji??w.title} ›</Text>
           {w.romaji&&w.title!==w.romaji?<Text>{w.title}</Text>:null}
-          <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4)??w.year,w.episodes&&w.episodes+" ep.",w.score!=null&&"★ "+w.score+" ("+w.source+")",w.votes!=null&&w.votes.toLocaleString("es-CL")+" votos",w.popularity!=null&&w.popularity.toLocaleString("es-CL")+" seguidores"].filter(Boolean).join(" · ")}</Text>
+          <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4)??w.year,w.episodes&&w.episodes+" ep.",w.score!=null&&"★ "+w.score+" ("+w.source+")",w.votes!=null&&w.votes.toLocaleString("es-CL")+" votos",!(w.score&&w.score>0)&&w.popularity!=null&&"Hype inicial: "+w.popularity.toLocaleString("es-CL")+" seguidores"].filter(Boolean).join(" · ")}</Text>
           {w.nextAiring?<AiringCountdown {...w.nextAiring} compact/>:null}
         </View>
       </Pressable>}

@@ -580,3 +580,27 @@ Alcance: estabilidad de la fase 1. Fase 2 **no se tocó**. Código en `expo/lib/
 ### 27-12-2026 — Capacidad gratuita y calidad del asistente (prioridad autorizada)
 - [Pend] Sustituir techo fijo Cloudflare de 40 por reservas conservadoras de neuronas por modelo, usando tarifas oficiales vigentes, límites de entrada/salida, contabilización atómica y reconciliación de uso cuando esté disponible. Mantener plan gratuito, margen de seguridad, cierre ante costes desconocidos y compatibilidad del protocolo; comprobar consumo externo y reinicio. OpenRouter conserva precio cero y cuota real. No elevar contador sin protección ni afirmar capacidad garantizada.
 - [Pend] Coordinador por tarea y dificultad: fuentes verificables por adaptación, memoria personal local con consentimiento, selección por evaluación real de exactitud, español, razonamiento, latencia y consumo. No aceptar JSON válido como garantía de calidad. Validar evidencia y abstenerse ante hechos no comprobados; segunda opinión selectiva dentro de presupuesto. Modo automático y análisis profundo, pruebas de regresión con casos reales (incluido Dragon Ball Super: Beerus), métricas por modelo sin guardar consultas privadas. No permitir escrituras autónomas ni introducir costes. Validar CI y despliegue antes de anunciar cambios activos.
+
+## Quinta intervención Lovable — 2026-12-27 (cambios pequeños de Fase 2, presupuesto 6,8 créditos)
+
+Sin rediseño ni diagnósticos masivos. Porcentajes sin cambios (Fase 2 sigue en 71 %): son ajustes sobre funciones ya existentes y nada está validado en Android.
+
+### Revisado y ya implementado (no se tocó)
+- Sinopsis en español con traducción guardada (`TranslatedText` en serie, ficha de catálogo, ficha ampliada y biografías; Google ML Kit + caché permanente).
+- Enlaces TV/Full: solo se rotulan «TV»/«Full» cuando la fuente (AnimeThemes) entrega enlace; si no, el botón dice «Buscar TV/Full» y abre una búsqueda, no un enlace inventado.
+- Filtro por votantes reales de MAL en SQL antes de paginar; orden por votantes, seguidores, nota, fecha y A–Z; sin ponderación bayesiana.
+- Obras relacionadas navegables desde serie y ficha, sin agregarse solas; «Añadir al calendario/banca» queda como decisión posterior.
+
+### Implementado [C][P]
+- **Canciones:** `Theme.original` (src y expo). `parseTheme` separa «Título romanizado (日本語)» cuando MAL trae ambos; `combineTracks` conserva el original japonés y prefiere artista romanizado al fusionar fuentes. La serie muestra «Original: …» bajo el título romanizado. Sin romanización generada.
+- **Filtro de nota:** la nota mínima usa **solo la nota original de MyAnimeList** (SQL y lista visible); las obras con nota de otra fuente no pasan ese filtro. Etiquetas «Nota MAL mín.» y «Votantes mín.». Los dos filtros siguen siendo independientes y combinables.
+- **Hype inicial:** en la lista del catálogo los seguidores MAL solo aparecen como «Hype inicial» cuando la obra no tiene nota.
+- **Relacionadas:** al abrir una ficha desde una relación se indica «Secuela/Precuela… de «X»» y que es solo consulta sin cambios en el calendario.
+
+### Pruebas (entorno Lovable; ninguna en Android)
+- `bun test` (expo) 57/57 (1 nueva de canciones), `tests/catalog-local.cjs` PASS (expectativa actualizada: la obra con nota AniList queda fuera del filtro de nota MAL), vitest 45/45, `tsgo --noEmit` limpio.
+
+### Pendiente real
+- APK nuevo para ver estos cambios en el teléfono. Canciones ya guardadas sin original no lo muestran hasta que se vuelva a consultar la fuente.
+- Sinopsis/descripciones de episodios y artista original japonés como complemento: sin revisar en esta intervención.
+- PR #16 sigue sin integrar; incidencias #11–#15 sin validar en Android.

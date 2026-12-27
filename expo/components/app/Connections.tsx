@@ -65,7 +65,7 @@ export function Connections({s,ani}:{s:Series;ani?:number|null}) {
     {ani || s.malId ? <Action label={busy?"Consultando…":"Consultar obras relacionadas"} tap={()=>void load()}/> : null}
     {message ? <Note>{message}</Note>:null}
     {rows.map(r=><Action key={workKey(r.work)+"|"+r.relation} label={relationLabel(r.relation)+" · "+r.work.title+" ›"}
-      tap={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(r.work),title:r.work.title}})}/>)}
+      tap={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(r.work),title:r.work.title,relation:r.relation,from:s.title}})}/>)}
   </Box>;
 }
 

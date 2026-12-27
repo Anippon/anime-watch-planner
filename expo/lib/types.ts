@@ -6,6 +6,8 @@ export interface Theme {
   sources?: Record<string, number>;
   kind: string;
   title: string;
+  /** Título en escritura japonesa tal como lo entrega la fuente; el título principal va romanizado. */
+  original?: string | null;
   artist: string;
   season: string | null;
   tvUrl: string | null;

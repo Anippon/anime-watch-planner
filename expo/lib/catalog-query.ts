@@ -47,7 +47,8 @@ export function localCatalogQuery(q:LocalQuery, revision?:string, size=20) {
   const season=`COALESCE(NULLIF(NULLIF(UPPER(${metric("season")}), 'UNDEFINED'),''), CASE WHEN ${month} BETWEEN 1 AND 3 THEN 'WINTER' WHEN ${month} BETWEEN 4 AND 6 THEN 'SPRING' WHEN ${month} BETWEEN 7 AND 9 THEN 'SUMMER' WHEN ${month} BETWEEN 10 AND 12 THEN 'FALL' END)`;
   if(q.year&&/^\d{4}$/.test(q.year)){criteria.push(year+"=?");params.push(Number(q.year));}
   if(q.season&&q.season!=="all"){criteria.push(season+"=?");params.push(q.season.toUpperCase());}
-  if(Number(q.minScore)>0){criteria.push(`CAST(${metric("score")} AS REAL)>=?`);params.push(Number(q.minScore));}
+  // Nota mínima: solo la nota original de MyAnimeList, sin ponderar ni mezclar con otras fuentes.
+  if(Number(q.minScore)>0){criteria.push(`${metric("source")}='MyAnimeList' AND CAST(${metric("score")} AS REAL)>=?`);params.push(Number(q.minScore));}
   if(Number(q.minVotes)>0){criteria.push(`CAST(${metric("votes")} AS INTEGER)>=?`);params.push(Number(q.minVotes));}
   const genre=genreOf(q.genre);
   if(genre){criteria.push(`EXISTS (SELECT 1 FROM json_each(payload,'$.genres') WHERE lower(value) IN (${genre.tags.map(()=>"?").join(",")}))`);params.push(...genre.tags);}
