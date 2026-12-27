@@ -12,7 +12,7 @@ Leyenda de estados usada desde esta intervención: **[Pend]** pendiente · **[Pa
 | 1 — Infraestructura | `██████████████████░░` **90%** | SQLite, coordinador con API oficial MAL (vía servidor) → AniList → Kitsu → Jikan solo respaldo, red real, precarga de fichas, diagnóstico por obra con estados y elección manual de ficha, informe GitHub con temporada/pantalla/fuente/detecciones/estado, respaldo, tarea en segundo plano | Revisar e integrar PR #16; validar en Android (APK nuevo) la reparación por nombres alternativos, la portada de otra fuente y la causa de cada fallo; elegir a mano las obras ambiguas; medir rendimiento; pruebas UI nativas; continuidad de distribución, firma y verificación Android |
 | 2 — Catálogo y fichas | `██████████████░░░░░░` **71%** | Lo anterior + filtros «En mi lista / Por descubrir / Solo sin nota» en SQL, galería con imágenes de la ficha oficial MAL, canciones y relaciones desde la API oficial, abrir ficha por ID o enlace | Validación Android, filtro por plataforma (sin fuente), imágenes de personaje por temporada (sin fuente), galería histórica con autoría (sin fuente), widget (bloqueado) |
 | 3 — Idioma e identificación | `███████████░░░░░░░░░` **55%** | Traductor local Google ML Kit como principal (sin red, sin cuota) con MyMemory como respaldo opcional; guardado verificado y permanente de traducciones (SQLite + almacenamiento de respaldo); cola persistente, cancelable y reanudable de la biblioteca; gestión de modelos en/es/ja; biografías de personajes y artistas traducibles; rōmaji por defecto; búsqueda por variantes e ID | **Validación Android parcial [A]**: APK instalado y traducción Google visible en Frieren; verificar descarga de modelos por Wi-Fi, traducción offline, persistencia y calidad ja→es; sinopsis de episodios solo al abrirlos; rōmaji de artistas/seiyuus; español oficial (sin fuente gratuita) |
-| 4 — Multimedia | `██████░░░░░░░░░░░░░░` **30%** | Enlaces y canciones parcialmente disponibles | Versiones exactas TV/Full, reproducción y enlaces verificados |
+| 4 — Multimedia | `██████░░░░░░░░░░░░░░` **30%** | Enlaces y canciones parcialmente disponibles; esquema de evidencia territorial [C][P], sin datos regionales reales | Versiones exactas TV/Full, reproducción y confirmar licencias y disponibilidad con fuentes separadas |
 | 5 — Perfiles y redes | `███░░░░░░░░░░░░░░░░░` **15%** | Avance estimado previo; cobertura no auditada | Perfiles independientes, cuentas oficiales, noticias, lector nativo y navegador con bloqueo publicitario |
 | 6 — IA integrada | `███░░░░░░░░░░░░░░░░░` **15%** | [C][P] Worker Free, 4 modelos, clave privada, actualización de servidor desde GitHub verificada; interfaz móvil, 22 pruebas y typecheck Expo nativo/web aprobados | Inferencia real autenticada, Android, visión, fuentes, acciones, memoria completa y OTA |
 
@@ -73,6 +73,7 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 |---|---|
 | Canciones y enlaces existentes | 🟡 Parcial; pendiente de auditoría |
 | TV/Full, MV y reproductor | ⚪ Pendiente de auditoría |
+| Estructura de evidencia de licencias territoriales | 🟡 [C][P] Registros por servicio, variante, alcance, exclusiones y referencia fechada; sin claims reales cargados |
 | Enlaces exactos y streaming Chile | ⚪ Pendiente de auditoría |
 | Correcciones manuales y sincronización MAL | ⚪ Pendiente |
 
@@ -164,6 +165,7 @@ Actualizar también este desglose al cambiar el estado de cualquier bloque; aña
 - Canciones solo en su sección, sin duplicados; OP/ED TV y Full, MV, trailers. Reproductor YouTube oficial integrado con fallback externo si restringido; no descargar vídeos.
 - Enlaces exactos verificados a canción y versión en YouTube, YouTube Music, Apple Music, Spotify, YMusic si admite intent Android, TIDAL/Deezer cuando disponibles. Preferencia de app, abrir app instalada si compatible; búsqueda como fallback explícitamente etiquetado, no confundir con enlace directo. Fruits Basket es referencia de enlaces directos funcionales.
 - Revisar diariamente enlaces de streaming de Chile, incluso obras ya disponibles con botón Buscar; revalidar al estreno, guardar deep link confirmado, distinguir Abrir serie, Buscar y Próximamente; no inventar enlaces ni confundir licencia con disponibilidad.
+- Estructura local para claims de licencia con referencia, por servicio y variante, con territorios Chile/LATAM/Sudamérica/Américas/global y exclusiones por territorio o código de país. La normalización exige alcance, HTTPS y fecha para conservar un claim; si falta evidencia lo deja desconocido. No contiene disponibilidad real ni verifica el contenido de la fuente.
 
 - Corrección manual de enlaces de streaming por obra/plataforma: validar URL, guardar prioridad manual persistente sobre actualización automática, permitir restablecer enlace automático; incluir en respaldo.
 
@@ -626,3 +628,9 @@ Porcentajes sin cambios. Nada validado en Android.
 - Vincular obras y episodios por identidad verificable, evitar duplicados, guardar progreso local y actualizar calendario. No marcar visto solo por abrir un enlace o detener la reproducción. Si no hay evidencia suficiente, ofrecer confirmación manual y permitir corregir/deshacer.
 - Permisos explícitos, credenciales de emparejamiento protegidas, opción de desconectar y desactivar seguimiento; no pedir contraseñas de streaming. Evaluar sincronización opcional con MAL/Trakt/SIMKL sin asumir que detectan servicios comerciales.
 - Alcance futuro, no implementado ni validado; no modificar prioridades actuales ni porcentajes de avance.
+
+## 27-12-2026 — Estructura de evidencia territorial de licencias
+- [C][P] Añadido un esquema por serie para claim, servicio, variante, alcance, exclusiones, URL fuente y fecha de consulta. La normalización se aplica al estado web, móvil y respaldo importado; la reconciliación offline y la exportación conservan los registros.
+- La ausencia de una referencia HTTPS fechada y un territorio reduce el claim a `unknown`. No se añadió ninguna fuente ni dato de licencia real; las fixtures usan únicamente el dominio reservado `.invalid`. El esquema no incluye ni deduce disponibilidad.
+- Pruebas: Vitest 52/52; Bun 61/61; `npx tsc --noEmit` y `cd expo && npm run typecheck` aprobados; copias de lógica alineadas.
+- Límite y siguiente: no hay fuente regional autorizada ni interfaz para capturar claims reales; mantenerlos desconocidos hasta definir la fuente y revisar su contenido. La auditoría de disponibilidad y enlaces sigue pendiente por separado.

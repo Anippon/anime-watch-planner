@@ -22,6 +22,7 @@ import { applySync, needsLink, syncLive, syncMal } from "./sync";
 import { DEFAULT_NOTIFICATION_SETTINGS, DEFAULT_SETTINGS, type Film, type LiveInfo, type MalInfo, type Series, type UserState } from "./types";
 import { writeRating, type RatingCategory, type RatingTarget } from "./ratings";
 import { normalizeCatchUp, pruneCatchUp } from "./catchup";
+import { normalizeTerritorialLicenses } from "./territorial-licenses";
 
 type Status = "loading" | "welcome" | "ready" | "error";
 interface Store {
@@ -63,7 +64,9 @@ function normalize(raw: unknown): UserState {
   const r = (raw ?? {}) as Partial<UserState>;
   return {
     version: 1,
-    series: Array.isArray(r.series) ? r.series : [],
+    series: Array.isArray(r.series) ? r.series.map((s) => s.territorialLicenseEvidence === undefined
+      ? s
+      : { ...s, territorialLicenseEvidence: normalizeTerritorialLicenses(s.territorialLicenseEvidence) }) : [],
     films: Array.isArray(r.films) ? r.films.map(connectFilm) : [],
     watched: r.watched ?? {},
     settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) },
