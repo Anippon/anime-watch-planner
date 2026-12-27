@@ -16,16 +16,47 @@ async function readBounded(req,max=20000) {
   const buf=new Uint8Array(len);let offset=0;for(const chunk of chunks){buf.set(chunk,offset);offset+=chunk.length;}
   return JSON.parse(new TextDecoder().decode(buf));
 }
-// Workers requires a request-scoped fetch with the correct global receiver. Keep
-// timeouts compatible with its runtime, and clear timers after reading the body.
-async function fetchJson(fetcher,url,init,ms){
+// Only these official OpenRouter HTTPS hosts and API routes may receive its key.
+// Never follow implicit redirects, and never forward a key to a login page,
+// another provider, a different resource, or arbitrary query parameters.
+const ROUTER_ORIGINS=new Set(['https://openrouter.ai','https://www.openrouter.ai']);
+const ROUTER_FILTERS=new Map([['min_price','0'],['max_price','0'],['input_modalities','text'],['output_modalities','text']]);
+const ROUTER_MODELS='/api/v1/models';
+const ROUTER_CHAT='/api/v1/chat/completions';
+function routerTarget(target,path){
+  if(!ROUTER_ORIGINS.has(target.origin)||target.username||target.password||target.hash||![path,path+'/'].includes(target.pathname))return false;
+  const seen=new Set();
+  for(const [k,v] of target.searchParams){
+    if(path!==ROUTER_MODELS||seen.has(k)||ROUTER_FILTERS.get(k)!==v)return false;
+    seen.add(k);
+  }
+  return true;
+}
+// Workers needs request-scoped fetch with its global receiver. One deadline
+// covers the whole bounded redirect chain and body read.
+async function fetchJson(fetcher,url,init,ms,routerPath){
   const controller=new AbortController();
   const timer=setTimeout(()=>controller.abort(),ms);
   try{
-    const r=await fetcher(url,{...init,redirect:'error',signal:controller.signal});
+    let target=new URL(url),r;
+    if(routerPath&&!routerTarget(target,routerPath))throw new Error('redirect-refused');
+    for(let hops=0;;hops++){
+      r=await fetcher(target.href,{...init,redirect:routerPath?'manual':'error',signal:controller.signal});
+      if(r.redirected)throw new Error('redirect-refused');
+      if(!routerPath||![301,302,303,307,308].includes(r.status))break;
+      // GET catalogue: at most two hops. Inference POST: only redirects that
+      // preserve method and body. Pricing is still checked locally on every call.
+      if(hops>=2||(routerPath===ROUTER_CHAT&&![307,308].includes(r.status)))throw new Error('redirect-refused');
+      const location=r.headers.get('Location');
+      if(!location)throw new Error('redirect-refused');
+      let next;try{next=new URL(location,target);}catch{throw new Error('redirect-refused');}
+      if(!routerTarget(next,routerPath))throw new Error('redirect-refused');
+      await r.body?.cancel().catch(()=>{});
+      target=next;
+    }
     if(!r.ok)return {ok:false,status:r.status};
     let data;try{data=await r.json();}catch(e){if(controller.signal.aborted)throw new Error('deadline');throw new Error('invalid-json');}
-    return {ok:true,status:r.status,data};
+    return {ok:true,status:r.status,data,origin:target.origin};
   }catch(e){if(controller.signal.aborted)throw new Error('deadline');throw e;}
   finally{clearTimeout(timer);}
 }
@@ -39,12 +70,12 @@ function safeFetchError(e){
   return e?.name==='TypeError'?'network-type-error':'network-error';
 }
 async function catalogue(env,fetcher) {
-  let remote=[],openrouterStatus=env.OPENROUTER_API_KEY?'unavailable':'not-configured';
+  let remote=[],routerOrigin='https://openrouter.ai',openrouterStatus=env.OPENROUTER_API_KEY?'unavailable':'not-configured';
   let openrouterDiagnostic=env.OPENROUTER_API_KEY?'catalogue-unreachable':'not-configured';
   if(env.OPENROUTER_API_KEY) try {
-    // Authenticate catalogue discovery, not just inference. Never follow redirects with the key.
-    const r=await fetchJson(fetcher,'https://openrouter.ai/api/v1/models?min_price=0&max_price=0&input_modalities=text&output_modalities=text',{headers:{Authorization:`Bearer ${env.OPENROUTER_API_KEY}`}},8000);
-    if(r.ok){const d=r.data;if(Array.isArray(d?.data)){remote=d.data;openrouterStatus='catalogue-received';openrouterDiagnostic='catalogue-received';}else openrouterDiagnostic='invalid-catalogue';}
+    // Authenticate catalogue discovery; only the pinned official API may receive the key.
+    const r=await fetchJson(fetcher,'https://openrouter.ai/api/v1/models?min_price=0&max_price=0&input_modalities=text&output_modalities=text',{headers:{Authorization:`Bearer ${env.OPENROUTER_API_KEY}`}},8000,ROUTER_MODELS);
+    if(r.ok){const d=r.data;if(Array.isArray(d?.data)){remote=d.data;routerOrigin=r.origin;openrouterStatus='catalogue-received';openrouterDiagnostic='catalogue-received';}else openrouterDiagnostic='invalid-catalogue';}
     else openrouterDiagnostic=`http-${r.status}`;
   }catch(e){openrouterDiagnostic=safeFetchError(e);/* fail closed: no stale pricing */}
   const models=buildCatalog(env,remote);
@@ -52,7 +83,7 @@ async function catalogue(env,fetcher) {
   if(openrouterStatus==='catalogue-received'&&!openrouterCount)openrouterDiagnostic='no-eligible-free-models';
   // Metadata only, never vendor response bodies, URLs, prompts or secrets.
   if(env.OPENROUTER_API_KEY)console.log('OpenRouter catalogue:',openrouterDiagnostic,'entries:',remote.length,'eligible:',openrouterCount);
-  return {models,openrouterStatus,openrouterDiagnostic};
+  return {models,openrouterStatus,openrouterDiagnostic,routerOrigin};
 }
 // One bounded, keyless lookup by exact ID. Do not use name search or infer other seasons.
 async function anilistEvidence(input,fetcher) {
@@ -69,14 +100,15 @@ async function anilistEvidence(input,fetcher) {
     return {status:"checked",rows:[{source:`AniList ${m.id} · datos actuales`,text:identity.slice(0,900)},{source:`AniList ${m.id} · reparto parcial`,text:(cast+". Lista parcial; no verifica que el retrato corresponda a esta temporada.").slice(0,900)}]};
   }catch{return {rows:[],status:"unavailable"};}
 }
-async function invoke(model,input,env,fetcher) {
+async function invoke(model,input,env,fetcher,routerOrigin) {
   if(model.provider==='cloudflare') {
     const {messages,max_tokens,stream}=requestBody(model,input);
     const data=await env.AI.run(model.id,{messages,max_tokens,stream,...(model.id==="@cf/qwen/qwen3.8-27b"?{reasoning_effort:"low"}:{})});
     return parseProposal(data?.response??data?.choices?.[0]?.message?.content,input.evidence.length);
   }
   const key=model.provider==='openrouter'?env.OPENROUTER_API_KEY:env[DIRECT[model.provider]?.key];
-  const response=await fetchJson(fetcher,providerEndpoint(model.provider),{method:'POST',headers:{'Authorization':`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify(requestBody(model,input))},18000);
+  const isRouter=model.provider==='openrouter';
+  const response=await fetchJson(fetcher,isRouter?routerOrigin+ROUTER_CHAT:providerEndpoint(model.provider),{method:'POST',headers:{'Authorization':`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify(requestBody(model,input))},18000,isRouter?ROUTER_CHAT:undefined);
   if(!response.ok) throw new Error(`HTTP_${response.status}`);
   const data=response.data;
   return parseProposal(data?.choices?.[0]?.message?.content,input.evidence.length);
@@ -106,14 +138,14 @@ export function createHandler(fetcher=(url,init)=>globalThis.fetch(url,init)) {
     if(!await authorized(req,env))return error('UNAUTHORIZED',401);
     const modern=req.headers.get('X-Agent-Quota-Protocol')==='2';
     if(path==='/v1/config'&&req.method==='GET'){
-      const cat=await catalogue(env,fetcher);
+      const {routerOrigin:_internal,...cat}=await catalogue(env,fetcher);
       const policy=quotaPolicy(env,cat.models,modern);
       return json({version:VERSION,checkedAt:new Date().toISOString(),...cat,dailyLimit:modern?policy.dailyLimit:Math.max(1,policy.dailyLimit),...(modern?{quotaByProvider:policy.byProvider,minuteLimit:policy.minuteLimit}:{}),providers:['openrouter','cloudflare',...Object.keys(DIRECT)],mode:'free-only',automaticWrites:false});
     }
     if(path!=='/v1/review'||req.method!=='POST')return error('NOT_FOUND',404);
     let input;try{input=validateInput(await readBounded(req));}catch{return error('INVALID_INPUT',400);}
     if(!env.QUOTA)return error('QUOTA_NOT_READY',503);
-    const {models}=await catalogue(env,fetcher);
+    const {models,routerOrigin}=await catalogue(env,fetcher);
     let candidates;try{candidates=chooseModels(models,input.preferred,input.task,Infinity);}catch{return error('MODEL_NOT_AVAILABLE',409);}
     if(!candidates.length)return error('NO_FREE_MODELS',503);
     const external=await anilistEvidence(input,fetcher);
@@ -135,7 +167,7 @@ export function createHandler(fetcher=(url,init)=>globalThis.fetch(url,init)) {
         return error('FREE_QUOTA_REACHED',429);
       }
       attempts++;
-      try{const result=await invoke(model,input,env,fetcher);return json({...result,model:{provider:model.provider,id:model.id},remaining:count.remaining,sourceStatus:external.status,evidenceLabels:result.evidenceIndices.map(i=>input.evidence[i].source),checkedAt:new Date().toISOString()});}catch{/* no provider content or secrets in logs; try the next strictly allowed model */}
+      try{const result=await invoke(model,input,env,fetcher,routerOrigin);return json({...result,model:{provider:model.provider,id:model.id},remaining:count.remaining,sourceStatus:external.status,evidenceLabels:result.evidenceIndices.map(i=>input.evidence[i].source),checkedAt:new Date().toISOString()});}catch{/* no provider content or secrets in logs; try the next strictly allowed model */}
     }
     return attempts?error('PROVIDERS_UNAVAILABLE',503):error('FREE_QUOTA_REACHED',429);
   };
