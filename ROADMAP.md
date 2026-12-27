@@ -487,3 +487,8 @@ Alcance: estabilidad de la fase 1. Fase 2 **no se tocó**. Código en `expo/lib/
 - Bloque 2 completo del encargo (fusión de canciones duplicadas, rōmaji de artistas, reparto por temporada, retratos provisionales, spoilers por progreso): **sin iniciar aquí**, a la espera de conocer qué cubre el PR #16.
 - Punto exacto donde continuar: 1) integrar/revisar PR #16; 2) validar este bloque en Android; 3) Bloque 2 sobre lo que el PR deje sin cubrir.
 
+### 27-12-2026 — Infraestructura independiente del agente IA (fase 6)
+- Se incorpora solo `agent/` a main para desplegar en Cloudflare Workers Free mediante GitHub; la integración móvil sigue separada en PR #17 y no cambia el APK actual. PR #16 no debe fusionarse sin resolver sus conflictos.
+- Siete adaptadores: Cloudflare Workers AI (Llama 3.1 8B FP8, Llama 3.3 70B FP8, activación explícita en plan Free), OpenRouter (catálogo gratis dinámico), Gemini, Groq, Cerebras, NVIDIA, SambaNova (claves y confirmaciones individuales pendientes).
+- Servicio protegido por secreto de vinculación, cuotas globales, sin escritura automática de fichas. 16 pruebas unitarias simuladas; despliegue remoto, credenciales, inferencia real y compilación móvil pendientes de validar. Las fases anteriores, MAL, Jikan, traducción offline y calendario no se modifican.
+- Próximo: confirmar Worker desplegado y habilitar su binding gratuito, vincular app tras compilación y verificar inferencia real. OTA móvil sigue pendiente.

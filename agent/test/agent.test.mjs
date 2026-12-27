@@ -1,0 +1,81 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildCatalog,chooseModels,freeOpenRouter,validateInput,parseProposal,quotaNext,requestBody} from '../src/core.mjs';
+import {createHandler} from '../src/index.mjs';
+const token='a'.repeat(48);
+const free={id:'org/text:free',name:'Text Free',architecture:{input_modalities:['text'],output_modalities:['text']},pricing:{prompt:'0',completion:'0',request:'0'}};
+const groq={FREE_CONFIRMED:'groq',GROQ_API_KEY:'fake-key',FREE_GROQ_MODELS:'model-a,model-b'};
+const input={task:'audit',title:'Steins;Gate 0',adaptation:'2018 TV',ids:{mal:30484,anilist:21127},text:'Revisa la identidad',evidence:[{source:'local',text:'Steins;Gate 0'}]};
+const request=(body=input,path='/v1/review',auth=token)=>new Request('https://test.workers.dev'+path,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${auth}`,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});
+const env=(extra={})=>({AGENT_ACCESS_TOKEN:token,OPENROUTER_API_KEY:'fake-or',...groq,...extra});
+const quota=(allowed=true)=>({idFromName:x=>x,get:()=>({fetch:async()=>Response.json({allowed,remaining:39})})});
+const good=()=>Response.json({choices:[{message:{content:JSON.stringify({reply:'Propuesta',uncertainty:'Verificar',evidenceIndices:[0]})}}]});
+const anilist=()=>Response.json({data:{Media:{id:21127,idMal:30484,title:{romaji:'Steins;Gate 0'},format:'TV',status:'FINISHED',episodes:23,seasonYear:2018,characters:{edges:[{role:'MAIN',node:{id:1,name:{full:'Mayuri'}}}]}}}});
+test('rejects paid routers, image-only and any nonzero cost',()=>{
+  assert.equal(freeOpenRouter(free),true);
+  for(const m of [{...free,id:'openrouter/auto'},{...free,pricing:{prompt:'0',completion:'0.0001'}},{...free,pricing:{prompt:'0',completion:'0',request:'1'}},{...free,pricing:{prompt:'0'}},{...free,architecture:{input_modalities:['text'],output_modalities:['image']}}])assert.equal(freeOpenRouter(m),false);
+});
+test('direct provider requires both opt-in and explicit models + key',()=>{
+  assert.equal(buildCatalog({GROQ_API_KEY:'key',FREE_GROQ_MODELS:'a'}).length,0);
+  assert.equal(buildCatalog({FREE_CONFIRMED:'groq',FREE_GROQ_MODELS:'a'}).length,0);
+  assert.equal(buildCatalog(groq).length,2);
+});
+test('fallback prioritizes another provider and never uses unknown preference',()=>{
+  const cat=buildCatalog(env(),[free]);assert.deepEqual(chooseModels(cat).map(m=>m.provider),['openrouter','groq','groq']);assert.throws(()=>chooseModels(cat,'paid/model'));
+  assert.equal(requestBody(cat[0],validateInput(input)).provider.max_price.prompt,0);
+});
+test('audit requires exact ID and adaptation; unsupported tasks blocked',()=>{
+  assert.throws(()=>validateInput({...input,ids:{}}));assert.throws(()=>validateInput({...input,adaptation:''}));assert.throws(()=>validateInput({...input,ids:{mal:-1}}));assert.throws(()=>validateInput({...input,task:'write'}));
+});
+test('proposal rejects invalid JSON/indices and ignores write commands',()=>{
+  assert.throws(()=>parseProposal('{"reply":"ok","uncertainty":"","evidenceIndices":[3]}',2));
+  const safe=parseProposal('{"reply":"ok","uncertainty":"?","evidenceIndices":[0],"write":true}',1);assert.equal(safe.status,'proposal');assert.equal(safe.write,undefined);
+});
+test('daily and minute limits persist and reset independently',()=>{
+  const a=quotaNext(null,0,2,1);assert.equal(a.remaining,1);assert.equal(quotaNext(a.state,1,2,1).allowed,false);
+  const b=quotaNext(a.state,60001,2,1);assert.equal(b.allowed,true);assert.equal(quotaNext(b.state,120001,2,1).allowed,false);assert.equal(quotaNext(b.state,86400000,2,1).remaining,1);
+});
+test('unauthorized never calls any vendor',async()=>{
+  const h=createHandler(()=>{throw Error('unexpected fetch')});assert.equal((await h(request(null,'/v1/config','wrong'),env())).status,401);
+});
+test('dynamic catalogue skips paid entries; does not expose credentials',async()=>{
+  const h=createHandler(async()=>Response.json({data:[free,{...free,id:'org/paid'}]}));const res=await h(request(null,'/v1/config'),env());const data=await res.json();assert.equal(data.models.length,3);assert.equal(JSON.stringify(data).includes('fake-'),false);
+});
+test('quota exhaustion refuses inference',async()=>{
+  let calls=0;const h=createHandler(async url=>String(url).includes('/models')?Response.json({data:[free]}):String(url).includes('anilist')?anilist():(calls++,good()));const r=await h(request(),env({QUOTA:quota(false)}));assert.equal(r.status,429);assert.equal(calls,0);
+});
+test('mismatched cross IDs refuse inference',async()=>{
+  let calls=0;const h=createHandler(async url=>String(url).includes('/models')?Response.json({data:[free]}):String(url).includes('anilist')?Response.json({data:{Media:{id:21127,idMal:9253}}}):(calls++,good()));const r=await h(request(),env({QUOTA:quota()}));assert.equal(r.status,409);assert.equal(calls,0);
+});
+test('tries Groq on OpenRouter failure; returns source and not automatic changes',async()=>{
+  const calls=[];const h=createHandler(async (url,init)=>{if(String(url).includes('/models'))return Response.json({data:[free]});if(String(url).includes('anilist'))return anilist();calls.push([url,JSON.parse(init.body)]);return String(url).includes('openrouter')?new Response('',{status:429}):good();});const r=await h(request(),env({QUOTA:quota()}));const data=await r.json();assert.equal(r.status,200);assert.equal(data.model.provider,'groq');assert.equal(data.status,'proposal');assert.equal(data.sourceStatus,'checked');assert.match(data.evidenceLabels[0],/AniList 21127/);assert.equal(calls.length,2);assert.equal(calls[0][1].model,free.id);assert.equal(calls[1][1].model,'model-a');
+});
+test('fails closed when catalogue lookup unavailable and no direct free tier',async()=>{
+  const h=createHandler(async()=>new Response('',{status:503}));const r=await h(request(),env({FREE_CONFIRMED:'',QUOTA:quota()}));assert.equal(r.status,503);assert.equal((await r.json()).error,'NO_FREE_MODELS');
+});
+test('quota binding absent never invokes calls',async()=>{
+  const h=createHandler(()=>{throw Error('unexpected fetch')});const r=await h(request(),env());assert.equal(r.status,503);assert.equal((await r.json()).error,'QUOTA_NOT_READY');
+});
+test('oversized input rejected before remote requests',async()=>{
+  const h=createHandler(()=>{throw Error('unexpected fetch')});const r=await h(request({...input,text:'x'.repeat(25000)}),env({QUOTA:quota()}));assert.equal(r.status,400);
+});
+
+test('Workers AI requires its binding and positive free-tier confirmation; allowlist only',()=>{
+  const binding={run:()=>{}};
+  assert.equal(buildCatalog({AI:binding}).length,0);
+  assert.equal(buildCatalog({CLOUDFLARE_AI_FREE_CONFIRMED:'true'}).length,0);
+  const models=buildCatalog({AI:binding,CLOUDFLARE_AI_FREE_CONFIRMED:'true',FREE_CLOUDFLARE_MODELS:'@cf/paid/model'});
+  assert.equal(models.length,2);assert(models.every(m=>m.provider==='cloudflare'&&m.id.startsWith('@cf/meta/llama-')));
+});
+test('Workers AI can work without external vendor keys; quota protects it',async()=>{
+  let calls=0;
+  const h=createHandler(()=>{throw Error('unexpected external fetch')});
+  const nativeEnv={AGENT_ACCESS_TOKEN:token,CLOUDFLARE_AI_FREE_CONFIRMED:'true',AI:{run:async(id,body)=>{
+    calls++;assert.equal(id,'@cf/meta/llama-3.1-8b-instruct-fp8-fast');assert.equal(body.stream,false);
+    return {response:JSON.stringify({reply:'Hola',uncertainty:'',evidenceIndices:[]})};
+  }},QUOTA:quota(false)};
+  const body={task:'translate',title:'Test',text:'Hello'};
+  assert.equal((await h(request(body),nativeEnv)).status,429);assert.equal(calls,0);
+  const r=await h(request(body),{...nativeEnv,QUOTA:quota()});
+  assert.equal(r.status,200);assert.equal((await r.json()).reply,'Hola');assert.equal(calls,1);
+});
