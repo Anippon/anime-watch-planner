@@ -21,6 +21,7 @@ export FAKE_SIGNER_FAIL=0
 export FAKE_SIGNER_NO_DIGEST=0
 export FAKE_SIGNER_BULK=0
 export FAKE_CERT_DIGEST="$valid_certificate_digest"
+export FAKE_PUBLIC_KEY_DIGEST="$(printf '%064d' 1)"
 export FAKE_SIGNER_FORMAT=standard
 
 printf 'fake debug APK fixture\n' > "$apk"
@@ -90,6 +91,55 @@ else
     wrong-label)
       printf 'Signer #1 certificate SHA-256 fingerprint: %s\n' "$FAKE_CERT_DIGEST"
       ;;
+    versioned-v3)
+      printf 'Verifies\nNumber of signers: 1\n'
+      printf 'V3.0 Signer: certificate SHA-256 digest: %s\n' "$FAKE_CERT_DIGEST"
+      printf 'V3.0 Signer: public key SHA-256 digest: %s\n' "$FAKE_PUBLIC_KEY_DIGEST"
+      ;;
+    versioned-multischeme-same)
+      printf 'Verifies\nNumber of signers: 1\n'
+      printf 'V2.0 Signer: certificate SHA-256 digest: %s\n' "$FAKE_CERT_DIGEST"
+      printf 'V2.0 Signer: public key SHA-256 digest: %s\n' "$FAKE_PUBLIC_KEY_DIGEST"
+      printf 'V3.0 Signer: certificate SHA-256 digest: %s\n' "$FAKE_CERT_DIGEST"
+      printf 'V3.0 Signer: public key SHA-256 digest: %s\n' "$FAKE_PUBLIC_KEY_DIGEST"
+      ;;
+    versioned-public-only)
+      printf 'Verifies\nNumber of signers: 1\n'
+      printf 'V3.0 Signer: public key SHA-256 digest: %s\n' "$FAKE_PUBLIC_KEY_DIGEST"
+      ;;
+    versioned-two-signers)
+      printf 'Verifies\nNumber of signers: 2\n'
+      printf 'V3.0 Signer: certificate SHA-256 digest: %s\n' "$FAKE_CERT_DIGEST"
+      printf 'V3.0 Signer: public key SHA-256 digest: %s\n' "$FAKE_PUBLIC_KEY_DIGEST"
+      ;;
+    versioned-no-count)
+      printf 'Verifies\n'
+      printf 'V3.0 Signer: certificate SHA-256 digest: %s\n' "$FAKE_CERT_DIGEST"
+      ;;
+    versioned-duplicate-count)
+      printf 'Verifies\nNumber of signers: 1\nNumber of signers: 1\n'
+      printf 'V3.0 Signer: certificate SHA-256 digest: %s\n' "$FAKE_CERT_DIGEST"
+      ;;
+    versioned-conflicting-certs)
+      printf 'Verifies\nNumber of signers: 1\n'
+      printf 'V2.0 Signer: certificate SHA-256 digest: %s\n' "$FAKE_CERT_DIGEST"
+      printf 'V3.0 Signer: certificate SHA-256 digest: %064d\n' 2
+      ;;
+    versioned-malformed)
+      printf 'Verifies\nNumber of signers: 1\n'
+      printf 'V3.0 Signer: certificate SHA-256 digest: malformed\n'
+      printf 'V3.0 Signer: public key SHA-256 digest: %s\n' "$FAKE_PUBLIC_KEY_DIGEST"
+      ;;
+    versioned-empty)
+      printf 'Verifies\nNumber of signers: 1\n'
+      printf 'V2.0 Signer: certificate SHA-256 digest: %s\n' "$FAKE_CERT_DIGEST"
+      printf 'V3.0 Signer: certificate SHA-256 digest:\n'
+      ;;
+    mixed-versioned-legacy)
+      printf 'Verifies\nNumber of signers: 1\n'
+      printf 'V3.0 Signer: certificate SHA-256 digest: %s\n' "$FAKE_CERT_DIGEST"
+      printf 'Signer #1 certificate SHA-256 digest: %s\n' "$FAKE_CERT_DIGEST"
+      ;;
     *)
       printf 'unsupported fake signer output format\n' >&2
       exit 65
@@ -149,6 +199,30 @@ FAKE_SIGNER_FORMAT=whitespace-label \
   exit 1
 }
 printf 'PASS: whitespace and label variation normalizes without changing the digest.\n'
+
+observed_real_certificate_digest="7830da355bdb5e0528fb022447024f20f6dbab27b7cf0893cabea85c48207367"
+observed_fixture_public_key_digest="$(printf '%064d' 1)"
+FAKE_SIGNER_FORMAT=versioned-v3
+FAKE_CERT_DIGEST="$observed_real_certificate_digest"
+FAKE_PUBLIC_KEY_DIGEST="$observed_fixture_public_key_digest"
+pr24_verify_debug_apk "$apk" "$expected_package" "$fake_aapt2" "$fake_apksigner"
+[[ "$PR24_CERT_SHA256" == "$observed_real_certificate_digest" ]] || {
+  printf 'FAIL: V3.0 fixture did not select the certificate digest.\n' >&2
+  exit 1
+}
+[[ "$PR24_CERT_SHA256" != "$observed_fixture_public_key_digest" ]] || {
+  printf 'FAIL: V3.0 fixture incorrectly selected the public-key digest.\n' >&2
+  exit 1
+}
+printf 'PASS: exact V3.0 output selects certificate digest, not public-key digest.\n'
+
+FAKE_SIGNER_FORMAT=versioned-multischeme-same
+pr24_verify_debug_apk "$apk" "$expected_package" "$fake_aapt2" "$fake_apksigner"
+[[ "$PR24_CERT_SHA256" == "$observed_real_certificate_digest" ]] || {
+  printf 'FAIL: repeated identical certificate digest across schemes was not preserved.\n' >&2
+  exit 1
+}
+printf 'PASS: repeated matching V2/V3 certificate digests resolve to one unique fingerprint.\n'
 
 expect_failure() {
   local case_name="$1"
@@ -236,6 +310,47 @@ grep -Fq 'certificate SHA-256 fingerprint:' "$temp_dir/failure.log" || {
   printf 'FAIL: unrecognized-label diagnostics omitted captured apksigner output.\n' >&2
   exit 1
 }
+
+FAKE_CERT_DIGEST="$observed_real_certificate_digest"
+FAKE_PUBLIC_KEY_DIGEST="$observed_fixture_public_key_digest"
+FAKE_SIGNER_FORMAT=versioned-two-signers
+expect_failure "versioned output with multiple real signers" "certificate-digest" \
+  pr24_verify_debug_apk "$apk" "$expected_package" "$fake_aapt2" "$fake_apksigner"
+
+FAKE_SIGNER_FORMAT=versioned-no-count
+expect_failure "versioned output without signer count" "certificate-digest" \
+  pr24_verify_debug_apk "$apk" "$expected_package" "$fake_aapt2" "$fake_apksigner"
+
+FAKE_SIGNER_FORMAT=versioned-duplicate-count
+expect_failure "duplicate versioned signer counts" "certificate-digest" \
+  pr24_verify_debug_apk "$apk" "$expected_package" "$fake_aapt2" "$fake_apksigner"
+
+FAKE_SIGNER_FORMAT=versioned-public-only
+expect_failure "public-key digest without certificate digest" "certificate-digest" \
+  pr24_verify_debug_apk "$apk" "$expected_package" "$fake_aapt2" "$fake_apksigner"
+grep -Fq 'public key SHA-256 digest:' "$temp_dir/failure.log" || {
+  printf 'FAIL: public-key-only diagnostics omitted the captured public digest.\n' >&2
+  exit 1
+}
+
+FAKE_SIGNER_FORMAT=versioned-conflicting-certs
+expect_failure "conflicting versioned certificate fingerprints" "certificate-digest" \
+  pr24_verify_debug_apk "$apk" "$expected_package" "$fake_aapt2" "$fake_apksigner"
+
+FAKE_SIGNER_FORMAT=versioned-malformed
+expect_failure "malformed versioned certificate fingerprint" "certificate-digest" \
+  pr24_verify_debug_apk "$apk" "$expected_package" "$fake_aapt2" "$fake_apksigner"
+
+FAKE_SIGNER_FORMAT=versioned-empty
+expect_failure "empty versioned certificate fingerprint" "certificate-digest" \
+  pr24_verify_debug_apk "$apk" "$expected_package" "$fake_aapt2" "$fake_apksigner"
+
+FAKE_SIGNER_FORMAT=mixed-versioned-legacy
+expect_failure "mixed versioned and legacy formats" "certificate-digest" \
+  pr24_verify_debug_apk "$apk" "$expected_package" "$fake_aapt2" "$fake_apksigner"
+
+FAKE_CERT_DIGEST="$valid_certificate_digest"
+FAKE_PUBLIC_KEY_DIGEST="$(printf '%064d' 1)"
 FAKE_SIGNER_FORMAT=standard
 
 expect_failure "missing aapt2 executable" "aapt2" \

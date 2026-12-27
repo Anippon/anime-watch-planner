@@ -58,9 +58,19 @@ pr24_verify_debug_apk() {
   local certificate_candidates=0
   local certificate_digest=""
   local candidate_digest=""
+  local candidate_format=""
+  local candidate_format_marker=""
+  local normalized_candidate_digest=""
   local normalized_line=""
   local signer_id=""
   local signer_ids=" "
+  local new_format=0
+  local versioned_signer_lines=0
+  local legacy_format=0
+  local reported_signer_count_lines=0
+  local reported_signer_count=""
+  local versioned_digest_regex='^[[:space:]]*v[0-9]+([.][0-9]+)?[[:space:]]+signer[[:space:]]*:[[:space:]]*certificate[[:space:]]+sha([[:space:]]*-[[:space:]]*|[[:space:]]*)256[[:space:]]+digest[[:space:]]*:[[:space:]]*(.*)$'
+  local legacy_digest_regex='^[[:space:]]*signer[[:space:]]*#[[:space:]]*([0-9]+)[[:space:]]+certificate[[:space:]]+sha([[:space:]]*-[[:space:]]*|[[:space:]]*)256[[:space:]]+digest[[:space:]]*:[[:space:]]*(.*)$'
   local hash_output=""
   local hash_status=0
   local apk_size_output=""
@@ -137,7 +147,19 @@ pr24_verify_debug_apk() {
 
   while IFS= read -r line; do
     normalized_line="${line,,}"
+
+    if [[ "$normalized_line" =~ ^[[:space:]]*number[[:space:]]+of[[:space:]]+signers[[:space:]]*:[[:space:]]*([0-9]+)[[:space:]]*$ ]]; then
+      reported_signer_count_lines=$((reported_signer_count_lines + 1))
+      reported_signer_count="${BASH_REMATCH[1]}"
+    fi
+
+    if [[ "$normalized_line" =~ ^[[:space:]]*v[0-9]+([.][0-9]+)?[[:space:]]+signer[[:space:]]*:[[:space:]]* ]]; then
+      new_format=1
+      versioned_signer_lines=$((versioned_signer_lines + 1))
+    fi
+
     if [[ "$normalized_line" =~ ^[[:space:]]*signer[[:space:]]*#[[:space:]]*([0-9]+)[[:space:]]+certificate([[:space:]]|:) ]]; then
+      legacy_format=1
       signer_id="${BASH_REMATCH[1]}"
       case "$signer_ids" in
         *" $signer_id "*) ;;
@@ -145,31 +167,75 @@ pr24_verify_debug_apk() {
       esac
     fi
 
-    if [[ "$normalized_line" =~ ^[[:space:]]*signer[[:space:]]*#[[:space:]]*([0-9]+)[[:space:]]+certificate[[:space:]]+sha([[:space:]]*-[[:space:]]*|[[:space:]]*)256[[:space:]]+digest[[:space:]]*:[[:space:]]*(.*)$ ]]; then
-      certificate_candidates=$((certificate_candidates + 1))
-      if ((certificate_candidates > 1)); then
-        _pr24_apk_error_output "certificate-digest" "apksigner returned multiple SHA-256 certificate fingerprints; refusing ambiguous signer identity." "$signature_status" "$signature_output"
-        return 1
-      fi
-      signer_id="${BASH_REMATCH[1]}"
+    candidate_digest=""
+    candidate_format=""
+    if [[ "$normalized_line" =~ $versioned_digest_regex ]]; then
+      candidate_format="versioned"
       candidate_digest="${BASH_REMATCH[3]}"
+    elif [[ "$normalized_line" =~ $legacy_digest_regex ]]; then
+      candidate_format="legacy"
+      signer_id="${BASH_REMATCH[1]}"
       if [[ "$signer_id" != "1" ]]; then
         _pr24_apk_error_output "certificate-digest" "Expected signer #1, got signer #$signer_id; refusing ambiguous signer identity." "$signature_status" "$signature_output"
         return 1
       fi
-      if ! certificate_digest="$(_pr24_normalize_certificate_sha256 "$candidate_digest")"; then
+      candidate_digest="${BASH_REMATCH[3]}"
+    fi
+
+    if [[ -n "$candidate_format" ]]; then
+      certificate_candidates=$((certificate_candidates + 1))
+      if ! normalized_candidate_digest="$(_pr24_normalize_certificate_sha256 "$candidate_digest")"; then
         _pr24_apk_error_output "certificate-digest" "apksigner's SHA-256 certificate fingerprint was malformed; refusing to continue." "$signature_status" "$signature_output"
+        return 1
+      fi
+      if [[ -z "$candidate_format_marker" ]]; then
+        candidate_format_marker="$candidate_format"
+      elif [[ "$candidate_format_marker" != "$candidate_format" ]]; then
+        _pr24_apk_error_output "certificate-digest" "apksigner mixed versioned and legacy certificate labels; refusing ambiguous signer identity." "$signature_status" "$signature_output"
+        return 1
+      fi
+      if [[ -z "$certificate_digest" ]]; then
+        certificate_digest="$normalized_candidate_digest"
+      elif [[ "$certificate_digest" != "$normalized_candidate_digest" ]]; then
+        _pr24_apk_error_output "certificate-digest" "apksigner returned conflicting certificate SHA-256 fingerprints." "$signature_status" "$signature_output"
         return 1
       fi
     fi
   done <<< "$signature_output"
 
-  if [[ "$signer_ids" != " 1 " ]]; then
-    _pr24_apk_error_output "certificate-digest" "Expected exactly one certificate signer (#1); apksigner output was missing or ambiguous." "$signature_status" "$signature_output"
+  if ((new_format && legacy_format)); then
+    _pr24_apk_error_output "certificate-digest" "apksigner mixed versioned and legacy signer output; refusing ambiguous signer identity." "$signature_status" "$signature_output"
     return 1
   fi
-  if ((certificate_candidates != 1)) || [[ ! "$certificate_digest" =~ ^[[:xdigit:]]{64}$ ]]; then
-    _pr24_apk_error_output "certificate-digest" "Expected exactly one valid 64-digit SHA-256 certificate fingerprint for signer #1." "$signature_status" "$signature_output"
+  if ((new_format)); then
+    if ((reported_signer_count_lines != 1)) || [[ "$reported_signer_count" != "1" ]] || ((versioned_signer_lines == 0)); then
+      _pr24_apk_error_output "certificate-digest" "Versioned apksigner output must report exactly one signer and include a versioned signer record." "$signature_status" "$signature_output"
+      return 1
+    fi
+    if [[ "$candidate_format_marker" != "versioned" ]]; then
+      _pr24_apk_error_output "certificate-digest" "Versioned apksigner output did not contain a versioned certificate SHA-256 digest." "$signature_status" "$signature_output"
+      return 1
+    fi
+  elif ((legacy_format)); then
+    if [[ "$signer_ids" != " 1 " ]]; then
+      _pr24_apk_error_output "certificate-digest" "Expected exactly one legacy certificate signer (#1); output was missing or ambiguous." "$signature_status" "$signature_output"
+      return 1
+    fi
+    if ((reported_signer_count_lines > 1)) || { ((reported_signer_count_lines == 1)) && [[ "$reported_signer_count" != "1" ]]; }; then
+      _pr24_apk_error_output "certificate-digest" "Legacy apksigner output reported multiple or unexpected signer counts." "$signature_status" "$signature_output"
+      return 1
+    fi
+    if ((certificate_candidates != 1)) || [[ "$candidate_format_marker" != "legacy" ]]; then
+      _pr24_apk_error_output "certificate-digest" "Legacy apksigner output must contain exactly one SHA-256 certificate fingerprint for signer #1." "$signature_status" "$signature_output"
+      return 1
+    fi
+  else
+    _pr24_apk_error_output "certificate-digest" "apksigner output did not identify a supported signer format." "$signature_status" "$signature_output"
+    return 1
+  fi
+
+  if ((certificate_candidates == 0)) || [[ ! "$certificate_digest" =~ ^[[:xdigit:]]{64}$ ]]; then
+    _pr24_apk_error_output "certificate-digest" "Expected one unique valid 64-digit SHA-256 certificate fingerprint." "$signature_status" "$signature_output"
     return 1
   fi
 

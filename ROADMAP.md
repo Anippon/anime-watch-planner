@@ -686,3 +686,9 @@ Porcentajes sin cambios. Nada validado en Android.
 - [Tests] `bash -n` y pruebas sintéticas positivas/negativas pasan sin Gradle; incluyen label con espacios, duplicados, varios firmantes, número inesperado y label no reconocido. YAML parseado y job sin Gradle comprobado.
 - [C] Añadido diagnóstico push limitado a `replit/update-infrastructure`: Build Tools 37.0.0, `aapt2` crea APK mínimo, `apksigner` lo firma con clave temporal y el helper verifica el resultado. `contents:read`; sin secretos, artifacts, Gradle ni release.
 - [R] El entorno local no tiene Android SDK ni `apksigner`. La salida real de Build Tools 37 queda pendiente del run ligero; no se inicia una tercera compilación completa.
+
+## 27-12-2026 — Formato V3.0 de apksigner en el parser PR24
+- [R] El log del run 52176144896 (job 161342516247), leído por el usuario con ChatGPT, mostró `apksigner` exit 0, un firmante y la etiqueta `V3.0 Signer: certificate SHA-256 digest:`; el parser solo admitía `Signer #1`.
+- [C] Se aceptan el formato versionado (exige exactamente un `Number of signers: 1`) y el legacy `#1`. Se rechazan huellas en conflicto, vacías o malformadas, formatos mezclados y la huella de clave pública como sustituto.
+- [Tests] `bash -n` y todas las regresiones sintéticas pasan sin Gradle. El fixture usa la línea de certificado exacta reportada; la huella de clave pública es sintética.
+- [R] La validación real queda a cargo del diagnóstico ligero que activa este push; no hay tercera compilación completa.
