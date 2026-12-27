@@ -11,7 +11,7 @@ mock.module("../lib/profile-cache", () => ({ readDisk: async () => undefined, wr
 
 const { setMalTransport, officialAnime, malShape, malOfficialReady } = await import("../lib/mal-source");
 const { fetchMalWork, officialQuery, catalogPage, malWork } = await import("../lib/catalog");
-const { fetchMal } = await import("../lib/sources");
+const { fetchMal, parseTheme } = await import("../lib/sources");
 type Item = import("../lib/mal-source").MalItem;
 
 const item = (over: Partial<Item> = {}): Item => ({ id: 38680, title: "Fruits Basket 1st Season", en: "Fruits Basket (2019)", ja: "フルーツバスケット 1st season", synonyms: ["Furuba"], picture: "https://cdn.myanimelist.net/o.jpg", pictures: ["https://cdn.myanimelist.net/o.jpg", "https://cdn.myanimelist.net/p2.jpg"], mediaType: "tv", status: "finished_airing", episodes: 25, startDate: "2019-04-06", endDate: "2019-09-21", year: 2019, season: "spring", synopsis: "Tohru Honda…", mean: 8.21, rank: 420, popularityRank: 150, members: 1312345, votes: 712345, genres: ["Drama"], studios: ["TMS Entertainment"], source: "manga", durationMin: 24, openings: ['"Again" by Beverly (eps 1-13)'], endings: ['"Lucky Ending" by Vickeblanka'], related: [{ id: 40417, title: "Fruits Basket 2nd Season", relation: "sequel", mediaType: "tv" }], ...over });
@@ -99,4 +99,10 @@ test("los filtros solo van a la API oficial cuando tiene una consulta equivalent
   expect(officialQuery("", 1, "ALL", "all", { order: "popularity" })).toBeNull();
   expect(officialQuery("", 1, "ALL", "all", { year: "2019" })).toBeNull();
   expect(officialQuery("fr", 1, "ALL", "all")).toBeNull();
+});
+
+test("las canciones con el formato real de la API oficial quedan con título y artista romanizados", () => {
+  expect(parseTheme('#1: "Again" by Beverly (eps 1-13)')).toEqual({ title: "Again", artist: "Beverly" });
+  expect(parseTheme('#2: "One Step Closer" by INTERSECTION (eps 14-25)')).toEqual({ title: "One Step Closer", artist: "INTERSECTION" });
+  expect(parseTheme("#1: Lucky Ending by Vickeblanka")).toEqual({ title: "Lucky Ending", artist: "Vickeblanka" });
 });

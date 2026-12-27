@@ -127,9 +127,9 @@ export async function fetchMal(malId: number): Promise<MalInfo> {
 export function parseTheme(raw: string): { title: string; artist: string } {
   const m = /"(.+?)"\s*(?:\(.+?\))?\s+by\s+(.+?)(?:\s*\((?:eps?|ep)\b.*\))?$/.exec(raw);
   if (m) return { title: m[1] ?? raw, artist: (m[2] ?? "").trim() };
-  const plain = /^(.+?)\s+by\s+(.+?)(?:\s*\(eps?\b.*\))?$/i.exec(raw.replace(/^\d+:\s*/, ""));
+  const plain = /^(.+?)\s+by\s+(.+?)(?:\s*\(eps?\b.*\))?$/i.exec(raw.replace(/^#?\d+:\s*/, ""));
   if (plain) return { title: plain[1] ?? raw, artist: plain[2] ?? "" };
-  return { title: raw.replace(/^\d+:\s*/, ""), artist: "" };
+  return { title: raw.replace(/^#?\d+:\s*/, ""), artist: "" };
 }
 
 function jikanTracks(m: MalInfo): Theme[] {
