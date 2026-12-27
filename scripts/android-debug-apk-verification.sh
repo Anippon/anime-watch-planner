@@ -17,6 +17,26 @@ _pr24_apk_error_output() {
   fi
 }
 
+_pr24_normalize_certificate_sha256() {
+  local value="$1"
+
+  value="${value#"${value%%[![:space:]]*}"}"
+  value="${value%"${value##*[![:space:]]}"}"
+
+  if [[ "$value" =~ ^[[:xdigit:]]{64}$ ]]; then
+    printf '%s' "${value,,}"
+  elif [[ "$value" =~ ^[[:xdigit:]]{2}([[:space:]]*:[[:space:]]*[[:xdigit:]]{2}){31}$ ]]; then
+    value="${value//:/}"
+    value="${value//[[:space:]]/}"
+    printf '%s' "${value,,}"
+  elif [[ "$value" =~ ^[[:xdigit:]]{2}([[:space:]]+[[:xdigit:]]{2}){31}$ ]]; then
+    value="${value//[[:space:]]/}"
+    printf '%s' "${value,,}"
+  else
+    return 1
+  fi
+}
+
 pr24_verify_debug_apk() {
   if (($# != 4)); then
     _pr24_apk_error "arguments" "Expected APK path, package ID, aapt2 path, and apksigner path."
@@ -35,8 +55,12 @@ pr24_verify_debug_apk() {
   local actual_package=""
   local signature_output=""
   local signature_status=0
-  local certificate_prefix="Signer #1 certificate SHA-256 digest: "
+  local certificate_candidates=0
   local certificate_digest=""
+  local candidate_digest=""
+  local normalized_line=""
+  local signer_id=""
+  local signer_ids=" "
   local hash_output=""
   local hash_status=0
   local apk_size_output=""
@@ -112,17 +136,40 @@ pr24_verify_debug_apk() {
   fi
 
   while IFS= read -r line; do
-    if [[ "$line" == "$certificate_prefix"* ]]; then
-      certificate_digest="${line#"$certificate_prefix"}"
-      certificate_digest="${certificate_digest//:/}"
-      certificate_digest="${certificate_digest//[[:space:]]/}"
-      certificate_digest="${certificate_digest,,}"
-      break
+    normalized_line="${line,,}"
+    if [[ "$normalized_line" =~ ^[[:space:]]*signer[[:space:]]*#[[:space:]]*([0-9]+)[[:space:]]+certificate([[:space:]]|:) ]]; then
+      signer_id="${BASH_REMATCH[1]}"
+      case "$signer_ids" in
+        *" $signer_id "*) ;;
+        *) signer_ids+="$signer_id " ;;
+      esac
+    fi
+
+    if [[ "$normalized_line" =~ ^[[:space:]]*signer[[:space:]]*#[[:space:]]*([0-9]+)[[:space:]]+certificate[[:space:]]+sha([[:space:]]*-[[:space:]]*|[[:space:]]*)256[[:space:]]+digest[[:space:]]*:[[:space:]]*(.*)$ ]]; then
+      certificate_candidates=$((certificate_candidates + 1))
+      if ((certificate_candidates > 1)); then
+        _pr24_apk_error_output "certificate-digest" "apksigner returned multiple SHA-256 certificate fingerprints; refusing ambiguous signer identity." "$signature_status" "$signature_output"
+        return 1
+      fi
+      signer_id="${BASH_REMATCH[1]}"
+      candidate_digest="${BASH_REMATCH[3]}"
+      if [[ "$signer_id" != "1" ]]; then
+        _pr24_apk_error_output "certificate-digest" "Expected signer #1, got signer #$signer_id; refusing ambiguous signer identity." "$signature_status" "$signature_output"
+        return 1
+      fi
+      if ! certificate_digest="$(_pr24_normalize_certificate_sha256 "$candidate_digest")"; then
+        _pr24_apk_error_output "certificate-digest" "apksigner's SHA-256 certificate fingerprint was malformed; refusing to continue." "$signature_status" "$signature_output"
+        return 1
+      fi
     fi
   done <<< "$signature_output"
 
-  if [[ ! "$certificate_digest" =~ ^[[:xdigit:]]{64}$ ]]; then
-    _pr24_apk_error "certificate-digest" "apksigner did not return a valid 64-digit SHA-256 certificate fingerprint."
+  if [[ "$signer_ids" != " 1 " ]]; then
+    _pr24_apk_error_output "certificate-digest" "Expected exactly one certificate signer (#1); apksigner output was missing or ambiguous." "$signature_status" "$signature_output"
+    return 1
+  fi
+  if ((certificate_candidates != 1)) || [[ ! "$certificate_digest" =~ ^[[:xdigit:]]{64}$ ]]; then
+    _pr24_apk_error_output "certificate-digest" "Expected exactly one valid 64-digit SHA-256 certificate fingerprint for signer #1." "$signature_status" "$signature_output"
     return 1
   fi
 

@@ -680,3 +680,9 @@ Porcentajes sin cambios. Nada validado en Android.
 ## 27-12-2026 — Segundo diagnóstico autorizado; almacenamiento no habilitado
 - [R] La API del repositorio informa cero artefactos y una caché activa de 50,544,727 bytes. Las APIs de facturación devuelven 403, por lo que no se puede confirmar el uso total de almacenamiento ni una protección contra cargos; artefactos y caché permanecen desactivados.
 - [C] El push del commit `a52eb6e` inició un solo build local-only: [run 52171004216](https://github.com/Anippon/anime-watch-planner/actions/runs/52171004216), en curso al consultarlo. No publica un artefacto ni cambia servicios.
+
+## 27-12-2026 — Reparación del parser de huella SHA-256 PR24
+- [C] El parser ahora tolera mayúsculas y espacios en el label SHA-256, y normaliza solo 32 bytes hexadecimales contiguos, colonados o separados por espacios. Rechaza label desconocido, huella malformada, duplicados, más de un firmante o un firmante distinto de #1; al fallar conserva la salida pública de `apksigner`.
+- [Tests] `bash -n` y pruebas sintéticas positivas/negativas pasan sin Gradle; incluyen label con espacios, duplicados, varios firmantes, número inesperado y label no reconocido. YAML parseado y job sin Gradle comprobado.
+- [C] Añadido diagnóstico push limitado a `replit/update-infrastructure`: Build Tools 37.0.0, `aapt2` crea APK mínimo, `apksigner` lo firma con clave temporal y el helper verifica el resultado. `contents:read`; sin secretos, artifacts, Gradle ni release.
+- [R] El entorno local no tiene Android SDK ni `apksigner`. La salida real de Build Tools 37 queda pendiente del run ligero; no se inicia una tercera compilación completa.

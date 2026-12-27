@@ -21,6 +21,7 @@ export FAKE_SIGNER_FAIL=0
 export FAKE_SIGNER_NO_DIGEST=0
 export FAKE_SIGNER_BULK=0
 export FAKE_CERT_DIGEST="$valid_certificate_digest"
+export FAKE_SIGNER_FORMAT=standard
 
 printf 'fake debug APK fixture\n' > "$apk"
 : > "$empty_apk"
@@ -62,8 +63,38 @@ fi
 if [[ "${FAKE_SIGNER_NO_DIGEST:-0}" == "1" ]]; then
   printf 'Signer #1 certificate metadata unavailable\n'
 else
-  printf 'Signer #1 certificate SHA-256 digest: %s\n' \
-    "${FAKE_CERT_DIGEST:-0000000000000000000000000000000000000000000000000000000000000000}"
+  case "${FAKE_SIGNER_FORMAT:-standard}" in
+    standard)
+      printf 'Signer #1 certificate SHA-256 digest: %s\n' \
+        "${FAKE_CERT_DIGEST:-0000000000000000000000000000000000000000000000000000000000000000}"
+      ;;
+    whitespace-label)
+      spaced_digest=""
+      for ((i = 0; i < ${#FAKE_CERT_DIGEST}; i += 2)); do
+        if ((i > 0)); then spaced_digest+=" : "; fi
+        spaced_digest+="${FAKE_CERT_DIGEST:i:2}"
+      done
+      printf '  SIGNER   # 1   certificate   SHA  -  256   digest  : \t%s  \n' "$spaced_digest"
+      ;;
+    duplicate)
+      printf 'Signer #1 certificate SHA-256 digest: %s\n' "$FAKE_CERT_DIGEST"
+      printf '  Signer # 1 certificate SHA-256 digest : %s\n' "$FAKE_CERT_DIGEST"
+      ;;
+    multiple)
+      printf 'Signer #1 certificate SHA-256 digest: %s\n' "$FAKE_CERT_DIGEST"
+      printf 'Signer #2 certificate SHA-256 digest: %064d\n' 1
+      ;;
+    wrong-signer)
+      printf 'Signer #2 certificate SHA-256 digest: %s\n' "$FAKE_CERT_DIGEST"
+      ;;
+    wrong-label)
+      printf 'Signer #1 certificate SHA-256 fingerprint: %s\n' "$FAKE_CERT_DIGEST"
+      ;;
+    *)
+      printf 'unsupported fake signer output format\n' >&2
+      exit 65
+      ;;
+  esac
 fi
 if [[ "${FAKE_SIGNER_BULK:-0}" == "1" ]]; then
   for ((i = 0; i < 20000; i++)); do
@@ -110,6 +141,14 @@ if ! grep -Fq 'apk="$expo_dir/android/app/build/outputs/apk/debug/app-debug.apk"
   exit 1
 fi
 printf 'PASS: positive case, including large complete tool output.\n'
+
+FAKE_SIGNER_FORMAT=whitespace-label \
+  pr24_verify_debug_apk "$apk" "$expected_package" "$fake_aapt2" "$fake_apksigner"
+[[ "$PR24_CERT_SHA256" == "$valid_certificate_digest" ]] || {
+  printf 'FAIL: spaced/case-varied certificate digest did not normalize correctly.\n' >&2
+  exit 1
+}
+printf 'PASS: whitespace and label variation normalizes without changing the digest.\n'
 
 expect_failure() {
   local case_name="$1"
@@ -169,6 +208,35 @@ FAKE_CERT_DIGEST="not-a-digest"
 expect_failure "malformed certificate fingerprint" "certificate-digest" \
   pr24_verify_debug_apk "$apk" "$expected_package" "$fake_aapt2" "$fake_apksigner"
 FAKE_CERT_DIGEST="$valid_certificate_digest"
+
+FAKE_SIGNER_FORMAT=duplicate
+expect_failure "duplicate fingerprint lines" "certificate-digest" \
+  pr24_verify_debug_apk "$apk" "$expected_package" "$fake_aapt2" "$fake_apksigner"
+grep -Fq 'Signer # 1 certificate SHA-256 digest :' "$temp_dir/failure.log" || {
+  printf 'FAIL: ambiguous fingerprint diagnostics did not include public apksigner output.\n' >&2
+  exit 1
+}
+
+FAKE_SIGNER_FORMAT=multiple
+expect_failure "multiple signer fingerprints" "certificate-digest" \
+  pr24_verify_debug_apk "$apk" "$expected_package" "$fake_aapt2" "$fake_apksigner"
+grep -Fq 'Signer #2 certificate SHA-256 digest:' "$temp_dir/failure.log" || {
+  printf 'FAIL: multiple-signer diagnostics omitted the second public fingerprint.\n' >&2
+  exit 1
+}
+
+FAKE_SIGNER_FORMAT=wrong-signer
+expect_failure "unexpected signer number" "certificate-digest" \
+  pr24_verify_debug_apk "$apk" "$expected_package" "$fake_aapt2" "$fake_apksigner"
+
+FAKE_SIGNER_FORMAT=wrong-label
+expect_failure "unrecognized fingerprint label" "certificate-digest" \
+  pr24_verify_debug_apk "$apk" "$expected_package" "$fake_aapt2" "$fake_apksigner"
+grep -Fq 'certificate SHA-256 fingerprint:' "$temp_dir/failure.log" || {
+  printf 'FAIL: unrecognized-label diagnostics omitted captured apksigner output.\n' >&2
+  exit 1
+}
+FAKE_SIGNER_FORMAT=standard
 
 expect_failure "missing aapt2 executable" "aapt2" \
   pr24_verify_debug_apk "$apk" "$expected_package" "$temp_dir/no-aapt2" "$fake_apksigner"
