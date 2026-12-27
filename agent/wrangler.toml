@@ -2,10 +2,10 @@ name = "anime-watch-planner-agent"
 main = "src/index.mjs"
 compatibility_date = "2026-12-01"
 
-[vars]
-DAILY_LIMIT = "40"
-MINUTE_LIMIT = "4"
-FREE_CONFIRMED = ""
+keep_vars = true
+
+[ai]
+binding = "AI"
 
 [[durable_objects.bindings]]
 name = "QUOTA"

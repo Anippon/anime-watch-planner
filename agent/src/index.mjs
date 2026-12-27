@@ -40,6 +40,11 @@ async function anilistEvidence(input,fetcher) {
   }catch{return {rows:[],status:"unavailable"};}
 }
 async function invoke(model,input,env,fetcher) {
+  if(model.provider==='cloudflare') {
+    const {messages,max_tokens,stream}=requestBody(model,input);
+    const data=await env.AI.run(model.id,{messages,max_tokens,stream});
+    return parseProposal(data?.response??data?.choices?.[0]?.message?.content,input.evidence.length);
+  }
   const key=model.provider==='openrouter'?env.OPENROUTER_API_KEY:env[DIRECT[model.provider]?.key];
   const response=await fetcher(providerEndpoint(model.provider),{method:'POST',redirect:'error',signal:AbortSignal.timeout(18000),headers:{'Authorization':`Bearer ${key}`,'Content-Type':'application/json'},body:JSON.stringify(requestBody(model,input))});
   if(!response.ok) throw new Error(`HTTP_${response.status}`);
@@ -68,7 +73,7 @@ export function createHandler(fetcher=fetch) {
     if(!await authorized(req,env))return error('UNAUTHORIZED',401);
     if(path==='/v1/config'&&req.method==='GET'){
       const cat=await catalogue(env,fetcher);
-      return json({version:VERSION,checkedAt:new Date().toISOString(),...cat,dailyLimit:limit(env.DAILY_LIMIT,40,100),providers:['openrouter',...Object.keys(DIRECT)],mode:'free-only',automaticWrites:false});
+      return json({version:VERSION,checkedAt:new Date().toISOString(),...cat,dailyLimit:limit(env.DAILY_LIMIT,40,100),providers:['openrouter','cloudflare',...Object.keys(DIRECT)],mode:'free-only',automaticWrites:false});
     }
     if(path!=='/v1/review'||req.method!=='POST')return error('NOT_FOUND',404);
     let input;try{input=validateInput(await readBounded(req));}catch{return error('INVALID_INPUT',400);}

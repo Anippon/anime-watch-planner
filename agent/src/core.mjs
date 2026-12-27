@@ -7,6 +7,7 @@ export const DIRECT = Object.freeze({
   nvidia: {key:"NVIDIA_API_KEY", base:"https://integrate.api.nvidia.com/v1/chat/completions"},
   sambanova: {key:"SAMBANOVA_API_KEY", base:"https://api.sambanova.ai/v1/chat/completions"},
 });
+export const CLOUDFLARE_MODELS = Object.freeze(["@cf/meta/llama-3.1-8b-instruct-fp8-fast","@cf/meta/llama-3.3-70b-instruct-fp8-fast"]);
 const split = value => typeof value === "string" ? value.split(",").map(x=>x.trim()).filter(Boolean) : [];
 const modelId = x => typeof x === "string" && /^[a-zA-Z0-9][a-zA-Z0-9._:/-]{0,159}$/.test(x);
 const zero = v => (typeof v === "string" && /^0(?:\.0+)?$/.test(v)) || v === 0;
@@ -20,6 +21,9 @@ export function freeOpenRouter(model) {
 export function buildCatalog(env, remote = []) {
   const models=[];
   if(env.OPENROUTER_API_KEY) for(const m of remote.filter(freeOpenRouter)) models.push({provider:"openrouter",id:m.id,label:String(m.name||m.id).slice(0,160),verified:"catalogue-zero", tasks:["translate","audit","question"]});
+  if(env.AI && env.CLOUDFLARE_AI_FREE_CONFIRMED === "true") {
+    for(const id of CLOUDFLARE_MODELS) models.push({provider:"cloudflare",id,label:id,verified:"owner-free-tier",tasks:["translate","audit","question"]});
+  }
   const confirmed=new Set(split(env.FREE_CONFIRMED));
   for(const [provider,config] of Object.entries(DIRECT)) {
     if(!confirmed.has(provider)||!env[config.key]) continue;

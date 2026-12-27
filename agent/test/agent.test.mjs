@@ -59,3 +59,23 @@ test('quota binding absent never invokes calls',async()=>{
 test('oversized input rejected before remote requests',async()=>{
   const h=createHandler(()=>{throw Error('unexpected fetch')});const r=await h(request({...input,text:'x'.repeat(25000)}),env({QUOTA:quota()}));assert.equal(r.status,400);
 });
+
+test('Workers AI requires its binding and positive free-tier confirmation; allowlist only',()=>{
+  const binding={run:()=>{}};
+  assert.equal(buildCatalog({AI:binding}).length,0);
+  assert.equal(buildCatalog({CLOUDFLARE_AI_FREE_CONFIRMED:'true'}).length,0);
+  const models=buildCatalog({AI:binding,CLOUDFLARE_AI_FREE_CONFIRMED:'true',FREE_CLOUDFLARE_MODELS:'@cf/paid/model'});
+  assert.equal(models.length,2);assert(models.every(m=>m.provider==='cloudflare'&&m.id.startsWith('@cf/meta/llama-')));
+});
+test('Workers AI can work without external vendor keys; quota protects it',async()=>{
+  let calls=0;
+  const h=createHandler(()=>{throw Error('unexpected external fetch')});
+  const nativeEnv={AGENT_ACCESS_TOKEN:token,CLOUDFLARE_AI_FREE_CONFIRMED:'true',AI:{run:async(id,body)=>{
+    calls++;assert.equal(id,'@cf/meta/llama-3.1-8b-instruct-fp8-fast');assert.equal(body.stream,false);
+    return {response:JSON.stringify({reply:'Hola',uncertainty:'',evidenceIndices:[]})};
+  }},QUOTA:quota(false)};
+  const body={task:'translate',title:'Test',text:'Hello'};
+  assert.equal((await h(request(body),nativeEnv)).status,429);assert.equal(calls,0);
+  const r=await h(request(body),{...nativeEnv,QUOTA:quota()});
+  assert.equal(r.status,200);assert.equal((await r.json()).reply,'Hola');assert.equal(calls,1);
+});
