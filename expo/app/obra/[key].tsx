@@ -123,7 +123,7 @@ export default function WorkScreen(){
         <Text className="font-semibold">{r.work.title} ›</Text><Text className="text-muted-foreground">{relationLabel(r.relation)}</Text>
       </Pressable>)}
     </View>
-    <AgentWorkPanel key={workKey(work)} work={{title:work.title,adaptation:[work.romaji??work.title,work.format,work.startDate??work.year].filter(Boolean).join(" · "),ids:{mal:work.malId??undefined,anilist:work.anilistId??undefined},synopsis:work.synopsis??undefined,evidence:[{source:String(work.source??"Catálogo local"),text:[work.title,work.format,work.startDate??work.year,work.status,work.episodes?`${work.episodes} episodios`:"",work.synopsis].filter(Boolean).join(" · ")},{source:"Canciones guardadas de la ficha",text:songs.map(t=>`${t.kind}: ${t.title} — ${t.artist}`).join("; ")}]}} />
+    <AgentWorkPanel key={`${workKey(work)}:${work.malId??0}:${work.anilistId??0}`} work={{title:work.title,adaptation:[work.romaji??work.title,work.format,work.startDate??work.year].filter(Boolean).join(" · "),ids:{mal:work.malId??undefined,anilist:work.anilistId??undefined},synopsis:work.synopsis??undefined,evidence:[{source:String(work.source??"Catálogo local"),text:[work.title,work.format,work.startDate??work.year,work.status,work.episodes?`${work.episodes} episodios`:"",work.synopsis].filter(Boolean).join(" · ")},{source:"Canciones guardadas de la ficha",text:songs.map(t=>`${t.kind}: ${t.title} — ${t.artist}`).join("; ")}]}} />
     <AnimeProfile key={workKey(work)} s={series} hasSynopsis={!!(editorialSynopsis(work.malId)||work.synopsis)}/>
     <View className="gap-stack">
       <Text className="font-bold">Opening / ending</Text>

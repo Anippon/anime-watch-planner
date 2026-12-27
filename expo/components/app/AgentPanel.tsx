@@ -3,28 +3,30 @@ import { Platform, TextInput, View } from "react-native";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useThemeColors } from "@/lib/theme";
-import { askAgent, disconnectAgent, forgetProposal, lastProposal, readPair, refreshAgentConfig, savePair, savedAgentConfig, type AgentConfig, type AgentTask, type AgentWork, type SavedProposal } from "@/lib/agent-client";
+import { AGENT_ORIGIN, probeAgent, askAgent, disconnectAgent, forgetProposal, lastProposal, readPair, refreshAgentConfig, savePair, savedAgentConfig, type AgentConfig, type AgentProposal, type AgentTask, type AgentWork, type SavedProposal } from "@/lib/agent-client";
 const note="text-[13px] text-muted-foreground";
 const inputClass="rounded-control bg-secondary px-3 py-3 min-h-[44px]";
 const message=(e:unknown)=>e instanceof Error?e.message:"No se pudo completar la consulta.";
 export function AgentPanel(){
   const colors=useThemeColors();
-  const [url,setURL]=useState(""),[token,setToken]=useState(""),[config,setConfig]=useState<AgentConfig>(),[paired,setPaired]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState("");
+  const [token,setToken]=useState(""),[config,setConfig]=useState<AgentConfig>(),[paired,setPaired]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(""),[probe,setProbe]=useState<AgentProposal>();
   const run=async(action:()=>Promise<void>)=>{setBusy(true);setStatus("");try{await action();}catch(e){setStatus(message(e));}finally{setBusy(false);}};
-  useEffect(()=>{if(Platform.OS==="web")return;let active=true;void readPair().then(async p=>{if(!active||!p)return;setPaired(true);setURL(p.url);const cached=await savedAgentConfig();if(active&&cached)setConfig(cached);try{const fresh=await refreshAgentConfig();if(active)setConfig(fresh);}catch(e){if(active)setStatus(message(e));}},e=>{if(active)setStatus(message(e));});return()=>{active=false;};},[]);
+  useEffect(()=>{if(Platform.OS==="web")return;let active=true;void readPair().then(async p=>{if(!active||!p)return;setPaired(true);const cached=await savedAgentConfig();if(active&&cached)setConfig(cached);try{const fresh=await refreshAgentConfig();if(active)setConfig(fresh);}catch(e){if(active)setStatus(message(e));}},e=>{if(active)setStatus(message(e));});return()=>{active=false;};},[]);
   return <View className="gap-item rounded-card bg-card p-inset">
     <Text className="text-[17px] font-bold">IA integrada</Text>
     <Text className={note}>Servicio privado opcional. Los modelos y límites pueden cambiar desde el servidor sin instalar otro APK. La IA genera propuestas; no altera tu biblioteca ni sustituye MAL o la traducción local.</Text>
     {Platform.OS==="web"?<Text className={note}>Vinculación disponible únicamente en la app instalada.</Text>:<>
       {paired?<>
-        <Text className="font-semibold">Servicio vinculado</Text><Text className={note}>{url}</Text>
+        <Text className="font-semibold">Servicio vinculado</Text><Text className={note}>{AGENT_ORIGIN}</Text>
         <Button disabled={busy} onPress={()=>void run(async()=>{setConfig(await refreshAgentConfig());setStatus("Catálogo actualizado.");})}>Actualizar modelos</Button>
-        <Button variant="ghost" disabled={busy} onPress={()=>void run(async()=>{await disconnectAgent();setPaired(false);setURL("");setToken("");setConfig(undefined);setStatus("Servicio desvinculado. Las propuestas guardadas en fichas se conservan.");})}>Desvincular</Button>
+        <Button variant="tinted" disabled={busy||!config?.models.length} onPress={()=>void run(async()=>{setProbe(undefined);const result=await probeAgent();setProbe(result);setStatus("El servidor respondió con una inferencia real.");})}>Probar respuesta de IA</Button>
+        {probe?<View className="rounded-control bg-secondary gap-inline p-item"><Text className="font-semibold">{probe.model.provider} · {probe.model.id}</Text><Text>{probe.reply}</Text><Text className={note}>{`${probe.remaining} intentos diarios restantes del servicio`}</Text></View>:null}
+        <Button variant="ghost" disabled={busy} onPress={()=>void run(async()=>{await disconnectAgent();setPaired(false);setToken("");setConfig(undefined);setProbe(undefined);setStatus("Servicio desvinculado. Las propuestas guardadas en fichas se conservan.");})}>Desvincular</Button>
       </>:<>
-        <Text className={note}>Introduce la dirección de tu Worker y el código de vinculación de propietario; no pegues las claves de Gemini, Groq u otros proveedores.</Text>
-        <TextInput className={inputClass} style={{color:colors.foreground}} accessibilityLabel="Dirección del servidor de IA" placeholder="https://nombre.subdominio.workers.dev" placeholderTextColor="#888" autoCapitalize="none" autoCorrect={false} value={url} onChangeText={setURL}/>
+        <Text className={note}>Servidor privado ya configurado. Introduce solo el código de vinculación que guardaste en Cloudflare; no pegues claves de proveedores.</Text>
+        <Text className={note}>{AGENT_ORIGIN}</Text>
         <TextInput className={inputClass} style={{color:colors.foreground}} accessibilityLabel="Código privado de vinculación" placeholder="Código privado" placeholderTextColor="#888" secureTextEntry autoCapitalize="none" autoCorrect={false} value={token} onChangeText={setToken}/>
-        <Button disabled={busy||!url||!token} onPress={()=>void run(async()=>{const c=await savePair(url,token);setConfig(c);setToken("");setPaired(true);setStatus("Servicio vinculado.");})}>Comprobar y vincular</Button>
+        <Button disabled={busy||!token} onPress={()=>void run(async()=>{const c=await savePair(AGENT_ORIGIN,token);setConfig(c);setToken("");setPaired(true);setStatus("Servicio vinculado.");})}>Comprobar y vincular</Button>
       </>}
       {config?<>
         <Text className="font-semibold">{config.models.length} modelos habilitados · hasta {config.dailyLimit} intentos diarios del servicio</Text>

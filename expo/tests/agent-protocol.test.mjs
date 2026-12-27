@@ -1,0 +1,35 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {AGENT_ORIGIN, agentURL, agentToken, validateAgentConfig, validateAgentProposal, agentWorkKey, AGENT_PROBE} from '../lib/agent-protocol.ts';
+const stamp='2026-12-27T04:00:00Z';
+const model={provider:'cloudflare',id:'@cf/meta/llama-3.1-8b-instruct-fp8-fast',label:'Llama 3.1',verified:'owner-free-tier'};
+const cfg={version:1,mode:'free-only',automaticWrites:false,checkedAt:stamp,dailyLimit:40,openrouterStatus:'not-configured',providers:['cloudflare','openrouter'],models:[model]};
+const prop={status:'proposal',reply:'El cielo es azul.',uncertainty:'',model:{provider:model.provider,id:model.id},remaining:39,checkedAt:stamp,sourceStatus:'not-requested',evidenceIndices:[],evidenceLabels:[]};
+test('origin is exact: similar hosts, redirects, HTTP, paths and query rejected',()=>{
+  assert.equal(agentURL(AGENT_ORIGIN+'/'),AGENT_ORIGIN);
+  for(const url of ['https://lookalike.workers.dev',AGENT_ORIGIN+'.example.org',AGENT_ORIGIN+'/evil',AGENT_ORIGIN+'?secret=x',AGENT_ORIGIN.replace('https','http')])assert.throws(()=>agentURL(url));
+});
+test('token is validated before it can be sent',()=>{
+  assert.equal(agentToken(' '+ 'a'.repeat(32)+' '), 'a'.repeat(32));
+  for(const token of ['short','a'.repeat(129),'!'.repeat(32)])assert.throws(()=>agentToken(token));
+});
+test('config accepts expected protocol, refuses malformed model and duplicate/paid router',()=>{
+  assert.deepEqual(validateAgentConfig(cfg),cfg);
+  for(const c of [{...cfg,automaticWrites:true},{...cfg,dailyLimit:1000},{...cfg,models:[model,model]},{...cfg,models:[{...model,provider:'openrouter',id:'paid/model',verified:'catalogue-zero'}]},{...cfg,models:[{...model,id:''}]}])assert.throws(()=>validateAgentConfig(c));
+});
+test('proposal validates provider, quota and evidence, rejects arbitrary mutation',()=>{
+  assert.deepEqual(validateAgentProposal(prop),prop);
+  for(const p of [{...prop,status:'applied'},{...prop,remaining:-1},{...prop,evidenceIndices:[1],evidenceLabels:[]},{...prop,reply:''},{...prop,sourceStatus:'other'}])assert.throws(()=>validateAgentProposal(p));
+});
+test('adaptations remain separate and invalid/missing IDs never generate cache keys',()=>{
+  const one={title:'Steins;Gate',adaptation:'TV 2011',ids:{mal:9253}};
+  const two={...one,adaptation:'TV 2018',ids:{mal:30484}};
+  assert.notEqual(agentWorkKey(one),agentWorkKey(two));
+  assert.notEqual(agentWorkKey(one),agentWorkKey({...one,adaptation:'OVA'}));
+  assert.equal(agentWorkKey({...one,ids:{}}),undefined);
+  assert.equal(agentWorkKey({...one,ids:{mal:-1}}),undefined);
+});
+test('connection probe sends only a fixed synthetic translation',()=>{
+  assert.deepEqual(AGENT_PROBE,{task:'translate',title:'Prueba de conexión',text:'The sky is blue.',evidence:[]});
+  assert(!('ids' in AGENT_PROBE));
+});

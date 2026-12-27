@@ -1,5 +1,5 @@
 # Roadmap permanente — Anime Watch Planner
-Actualizado: 2026-12-27 (fase 6: Worker de IA desplegado; consulta remota autenticada y móvil pendientes). Anterior: bloque IA independiente (26–27 dic 2026, rama propuesta; no desplegado). Anterior: 2026-12-27 (cuarta intervención Lovable: reparación de las incidencias #11–#15, sin PR #16; ver la sección al final). Anterior: 2026-12-27 (tercera intervención Lovable: traducción local con Google ML Kit, commit 39bdd3c). Anterior: 2026-12-26 (intervención Lovable, commits e68f3cc y 28c0114; diagnóstico específico y jerarquía de fuentes revisados por ChatGPT). Aplicación móvil personal para Chile.
+Actualizado: 2026-12-27 (fase 6: clave privada verificada y prueba móvil preparada; inferencia/Android pendientes).
 
 ## Panel visual de avance — 2026-12-27
 
@@ -14,7 +14,7 @@ Leyenda de estados usada desde esta intervención: **[Pend]** pendiente · **[Pa
 | 3 — Idioma e identificación | `███████████░░░░░░░░░` **55%** | Traductor local Google ML Kit como principal (sin red, sin cuota) con MyMemory como respaldo opcional; guardado verificado y permanente de traducciones (SQLite + almacenamiento de respaldo); cola persistente, cancelable y reanudable de la biblioteca; gestión de modelos en/es/ja; biografías de personajes y artistas traducibles; rōmaji por defecto; búsqueda por variantes e ID | **Validación Android parcial [A]**: APK instalado y traducción Google visible en Frieren; verificar descarga de modelos por Wi-Fi, traducción offline, persistencia y calidad ja→es; sinopsis de episodios solo al abrirlos; rōmaji de artistas/seiyuus; español oficial (sin fuente gratuita) |
 | 4 — Multimedia | `██████░░░░░░░░░░░░░░` **30%** | Enlaces y canciones parcialmente disponibles | Versiones exactas TV/Full, reproducción y enlaces verificados |
 | 5 — Perfiles y redes | `███░░░░░░░░░░░░░░░░░` **15%** | Avance estimado previo; cobertura no auditada | Perfiles independientes, cuentas oficiales y noticias |
-| 6 — IA integrada | `██░░░░░░░░░░░░░░░░░░` **10%** | [C][P] Worker desplegado en Free, IA y cuota vinculadas, catálogo de dos modelos Llama habilitado; interfaz móvil y memoria local en PR | Secreto privado, inferencia real autenticada, Android, visión, fuentes, acciones, memoria completa y OTA |
+| 6 — IA integrada | `██░░░░░░░░░░░░░░░░░░` **10%** | [C][P] Worker desplegado en Free, IA y cuota vinculadas, catálogo de dos modelos Llama habilitado; interfaz móvil y memoria local en PR | Inferencia real autenticada, Android, visión, fuentes, acciones, memoria completa y OTA |
 
 
 ### Desglose visual del desarrollo por fase
@@ -87,7 +87,7 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 
 | Bloque | Estado |
 |---|---|
-| Arquitectura, proveedor y privacidad | 🟡 Worker remoto desplegado; bindings IA y cuota; 16/16 pruebas simuladas remotas; 7 adaptadores (2 modelos Llama habilitados, 6 proveedores externos sin claves); secreto privado pendiente; SecureStore en PR |
+| Arquitectura, proveedor y privacidad | 🟡 Worker remoto desplegado; bindings IA y cuota; 16/16 pruebas simuladas remotas; 7 adaptadores (2 modelos Llama habilitados, 6 proveedores externos sin claves); secreto privado cifrado verificado; SecureStore en PR |
 | Consultas y acciones autorizadas | 🟡 [C][P] Revisión textual, traducción y preguntas por adaptación/ID exacto con AniList; solo propuestas. Endpoint remoto rechaza accesos sin código; prueba autenticada pendiente |
 | Agente de mantenimiento | 🟡 [Parc] Revisión manual por ID y detección de discrepancias; sin visión, búsqueda web general ni autoreparación; validación real pendiente |
 | Memoria persistente | 🟡 [Parc] Última propuesta local SQLite por adaptación y borrado manual; no conversación completa ni sincronización |
@@ -512,3 +512,9 @@ Alcance: estabilidad de la fase 1. Fase 2 **no se tocó**. Código en `expo/lib/
 - GET /v1/config sin credenciales devolvió `UNAUTHORIZED` en remoto. Falta secreto `AGENT_ACCESS_TOKEN` del propietario, prueba autenticada de inferencia/cuota real, revisión nativa y APK. No confundir despliegue con funcionamiento de la IA en el teléfono. 
 - Filtro de compilación `agent/**`, sin previews automáticas de ramas; alteraciones de calendario y documentación no deberían recompilar el Worker. Cloudflare indicó «Configured API token unavailable» en ajustes pese a que la primera compilación funcionó; comprobarlo en el siguiente despliegue antes de dar por validada la actualización automática.
 - PR #17 actualizado con main sin reescribir historial; sigue borrador, sin fusionar hasta verificar compilación móvil. OTA y reparación automática verificable siguen pendientes. El usuario ya informó que el calendario y las traducciones funcionan offline en APK; no se han probado estas funciones contra el servidor de IA.
+
+### 27-12-2026 — Vinculación privada confirmada y prueba móvil preparada
+- Cloudflare: `AGENT_ACCESS_TOKEN` aparece como Secret / Value encrypted, directamente verificado en la configuración; no se leyó ni almacenó su valor fuera de Cloudflare. `CLOUDFLARE_AI_FREE_CONFIRMED=true` sigue presente. Falta probar una solicitud autenticada real.
+- PR #17: URL exacta del servidor precargada en la app (sin campo editable para evitar enviar la clave a un Worker ajeno), botón «Probar respuesta de IA» que envía una frase sintética y muestra modelo, traducción y cuota, validación completa del protocolo de entrada/salida y aislamiento por ID exacto. Se incluye evidencia de canciones de la temporada únicamente cuando se encuentra por su ID exacto. Ninguna petición automática de inferencia ni envío de datos personales.
+- 22 pruebas locales (16 del servidor, 6 del protocolo móvil) aprobadas con Node 24. Las 16 del servidor también habían pasado en compilación Cloudflare anterior. No equivale a typecheck Expo, APK ni prueba real de inferencia. PR #17 sigue borrador; main conserva la app estable. 
+- Pendiente: validar dependencias/TypeScript Expo con CI dentro de los límites gratuitos, compilar APK con firma original, vincular desde Cuenta → IA integrada y pulsar «Probar respuesta de IA». OTA móvil todavía sin proyecto EAS, certificado ni firma verificados.
