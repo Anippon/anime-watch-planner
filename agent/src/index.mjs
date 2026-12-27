@@ -18,11 +18,19 @@ async function readBounded(req,max=20000) {
 }
 async function catalogue(env,fetcher) {
   let remote=[],openrouterStatus=env.OPENROUTER_API_KEY?'unavailable':'not-configured';
+  let openrouterDiagnostic=env.OPENROUTER_API_KEY?'catalogue-unreachable':'not-configured';
   if(env.OPENROUTER_API_KEY) try {
-    const r=await fetcher('https://openrouter.ai/api/v1/models',{redirect:'error',signal:AbortSignal.timeout(8000)});
-    if(r.ok){const d=await r.json();if(Array.isArray(d.data)){remote=d.data;openrouterStatus='catalogue-received';}}
+    // Authenticate catalogue discovery, not just inference. Never follow redirects with the key.
+    const r=await fetcher('https://openrouter.ai/api/v1/models?min_price=0&max_price=0&input_modalities=text&output_modalities=text',{headers:{Authorization:`Bearer ${env.OPENROUTER_API_KEY}`},redirect:'error',signal:AbortSignal.timeout(12000)});
+    if(r.ok){const d=await r.json();if(Array.isArray(d.data)){remote=d.data;openrouterStatus='catalogue-received';openrouterDiagnostic='catalogue-received';}else openrouterDiagnostic='invalid-catalogue';}
+    else openrouterDiagnostic=`http-${r.status}`;
   }catch{/* fail closed: no stale pricing */}
-  return {models:buildCatalog(env,remote),openrouterStatus};
+  const models=buildCatalog(env,remote);
+  const openrouterCount=models.filter(m=>m.provider==='openrouter').length;
+  if(openrouterStatus==='catalogue-received'&&!openrouterCount)openrouterDiagnostic='no-eligible-free-models';
+  // Metadata only, never vendor response bodies, URLs, prompts or secrets.
+  if(env.OPENROUTER_API_KEY&&!openrouterCount)console.warn('OpenRouter catalogue:',openrouterDiagnostic,'entries:',remote.length);
+  return {models,openrouterStatus,openrouterDiagnostic};
 }
 // One bounded, keyless lookup by exact ID. Do not use name search or infer other seasons.
 async function anilistEvidence(input,fetcher) {
@@ -94,3 +102,4 @@ export function createHandler(fetcher=fetch) {
   };
 }
 export default {fetch:createHandler()};
+
