@@ -4,6 +4,13 @@ set -euo pipefail
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 expo_dir="$repo_root/expo"
 sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+verification_helper="$repo_root/scripts/android-debug-apk-verification.sh"
+
+if [[ ! -f "$verification_helper" ]]; then
+  echo "ERROR [verification-helper]: missing APK verification helper: $verification_helper" >&2
+  exit 2
+fi
+source "$verification_helper"
 
 if [[ -e "$expo_dir/android" ]]; then
   echo "Refusing to overwrite expo/android. Back up or move the existing native project yourself, then retry." >&2
@@ -52,8 +59,25 @@ package_json_backup="$temp_dir/expo-package.json"
 cp "$expo_dir/package.json" "$package_json_backup"
 
 cleanup() {
-  cp "$package_json_backup" "$expo_dir/package.json"
-  rm -rf "$temp_dir"
+  local original_status=$?
+  local cleanup_failed=0
+  trap - EXIT
+
+  if ! cp -- "$package_json_backup" "$expo_dir/package.json"; then
+    printf 'ERROR [cleanup-restore]: could not restore %s; backup retained at %s\n' \
+      "$expo_dir/package.json" "$package_json_backup" >&2
+    cleanup_failed=1
+  else
+    if ! rm -rf -- "$temp_dir"; then
+      printf 'ERROR [cleanup-temp]: could not remove temporary directory %s\n' "$temp_dir" >&2
+      cleanup_failed=1
+    fi
+  fi
+
+  if ((cleanup_failed)); then
+    exit 1
+  fi
+  exit "$original_status"
 }
 trap cleanup EXIT
 trap 'exit 130' INT
@@ -79,6 +103,19 @@ run_clean() {
 }
 
 cd "$expo_dir"
+if expected_package_output="$(run_clean node -e 'const id = require("./app.json").expo?.android?.package; if (typeof id !== "string" || !id) process.exit(2); process.stdout.write(id);' 2>&1)"; then
+  expected_package="$expected_package_output"
+else
+  expected_package_status=$?
+  printf 'ERROR [package-config]: could not read android.package from expo/app.json (exit %s).\n%s\n' \
+    "$expected_package_status" "$expected_package_output" >&2
+  exit 2
+fi
+if [[ ! "$expected_package" =~ ^[A-Za-z][A-Za-z0-9_]*([.][A-Za-z][A-Za-z0-9_]*)+$ ]]; then
+  printf 'ERROR [package-config]: expo/app.json contains an invalid Android package ID: %s\n' \
+    "$expected_package" >&2
+  exit 2
+fi
 run_clean bun install --frozen-lockfile
 run_clean ./node_modules/.bin/expo prebuild --platform android --no-install
 
@@ -101,31 +138,35 @@ fi
 run_clean "$expo_dir/android/gradlew" -p "$expo_dir/android" assembleDebug --no-daemon
 
 apk="$expo_dir/android/app/build/outputs/apk/debug/app-debug.apk"
-test -s "$apk"
 tools="$sdk_root/build-tools/37.0.0"
-"$tools/aapt2" dump badging "$apk" | grep -q "^package: name='app.animewatchplanner.rmzg3s' "
-signature="$("$tools/apksigner" verify --verbose --print-certs "$apk")"
-cert_sha256="$(printf '%s\n' "$signature" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n1)"
-test -n "$cert_sha256"
-if command -v sha256sum >/dev/null 2>&1; then
-  apk_sha256="$(sha256sum "$apk" | cut -d' ' -f1)"
-else
-  apk_sha256="$(shasum -a 256 "$apk" | cut -d' ' -f1)"
+if ! pr24_verify_debug_apk "$apk" "$expected_package" "$tools/aapt2" "$tools/apksigner"; then
+  exit 1
 fi
-apk_size="$(wc -c < "$apk" | tr -d '[:space:]')"
+apk_sha256="$PR24_APK_SHA256"
+cert_sha256="$PR24_CERT_SHA256"
+apk_size="$PR24_APK_SIZE_BYTES"
 
 summary_file="$temp_dir/summary.md"
-{
-  echo "## LOCAL-ONLY debug APK"
-  echo "- Package: app.animewatchplanner.rmzg3s"
-  echo "- Size: ${apk_size} bytes"
-  echo "- APK SHA-256: ${apk_sha256}"
-  echo "- Debug certificate SHA-256: ${cert_sha256}"
-  echo "- Lovable sign-in and backend are deliberately unconfigured in this local-only build."
-  echo "- No release signing or artifact upload was performed."
-  echo "- Local APK path: \`$apk\`"
-} > "$summary_file"
-cat "$summary_file"
+if ! {
+  printf '%s\n' "## LOCAL-ONLY debug APK"
+  printf '%s\n' "- Package: ${expected_package}"
+  printf '%s\n' "- Size: ${apk_size} bytes"
+  printf '%s\n' "- APK SHA-256: ${apk_sha256}"
+  printf '%s\n' "- Debug certificate SHA-256: ${cert_sha256}"
+  printf '%s\n' "- Lovable sign-in and backend are deliberately unconfigured in this local-only build."
+  printf '%s\n' "- No release signing or artifact upload was performed."
+  printf '%s\n' "- Local APK path: \`$apk\`"
+} > "$summary_file"; then
+  printf 'ERROR [summary-write]: could not create summary file %s\n' "$summary_file" >&2
+  exit 1
+fi
+if ! cat "$summary_file"; then
+  printf 'ERROR [summary-output]: could not print summary file %s\n' "$summary_file" >&2
+  exit 1
+fi
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
-  cat "$summary_file" >> "$GITHUB_STEP_SUMMARY"
+  if ! cat "$summary_file" >> "$GITHUB_STEP_SUMMARY"; then
+    printf 'ERROR [summary-output]: could not append to GITHUB_STEP_SUMMARY.\n' >&2
+    exit 1
+  fi
 fi

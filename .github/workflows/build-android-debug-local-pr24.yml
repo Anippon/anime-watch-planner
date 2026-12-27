@@ -29,6 +29,7 @@ jobs:
           sparse-checkout: |
             /expo/
             /expo/**
+            /scripts/android-debug-apk-verification.sh
             /scripts/build-android-debug-local-only.sh
           sparse-checkout-cone-mode: false
 
