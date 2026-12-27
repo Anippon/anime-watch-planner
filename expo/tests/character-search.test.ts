@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import { CACHE_SCHEMA } from "../lib/cache-schema";
 import {
   characterRowsFromProfileCache, characterSearchLookupTerms, characterSearchTermsForNames, normalizeCharacterText, searchCharacterRows,
-  splitCharacterQueries,
+  serialized, splitCharacterQueries,
 } from "../lib/character-search";
 
 const cached = (key: string, title: string, edges: unknown[]) => ({
@@ -69,4 +69,42 @@ test("creates the local character index and leaves catalogue and personal state 
   const found = db.query(`SELECT DISTINCT profile_key,character_id FROM character_search_terms WHERE term IN (${lookup.map(()=>"?").join(",")})`).all(...lookup);
   expect(found.length).toBeGreaterThan(0);
   db.close();
+});
+
+test("serializes concurrent index synchronization calls", async () => {
+  const events: string[] = [];
+  let active = 0;
+  let maxActive = 0;
+  let releaseFirst!: () => void;
+  const firstGate = new Promise<void>(resolve => { releaseFirst = resolve; });
+  const sync = serialized(async (id: number) => {
+    active++;
+    maxActive = Math.max(maxActive, active);
+    events.push(`start:${id}`);
+    if (id === 1) await firstGate;
+    events.push(`end:${id}`);
+    active--;
+  });
+
+  const first = sync(1);
+  const second = sync(2);
+  await Promise.resolve();
+  expect(events).toEqual(["start:1"]);
+  releaseFirst();
+  await Promise.all([first, second]);
+
+  expect(maxActive).toBe(1);
+  expect(events).toEqual(["start:1", "end:1", "start:2", "end:2"]);
+});
+
+test("a failed serialized sync does not block the next request", async () => {
+  const calls: number[] = [];
+  const sync = serialized(async (id: number) => {
+    calls.push(id);
+    if (id === 1) throw new Error("index sync failed");
+  });
+
+  await expect(sync(1)).rejects.toThrow("index sync failed");
+  await expect(sync(2)).resolves.toBeUndefined();
+  expect(calls).toEqual([1, 2]);
 });
