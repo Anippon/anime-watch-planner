@@ -1,5 +1,6 @@
 import { Linking, Pressable, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import { serviceBrand } from "@/lib/service-brand";
 const brands = [
   {name:"Crunchyroll",match:/crunchyroll/i,color:"#F47521",bg:"#653016",mark:"C"},
   {name:"Netflix",match:/netflix/i,color:"#E50914",bg:"#64151C",mark:"N"},
@@ -16,9 +17,9 @@ const brands = [
   {name:"TikTok",match:/tiktok/i,color:"#25F4EE",bg:"#16464B",mark:"♪"},
   {name:"MyAnimeList",match:/myanimelist/i,color:"#7399ED",bg:"#243B69",mark:"MAL"},
 ];
-export function ServiceLink({url,label,service,stretch=false}:{url:string;label:string;service?:string;stretch?:boolean}){
-  const brand=brands.find(b=>b.match.test(service??""))??brands.find(b=>b.match.test(url))??{color:"#C8F500",bg:"#35421D",mark:"↗"};
-  return <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={()=>void Linking.openURL(url)} style={({pressed})=>({flex:stretch?1:undefined,opacity:pressed?.75:1,borderWidth:1,borderColor:brand.color,borderRadius:10,overflow:"hidden"})}>
+export function ServiceLink({url,label,service,accessibilityLabel,stretch=false}:{url:string;label:string;service?:string;accessibilityLabel?:string;stretch?:boolean}){
+  const brand=serviceBrand(service,url);
+  return <Pressable accessibilityRole="link" accessibilityLabel={accessibilityLabel??label} onPress={()=>void Linking.openURL(url)} style={({pressed})=>({flex:stretch?1:undefined,opacity:pressed?.75:1,borderWidth:1,borderColor:brand.color,borderRadius:10,overflow:"hidden"})}>
     <LinearGradient colors={[brand.bg,"#20212C"]} start={{x:0,y:0}} end={{x:1,y:1}} style={{minHeight:44,paddingHorizontal:10,paddingVertical:8,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:7}}>
       <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><Text style={{color:brand.color,fontWeight:"800",fontSize:14}}>{brand.mark}</Text></View>
       <Text style={{color:"#FFFFFF",fontWeight:"600",fontSize:13,flexShrink:1,textShadowColor:"#000000",textShadowOffset:{width:0,height:1},textShadowRadius:2}}>{label}</Text>

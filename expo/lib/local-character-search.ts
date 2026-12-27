@@ -1,6 +1,6 @@
 import { cacheDatabase } from "./cache-db";
 import {
-  characterRowsFromProfileCache, characterSearchLookupTerms, characterSearchPrefixTerms, characterSearchTermsForNames, searchCharacterRows, splitCharacterQueries,
+  characterRowsFromProfileCache, characterSearchLookupTerms, characterSearchPrefixTerms, characterSearchTermsForNames, searchCharacterRows, serialized, splitCharacterQueries,
   type CharacterAnimeHit, type CharacterIndexRow,
 } from "./character-search";
 
@@ -74,10 +74,12 @@ async function syncIndex(db: NonNullable<Awaited<ReturnType<typeof cacheDatabase
   }
 }
 
+const ensureIndex = serialized(syncIndex);
+
 export async function searchLocalCharacters(query: string): Promise<LocalCharacterSearch> {
   const db = await cacheDatabase();
   if (!db) return { hits: [], indexedWorks: 0, indexedCharacters: 0, available: false, tooManyQueries: false };
-  await syncIndex(db);
+  await ensureIndex(db);
   const coverage = await db.getFirstAsync<{ indexedWorks: number; indexedCharacters: number }>(
     `SELECT COUNT(DISTINCT work_key) AS indexedWorks,
       COUNT(DISTINCT work_key || char(10) || character_id) AS indexedCharacters

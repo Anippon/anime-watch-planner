@@ -643,3 +643,9 @@ Porcentajes sin cambios. Nada validado en Android.
 - Pruebas: Vitest 52/52; Bun 61/61; `npx tsc --noEmit` y `cd expo && npm run typecheck` aprobados; copias de lógica alineadas.
 - Límite y siguiente: no hay fuente regional autorizada ni interfaz para capturar claims reales; mantenerlos desconocidos hasta definir la fuente y revisar su contenido. La auditoría de disponibilidad y enlaces sigue pendiente por separado.
 - Publicación para revisión: rama `replit/territorial-license-evidence`, commit `d752024`, PR #22 hacia `main`; no se reportan checks remotos todavía. PR18–21 siguen separados y no son dependencias de código.
+
+## 27-12-2026 — Integración controlada de PR18–22
+- Rama `replit/integration-pr18-22` desde `main` (`f1c083d`), con merge commits de PR #18, #19, #20, #21 y #22; los PR originales siguen abiertos. Único conflicto textual: este ROADMAP. PR #16 no forma parte de este bloque.
+- Correcciones de integración: un solo botón de servicio (`ServiceLink`) para calendario y ficha; marca elegida por servicio o dominio; etiquetas accesibles con obra/canción; la cuenta atrás del catálogo vuelve a una línea; el índice de personajes se actualiza de a una transacción.
+- [C][P] Vitest 58/58, Bun 68/68, agente 32/32, 4 scripts Node, `tsc` raíz y Expo nativo/web, build Vite, export Expo web y bundle Android. [Q] Expo web: calendario y ficha como invitado, sin red externa. Nada validado en Android; la búsqueda por personajes requiere SQLite y no se recorrió; no se recorrió la web autenticada. ESLint ya señala formato Prettier en archivos tocados; sin otros errores con esa regla desactivada.
+- Por decidir: desde PR #21 un enlace manual fuera del dominio oficial de la plataforma (o con plataforma «Otra») se conserva guardado pero no se abre; se muestra la búsqueda. Revisar junto con la corrección manual de enlaces.

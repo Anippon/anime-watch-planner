@@ -2,11 +2,11 @@ import { poster } from "@/lib/artwork";
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useMemo, useState } from "react";
-import { FlatList, Linking, Pressable, View } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { FlatList, Pressable, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Check, Chip, Cover, fmt } from "@/components/app/parts";
+import { ServiceLink } from "@/components/app/ServiceLink";
 import { Welcome } from "@/components/app/Welcome";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
@@ -20,23 +20,6 @@ import type { Film, FilmType } from "@/lib/types";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
 import { cn } from "@/lib/utils";
-
-const STREAM_ACCENTS: Record<string,string> = {
-  Crunchyroll:"#F47521", Netflix:"#E50914", "Amazon Prime Video":"#00A8E1",
-  "Disney+":"#8394FF", "HBO Max":"#A78BFA", "Paramount+":"#77BDF2",
-  "Apple TV+":"#CCCCCC", "Universal+":"#84C6D7", HIDIVE:"#00B8DF",
-};
-function CalendarStreamingAction({service,url,label}:{service:string;url:string;label:string}) {
-  const accent=STREAM_ACCENTS[service]??"#C8CDD8";
-  return <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={()=>void Linking.openURL(url)}
-    style={({pressed})=>({borderWidth:1,borderColor:accent,borderRadius:10,overflow:"hidden",opacity:pressed?.75:1})}>
-    <LinearGradient colors={["#30313F","#17181F"]} start={{x:0,y:0}} end={{x:1,y:1}}
-      style={{minHeight:44,paddingHorizontal:12,paddingVertical:8,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:7}}>
-      <Text style={{color:accent,fontWeight:"800",fontSize:13}}>↗</Text>
-      <Text style={{color:"#FFFFFF",fontWeight:"700",fontSize:13,flexShrink:1,textShadowColor:"#000000",textShadowOffset:{width:0,height:1},textShadowRadius:2}}>{label}</Text>
-    </LinearGradient>
-  </Pressable>;
-}
 
 type Row =
   | { k: "group"; id: string; label: string; right: string }
@@ -217,8 +200,8 @@ export default function HomeScreen() {
             <Chip tone="warn">{f.platform}</Chip>
             <Pressable accessibilityRole="button" onPress={()=>router.push(`/serie/${f.id}`)}><Text className="text-[17px] font-bold leading-[22px] underline">{f.title} ›</Text></Pressable>
             <Text className="text-[13px] text-muted-foreground">{[f.studio, f.director].filter(Boolean).join(" · ")}</Text>
-            <CalendarStreamingAction service={f.platform} url={f.url ?? openUrl(f.platform, f.title)}
-              label={`${f.url ? "Abrir en" : "Buscar en"} ${f.platform}`} />
+            <View className="self-start"><ServiceLink service={f.platform} url={f.url ?? openUrl(f.platform, f.title)}
+              label={`${f.url ? "Abrir en" : "Buscar en"} ${f.platform}`} accessibilityLabel={`${f.url ? "Abrir" : "Buscar"} ${f.title} en ${f.platform}`} /></View>
           </View>
           <Check checked={f.watched} disabled={future} label={`Visto: ${f.title}`} onToggle={() => store.patchFilm(f.id, f.watched ? { watched: false, date: null } : { watched: true, date })} />
         </View>
@@ -257,8 +240,8 @@ export default function HomeScreen() {
           </View>
         </View>
         {links.length?<View className="flex-row flex-wrap gap-inline">{links.map(link=>
-          <CalendarStreamingAction key={link.site} service={link.site} url={link.url}
-            label={`${link.direct?"Abrir en":"Buscar en"} ${link.site}`} />)}</View>:null}
+          <ServiceLink key={link.site} service={link.site} url={link.url}
+            label={`${link.direct?"Abrir en":"Buscar en"} ${link.site}`} accessibilityLabel={`${link.direct?"Abrir":"Buscar"} ${s.title} en ${link.site}`} />)}</View>:null}
       </View>
     );
   };

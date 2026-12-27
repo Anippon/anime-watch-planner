@@ -236,3 +236,13 @@ export function searchCharacterRows(rows: CharacterIndexRow[], value: string, co
   hits.sort((a, b) => a.title.localeCompare(b.title, "es"));
   return { hits, indexedWorks, indexedCharacters, tooManyQueries };
 }
+
+/** Ejecuta las llamadas de una en una: la conexión SQLite no admite transacciones solapadas. */
+export function serialized<A extends unknown[]>(task: (...args: A) => Promise<void>) {
+  let tail: Promise<unknown> = Promise.resolve();
+  return (...args: A): Promise<void> => {
+    const run = tail.then(() => task(...args));
+    tail = run.catch(() => undefined);
+    return run;
+  };
+}
