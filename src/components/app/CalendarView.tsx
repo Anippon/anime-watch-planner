@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { useWebMCP } from "use-webmcp-tool";
 
 import {
-  addDays, dayPlan, DAY_NAMES, DAY_SHORT, EP_MINUTES, FILM_LABEL, fridaySlot, hypeOf, isValidISO, liveOf, longDate, openUrl, parseISO, seasonOf, shortDate, streamLinks, weekday, weekStart,
+  addDays, dayPlan, DAY_NAMES, DAY_SHORT, EP_MINUTES, FILM_LABEL, fridaySlot, hypeOf, isValidISO, liveOf, longDate, openUrl, parseISO, seasonOf, shortDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekday, weekStart,
   type PlanItem,
 } from "@/lib/schedule";
 import { useStore } from "@/lib/store";
@@ -19,7 +19,7 @@ export function SeriesCard({ item, date }: { item: PlanItem; date: string }) {
   const live = liveOf(s, ctx);
   const hype = hypeOf(s, ctx);
   const link = streamLinks(s, live)[0];
-  const streamLabel = link ? `${link.direct ? "Abrir en" : "Buscar en"} ${link.site}` : null;
+  const streamLabel = link ? streamLinkLabel(link) : null;
   const seen = (state.watched[s.id] ?? []).length;
   const future = date > today;
   return (
@@ -50,7 +50,7 @@ export function SeriesCard({ item, date }: { item: PlanItem; date: string }) {
         </p>
         <div className="mt-2 flex items-center gap-2">
           {link && streamLabel && (
-            <a href={link.url} target="_blank" rel="noreferrer" aria-label={streamLabel} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground">
+            <a href={link.url} target="_blank" rel="noreferrer" aria-label={streamLinkAccessibilityLabel(link,s.title)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground">
               <Play className="size-4 fill-current" /> {streamLabel}
             </a>
           )}

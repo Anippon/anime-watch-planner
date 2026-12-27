@@ -74,9 +74,9 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 | Canciones y enlaces existentes | 🟡 Parcial; pendiente de auditoría |
 | TV/Full, MV y reproductor | ⚪ Pendiente de auditoría |
 | Estructura de evidencia de licencias territoriales | 🟡 [C][P] Registros por servicio, variante, alcance, exclusiones y referencia fechada; sin claims reales cargados |
-| Enlaces exactos y streaming Chile | 🟡 [C][P] Botones del calendario móvil y ficha web con degradado oscuro, texto blanco sombreado y proveedor legible; conserva Abrir vs. Buscar y muestra todos los proveedores Multi. No hay logos oficiales locales. Pendiente: validar enlaces y deep links oficiales de Chile; la ficha móvil usa `ServiceLink` (PR18). |
+| Enlaces exactos y streaming Chile | 🟡 [C][P] Calendarios y fichas web/Expo conservan Abrir vs. Buscar y los destinos Multi; enlaces manuales HTTPS externos se muestran como «Manual · no verificado». No hay logos oficiales locales ni claims de disponibilidad territorial. Pendiente: validar enlaces y deep links oficiales de Chile; la ficha móvil usa `ServiceLink` (PR18). |
 | Correcciones manuales y sincronización MAL | ⚪ Pendiente |
-| Validación local de directo frente a búsqueda | 🟡 [C][P] Solo HTTPS en dominio oficial coincidente y ruta no identificada como búsqueda; no confirma disponibilidad en Chile |
+| Validación local de enlaces | 🟢 [C][P] Página oficial HTTPS coincidente y no-búsqueda conserva Abrir; enlace manual HTTPS externo o de «Otra» abre como no verificado; HTTP y credenciales no se abren como manuales. No confirma disponibilidad territorial. |
 
 #### Fase 5 — Perfiles y redes
 
@@ -648,7 +648,7 @@ Porcentajes sin cambios. Nada validado en Android.
 - Rama `replit/integration-pr18-22` desde `main` (`f1c083d`), con merge commits de PR #18, #19, #20, #21 y #22; los PR originales siguen abiertos. Único conflicto textual: este ROADMAP. PR #16 no forma parte de este bloque.
 - Correcciones de integración: un solo botón de servicio (`ServiceLink`) para calendario y ficha; marca elegida por servicio o dominio; etiquetas accesibles con obra/canción; la cuenta atrás del catálogo vuelve a una línea; el índice de personajes se actualiza de a una transacción.
 - [C][P] Vitest 58/58, Bun 68/68, agente 32/32, 4 scripts Node, `tsc` raíz y Expo nativo/web, build Vite, export Expo web y bundle Android. [Q] Expo web: calendario y ficha como invitado, sin red externa. Nada validado en Android; la búsqueda por personajes requiere SQLite y no se recorrió; no se recorrió la web autenticada. ESLint ya señala formato Prettier en archivos tocados; sin otros errores con esa regla desactivada.
-- Por decidir: desde PR #21 un enlace manual fuera del dominio oficial de la plataforma (o con plataforma «Otra») se conserva guardado pero no se abre; se muestra la búsqueda. Revisar junto con la corrección manual de enlaces.
+- [C][P] Cerrada la brecha: un `streamUrl` manual HTTPS fuera del host oficial o con proveedor «Otra» abre solo como «Manual · no verificado»; Abrir oficial y Buscar permanecen. Se rechazaron HTTP y URLs con credenciales; dominios parecidos no se consideran oficiales. No se modifica ni se infiere evidencia territorial.
 
 ## 27-12-2026 — Contingencia Lovable basada en PR23
 - [R] La rama de contingencia parte del HEAD de PR23 (`c747693`), hijo directo de `origin/main` (`f1c083d`); no contiene el updater experimental de PR24. Los manifests, locks y `.lovable` coinciden con `origin/main`; no hay cambios de dependencias, servicios ni migraciones.
@@ -656,3 +656,10 @@ Porcentajes sin cambios. Nada validado en Android.
 - [R] La funcionalidad de catálogo, caché, búsqueda y perfiles de `0769d77` ya coincide con PR23 en las rutas solapadas. La única diferencia de código está en búsqueda local: PR23 ya serializa la sincronización SQLite y `main` local no; por eso no porté funcionalidad. Las demás diferencias de solapamiento son documentación.
 - [Tests] Añadí dos pruebas focalizadas para la serialización ya existente: exclusión de tareas concurrentes y continuación tras error. Raíz 25/25, Expo 12/12; typecheck raíz y `npm run typecheck` Expo aprobados. No se compiló Android ni se usó Lovable.
 - [R] `main` local sigue dos commits por delante de `origin/main`, con nueve rutas solapadas; no se incorporaron. Integración futura: revisar PR23 hacia `origin/main`; si también se desean esos commits locales, reconciliar esas rutas primero. No se crea PR vacío ni se fusiona ahora.
+
+## 27-12-2026 — Enlaces manuales HTTPS de streaming
+- [C][P] `streamLinks` abre URLs manuales solo con HTTPS válido y sin credenciales. Si el host no corresponde al servicio seleccionado, o el proveedor es «Otra», la acción visible y accesible es «Manual · no verificado»; no se presenta como disponibilidad confirmada. URLs oficiales verificadas por host/ruta mantienen Abrir; sin destino manual válido se conserva Buscar.
+- [C][P] Web: calendario y ficha. Expo: calendario y ficha. Se añadió una explicación junto al campo de enlace guardado de la ficha web.
+- [Tests] Raíz: streaming, calendario y evidencia territorial 29/29; Expo: 7/7. Typecheck raíz y typecheck Expo nativo/web aprobados. No se ejecutó build Android.
+- [R] El servidor local regeneró los hashes de fuentes en `expo/lib/api-contract.json`; los esquemas y operaciones API no cambiaron.
+- [R] La evidencia territorial existente, sus alcances y exclusiones no se modificaron; HTTPS, dominio oficial y etiqueta manual no prueban disponibilidad en Chile, LATAM, Sudamérica, Américas ni global.

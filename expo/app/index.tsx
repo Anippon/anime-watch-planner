@@ -13,7 +13,7 @@ import { Text } from "@/components/ui/Text";
 import { useStore } from "@/lib/app-store";
 import { extraItems } from "@/lib/catchup";
 import {
-  addDays, dayPlan, DAY_NAMES, DAY_SHORT, EP_MINUTES, FILM_LABEL, fridaySlot, hypeOf, liveOf, longDate, openUrl, parseISO, pendingItems, shortDate, streamLinks, weekday, weekStart,
+  addDays, dayPlan, DAY_NAMES, DAY_SHORT, EP_MINUTES, FILM_LABEL, fridaySlot, hypeOf, liveOf, longDate, openUrl, parseISO, pendingItems, shortDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekday, weekStart,
   type PendingItem, type PlanItem,
 } from "@/lib/schedule";
 import type { Film, FilmType } from "@/lib/types";
@@ -240,8 +240,8 @@ export default function HomeScreen() {
           </View>
         </View>
         {links.length?<View className="flex-row flex-wrap gap-inline">{links.map(link=>
-          <ServiceLink key={link.site} service={link.site} url={link.url}
-            label={`${link.direct?"Abrir en":"Buscar en"} ${link.site}`} accessibilityLabel={`${link.direct?"Abrir":"Buscar"} ${s.title} en ${link.site}`} />)}</View>:null}
+          <ServiceLink key={link.site} service={link.manual?undefined:link.site} url={link.url}
+            label={streamLinkLabel(link)} accessibilityLabel={streamLinkAccessibilityLabel(link,s.title)} />)}</View>:null}
       </View>
     );
   };

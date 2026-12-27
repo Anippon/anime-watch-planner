@@ -13,7 +13,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, PLATFORMS, shortDate, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
+import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, PLATFORMS, shortDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
 import { place } from "@/lib/season";
 import { fetchTracks, savedTracks } from "@/lib/sources";
 import { useStore } from "@/lib/store";
@@ -159,8 +159,9 @@ function EditForm({ series, onDone, pick }: { pick: ReturnType<typeof replacemen
         </div>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="e-url">Enlace directo en la plataforma (opcional)</Label>
+        <Label htmlFor="e-url">Enlace HTTPS guardado (opcional)</Label>
         <Input id="e-url" type="url" placeholder="https://…" value={f.streamUrl ?? ""} onChange={(e) => set("streamUrl", e.target.value.trim() || null)} />
+        <p className="text-xs text-muted-foreground">Los enlaces fuera del dominio oficial se abrirán como manuales y no verificados; no confirman disponibilidad territorial.</p>
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="submit">Guardar</Button>
@@ -382,9 +383,9 @@ export function DetailSheet({ date }: { date: string }) {
               <h3 className="mb-2 font-bold">Streaming</h3>
               <div className="flex flex-wrap gap-2">
                 {links.map((l) => {
-                  const accent=STREAM_ACCENTS[l.site]??"#C8CDD8";
-                  const label=`${l.direct?"Abrir en":"Buscar en"} ${l.site}`;
-                  return <a key={l.site} aria-label={label} href={l.url} target="_blank" rel="noreferrer"
+                  const accent=l.manual?"#C8CDD8":STREAM_ACCENTS[l.site]??"#C8CDD8";
+                  const label=streamLinkLabel(l);
+                  return <a key={l.site} aria-label={streamLinkAccessibilityLabel(l,s.title)} href={l.url} target="_blank" rel="noreferrer"
                     className="inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 text-sm font-bold text-white transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
                     style={{backgroundImage:"linear-gradient(135deg, #30313F 0%, #17181F 100%)",borderColor:accent,boxShadow:"0 2px 8px rgba(0,0,0,.28)"}}>
                     <Play className="size-4 fill-current" style={{color:accent}} />

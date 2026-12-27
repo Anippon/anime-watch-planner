@@ -23,7 +23,7 @@ import { RatingInput } from "@/components/ui/RatingInput";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { useStore } from "@/lib/app-store";
-import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, shortDate, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
+import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, shortDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
 import { place } from "@/lib/season";
 import { savedTracks, songRatingIds } from "@/lib/sources";
 import type { Status } from "@/lib/types";
@@ -130,7 +130,7 @@ export default function SeriesScreen() {
       </View>
       <View className="flex-row flex-wrap gap-stack">
         {streamLinks(s, live).map((l) => (
-          <ServiceLink key={l.site} service={l.site} url={l.url} label={`${l.direct ? "Abrir en" : "Buscar en"} ${l.site}`} />
+          <ServiceLink key={l.site} service={l.manual?undefined:l.site} url={l.url} label={streamLinkLabel(l)} accessibilityLabel={streamLinkAccessibilityLabel(l,s.title)} />
         ))}
       </View>
 

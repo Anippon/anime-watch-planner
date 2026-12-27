@@ -302,22 +302,30 @@ function canonicalStreamSite(value: string): string | null {
   const key = value.toLowerCase().replace(/[^a-z0-9]/g, "");
   return SERVICE_BY_KEY[key] ?? null;
 }
-/** Valida HTTPS, dominio oficial y ruta no-búsqueda; no prueba catálogo regional. */
-function isOfficialStreamPage(site: string, rawUrl: string): boolean {
-  const canonical = canonicalStreamSite(site);
-  const hosts = canonical ? OFFICIAL_STREAM_HOSTS[canonical] : undefined;
-  if (!hosts || !rawUrl.trim()) return false;
+function safeHttpsStreamUrl(rawUrl: string): URL | null {
+  if (!rawUrl.trim()) return null;
   try {
     const url = new URL(rawUrl.trim());
-    if (url.protocol !== "https:" || url.username || url.password) return false;
-    const host = url.hostname.toLowerCase();
-    if (!hosts.some((domain) => host === domain || host.endsWith(`.${domain}`))) return false;
-    const path = url.pathname.toLowerCase();
-    if (!path.split("/").some(Boolean) || /(?:^|\/)(?:search|find|browse)(?:\/|$)/.test(path)) return false;
-    return ![...url.searchParams.keys()].some((key) => /^(?:q|query|term|phrase|search)$/i.test(key));
+    if (url.protocol !== "https:" || !url.hostname || url.username || url.password) return null;
+    return url;
   } catch {
-    return false;
+    return null;
   }
+}
+function hasOfficialStreamHost(site: string, url: URL): boolean {
+  const canonical = canonicalStreamSite(site);
+  const hosts = canonical ? OFFICIAL_STREAM_HOSTS[canonical] : undefined;
+  if (!hosts || url.port) return false;
+  const host = url.hostname.toLowerCase();
+  return hosts.some((domain) => host === domain || host.endsWith(`.${domain}`));
+}
+/** Valida HTTPS, dominio oficial y ruta no-búsqueda; no prueba catálogo regional. */
+function isOfficialStreamPage(site: string, rawUrl: string): boolean {
+  const url = safeHttpsStreamUrl(rawUrl);
+  if (!url || !hasOfficialStreamHost(site, url)) return false;
+  const path = url.pathname.toLowerCase();
+  if (!path.split("/").some(Boolean) || /(?:^|\/)(?:search|find|browse)(?:\/|$)/.test(path)) return false;
+  return ![...url.searchParams.keys()].some((key) => /^(?:q|query|term|phrase|search)$/i.test(key));
 }
 export const PLATFORMS = ["Crunchyroll", "Netflix", "Amazon Prime Video", "Disney+", "HBO Max", "Paramount+", "Apple TV+", "Universal+", "HIDIVE", "Multi", "Otra"];
 
@@ -326,22 +334,35 @@ export interface StreamLink {
   url: string;
   /** true = host oficial y ruta no-búsqueda; no implica disponibilidad en Chile. */
   direct: boolean;
+  /** true = URL HTTPS manual fuera del host oficial, o proveedor sin dominio oficial conocido. */
+  manual: boolean;
 }
-/** Usa destinos oficiales que coinciden con la plataforma; si no, conserva la búsqueda. */
+export function streamLinkLabel(link: StreamLink): string {
+  if (link.manual) return "Manual · no verificado";
+  return `${link.direct ? "Abrir en" : "Buscar en"} ${link.site}`;
+}
+export function streamLinkAccessibilityLabel(link: StreamLink, title: string): string {
+  if (link.manual) return `Abrir enlace manual no verificado de ${title}`;
+  return `${link.direct ? "Abrir" : "Buscar"} ${title} en ${link.site}`;
+}
+/** Abre HTTPS manuales sin validarlos como servicio ni como disponibilidad territorial. */
 export function streamLinks(s: Series, live: LiveInfo | undefined): StreamLink[] {
   const sites = s.platform === "Multi" ? ["Crunchyroll", "Netflix", "Disney+"] : [canonicalStreamSite(s.platform) ?? s.platform];
   const q = encodeURIComponent(s.title.replace(/\s*(Season \d+|Part \d+|S\d+)\b.*$/i, "").trim() || s.title);
   const out: StreamLink[] = [];
   sites.forEach((requestedSite, i) => {
     const site = canonicalStreamSite(requestedSite) ?? requestedSite;
-    const manual = i === 0 && s.streamUrl && isOfficialStreamPage(site, s.streamUrl) ? s.streamUrl.trim() : null;
+    const savedUrl = i === 0 && s.streamUrl ? safeHttpsStreamUrl(s.streamUrl) : null;
+    const direct = savedUrl && isOfficialStreamPage(site, savedUrl.href) ? savedUrl.href : null;
+    const manual = savedUrl && !hasOfficialStreamHost(site, savedUrl) ? savedUrl.href : null;
     const found = canonicalStreamSite(site)
       ? live?.links.find((l) => canonicalStreamSite(l.site) === site && isOfficialStreamPage(site, l.url))?.url ?? null
       : null;
     const build = SEARCH[site];
-    if (manual) out.push({ site, url: manual, direct: true });
-    else if (found) out.push({ site, url: found, direct: true });
-    else out.push({ site, url: build ? build(q) : `https://www.google.com/search?q=${q}+ver+anime+online`, direct: false });
+    if (direct) out.push({ site, url: direct, direct: true, manual: false });
+    else if (manual) out.push({ site, url: manual, direct: false, manual: true });
+    else if (found) out.push({ site, url: found, direct: true, manual: false });
+    else out.push({ site, url: build ? build(q) : `https://www.google.com/search?q=${q}+ver+anime+online`, direct: false, manual: false });
   });
   return out;
 }
