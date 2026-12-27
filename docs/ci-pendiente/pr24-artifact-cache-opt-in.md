@@ -16,7 +16,7 @@ No activar la variable hasta comprobar el uso compartido de Actions/Packages y l
 
 ## Caché de dependencias
 
-- **Bun:** `oven-sh/setup-bun` instala y cachea el ejecutable de Bun, pero no ofrece caché del almacén de paquetes. `actions/cache` podría guardar `~/.bun/install/cache` con clave basada en `expo/bun.lock`; esa caché también consume almacenamiento y no se habilita mientras no se verifique su uso.
+- **Bun:** `oven-sh/setup-bun` instala y cachea el ejecutable de Bun, pero no ofrece caché del almacén de paquetes. `bun pm cache` muestra la ruta efectiva; en Linux es `$HOME/.cache/.bun/install/cache`. El script actual usa `HOME` temporal, así que esa caché desaparece al terminar el run. Persistirla con `actions/cache` requeriría fijar explícitamente la ruta y consume almacenamiento; no se habilita mientras no se verifique su uso.
 - **Gradle:** `gradle/actions/setup-gradle` puede reutilizar el wrapper y dependencias de Gradle. La caché mejorada figura como gratuita para repositorios públicos, pero GitHub documenta un límite predeterminado de **10 GB por repositorio**, eliminación de entradas sin uso por más de 7 días y posible cobro por exceso. El script local-only usa un `HOME` temporal y entorno limpio; para usar caché habría que pasar de forma explícita un `GRADLE_USER_HOME` controlado, sin conservar configuración ni credenciales.
 
 Por seguridad y coste, no activé ninguna caché. El run actual conserva su entorno aislado y no lo cancelé ni dupliqué.
