@@ -1,4 +1,4 @@
-import { VERSION, DIRECT, buildCatalog, chooseModels, validateInput, parseProposal, quotaNext, limit, providerEndpoint, requestBody } from './core.mjs';
+import { VERSION, DIRECT, buildCatalog, chooseModels, validateInput, parseProposal, quotaNextForProvider, quotaPolicy, validQuotaPolicy, providerEndpoint, requestBody } from './core.mjs';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const error=(code,status)=>json({error:code},status);
 async function authorized(req,env) {
@@ -85,13 +85,16 @@ export class AgentQuota {
   constructor(ctx,env){this.ctx=ctx;this.env=env;}
   async fetch(req){
     if(req.method!=='POST')return error('METHOD',405);
+    let reservation;try{reservation=await readBounded(req,4000);}catch{return error('INVALID_QUOTA',400);}
+    const {policy,provider}=reservation??{};
+    if(!validQuotaPolicy(policy)||!policy.byProvider.some(p=>p.provider===provider))return error('INVALID_QUOTA',400);
     const result=this.ctx.storage.transactionSync(()=>{
       const sql=this.ctx.storage.sql;
       sql.exec('CREATE TABLE IF NOT EXISTS counters (id INTEGER PRIMARY KEY, value TEXT NOT NULL)');
       const row=sql.exec('SELECT value FROM counters WHERE id=1').toArray()[0];
-      const next=quotaNext(row?JSON.parse(row.value):null,Date.now(),limit(this.env.DAILY_LIMIT,40,100),limit(this.env.MINUTE_LIMIT,4,10));
+      const next=quotaNextForProvider(row?JSON.parse(row.value):null,Date.now(),policy,provider);
       if(next.allowed)sql.exec('INSERT INTO counters(id,value) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value',JSON.stringify(next.state));
-      return {allowed:next.allowed,remaining:next.remaining};
+      return {allowed:next.allowed,remaining:next.remaining,reason:next.reason};
     });
     return json(result);
   }
@@ -101,26 +104,40 @@ export function createHandler(fetcher=(url,init)=>globalThis.fetch(url,init)) {
   return async (req,env)=>{
     const path=new URL(req.url).pathname;
     if(!await authorized(req,env))return error('UNAUTHORIZED',401);
+    const modern=req.headers.get('X-Agent-Quota-Protocol')==='2';
     if(path==='/v1/config'&&req.method==='GET'){
       const cat=await catalogue(env,fetcher);
-      return json({version:VERSION,checkedAt:new Date().toISOString(),...cat,dailyLimit:limit(env.DAILY_LIMIT,40,100),providers:['openrouter','cloudflare',...Object.keys(DIRECT)],mode:'free-only',automaticWrites:false});
+      const policy=quotaPolicy(env,cat.models,modern);
+      return json({version:VERSION,checkedAt:new Date().toISOString(),...cat,dailyLimit:modern?policy.dailyLimit:Math.max(1,policy.dailyLimit),...(modern?{quotaByProvider:policy.byProvider,minuteLimit:policy.minuteLimit}:{}),providers:['openrouter','cloudflare',...Object.keys(DIRECT)],mode:'free-only',automaticWrites:false});
     }
     if(path!=='/v1/review'||req.method!=='POST')return error('NOT_FOUND',404);
     let input;try{input=validateInput(await readBounded(req));}catch{return error('INVALID_INPUT',400);}
     if(!env.QUOTA)return error('QUOTA_NOT_READY',503);
     const {models}=await catalogue(env,fetcher);
-    let candidates;try{candidates=chooseModels(models,input.preferred,input.task);}catch{return error('MODEL_NOT_AVAILABLE',409);}
+    let candidates;try{candidates=chooseModels(models,input.preferred,input.task,Infinity);}catch{return error('MODEL_NOT_AVAILABLE',409);}
     if(!candidates.length)return error('NO_FREE_MODELS',503);
     const external=await anilistEvidence(input,fetcher);
     if(external.status==='identity-mismatch')return error('IDENTITY_MISMATCH',409);
     input.evidence=[...external.rows,...input.evidence].slice(0,8);
     const quota=env.QUOTA.get(env.QUOTA.idFromName('owner-global'));
+    const policy=quotaPolicy(env,models,modern), exhausted=new Set();
+    let attempts=0;
     for(const model of candidates){
-      let count;try{const res=await quota.fetch('https://internal/reserve',{method:'POST'});if(!res.ok)throw Error();count=await res.json();}catch{return error('QUOTA_NOT_READY',503);}
-      if(!count.allowed)return error('FREE_QUOTA_REACHED',429);
+      if(attempts>=3)break;
+      if(exhausted.has(model.provider))continue;
+      let count;try{
+        const res=await quota.fetch('https://internal/reserve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({policy,provider:model.provider})});
+        if(!res.ok)throw Error();count=await res.json();
+        if(typeof count.allowed!=='boolean'||!Number.isSafeInteger(count.remaining)||count.remaining<0||count.remaining>policy.dailyLimit)throw Error();
+      }catch{return error('QUOTA_NOT_READY',503);}
+      if(!count.allowed){
+        if(count.reason==='provider'){exhausted.add(model.provider);continue;}
+        return error('FREE_QUOTA_REACHED',429);
+      }
+      attempts++;
       try{const result=await invoke(model,input,env,fetcher);return json({...result,model:{provider:model.provider,id:model.id},remaining:count.remaining,sourceStatus:external.status,evidenceLabels:result.evidenceIndices.map(i=>input.evidence[i].source),checkedAt:new Date().toISOString()});}catch{/* no provider content or secrets in logs; try the next strictly allowed model */}
     }
-    return error('PROVIDERS_UNAVAILABLE',503);
+    return attempts?error('PROVIDERS_UNAVAILABLE',503):error('FREE_QUOTA_REACHED',429);
   };
 }
 export default {fetch:createHandler()};
