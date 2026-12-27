@@ -75,52 +75,12 @@ jobs:
           adb start-server
           for i in $(seq 1 60); do
             kill -0 "$emulator_pid" || { echo "El emulador terminó antes de conectar ADB"; exit 1; }
-            if adb devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device
-          booted=0
-          for i in $(seq 1 72); do
-            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
-              booted=1
-              break
-            fi
-            sleep 5
-          done
-          test "$booted" = 1
-          adb shell getprop ro.build.version.release
-          adb shell getprop ro.product.cpu.abi
-          adb shell getprop ro.build.version.sdk | grep -q '^35'
-          adb shell wm dismiss-keyguard
-          adb shell am start -W -a android.settings.SETTINGS | tee "$RUNNER_TEMP/awp-settings.log"
-          grep -q 'Status: ok' "$RUNNER_TEMP/awp-settings.log"
-          adb shell input keyevent KEYCODE_HOME
-          echo "Android 15 booted; Settings launched successfully; ADB input verified."
-          echo "## Emulador disponible" >> "$GITHUB_STEP_SUMMARY"
-          echo "Android 15 / API 35, KVM, arranque y navegación ADB comprobados. No se instaló todavía el APK del proyecto." >> "$GITHUB_STEP_SUMMARY"
-; then
+            if adb devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device$'; then
               break
             fi
             sleep 3
           done
-          adb devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device
-          booted=0
-          for i in $(seq 1 72); do
-            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
-              booted=1
-              break
-            fi
-            sleep 5
-          done
-          test "$booted" = 1
-          adb shell getprop ro.build.version.release
-          adb shell getprop ro.product.cpu.abi
-          adb shell getprop ro.build.version.sdk | grep -q '^35'
-          adb shell wm dismiss-keyguard
-          adb shell am start -W -a android.settings.SETTINGS | tee "$RUNNER_TEMP/awp-settings.log"
-          grep -q 'Status: ok' "$RUNNER_TEMP/awp-settings.log"
-          adb shell input keyevent KEYCODE_HOME
-          echo "Android 15 booted; Settings launched successfully; ADB input verified."
-          echo "## Emulador disponible" >> "$GITHUB_STEP_SUMMARY"
-          echo "Android 15 / API 35, KVM, arranque y navegación ADB comprobados. No se instaló todavía el APK del proyecto." >> "$GITHUB_STEP_SUMMARY"
-
+          adb devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device$'
           booted=0
           for i in $(seq 1 72); do
             if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
