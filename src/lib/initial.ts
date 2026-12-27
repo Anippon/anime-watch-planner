@@ -3,6 +3,7 @@ import { SEED_MOVIES, SEED_SERIES } from "@/data/seed";
 
 import { slug } from "./season";
 import { normalizeCatchUp } from "./catchup";
+import { normalizeTerritorialLicenses } from "./territorial-licenses";
 import { DEFAULT_NOTIFICATION_SETTINGS, DEFAULT_SETTINGS, type Film, type UserState } from "./types";
 
 function isoFromDMY(s: string): string | null {
@@ -35,7 +36,9 @@ export function normalizeState(raw: unknown): UserState {
   const r = raw as Partial<UserState>;
   return {
     version: 1,
-    series: r.series ?? base.series,
+    series: (r.series ?? base.series).map((s) => s.territorialLicenseEvidence === undefined
+      ? s
+      : { ...s, territorialLicenseEvidence: normalizeTerritorialLicenses(s.territorialLicenseEvidence) }),
     films: Array.isArray(r.films) ? r.films.map(connectFilm) : base.films,
     watched: r.watched ?? {},
     settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) },
