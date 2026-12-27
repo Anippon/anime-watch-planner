@@ -5,7 +5,7 @@
 |---|---|
 | Datos (emisión, catálogo, cuenta) con copia local | Ya existía; no cambia |
 | Aviso de APK nuevo desde GitHub Releases con manifiesto firmado | Código y pruebas; desactivado hasta configurar la clave |
-| Descarga e instalación | Las hace el navegador y Android, con confirmación del usuario |
+| Descarga, SHA-256 e instalación | La app descarga en caché, compara tamaño y SHA-256 firmados y solo entonces abre Android |
 | OTA (`expo-updates`) | Incluido y **desactivado**; falta servidor y certificado |
 | CI y release firmado | Plantillas en `docs/ci-pendiente/`, **inactivas** y nunca ejecutadas |
 | Validación en teléfono | Pendiente |
@@ -18,12 +18,62 @@ git mv docs/ci-pendiente/*.yml .github/workflows/
 ```
 Haz primero la configuración de abajo y revisa la primera ejecución de CI: el APK nunca se ha compilado con Gradle.
 
+### Permisos mínimos de las plantillas
+- CI, comprobaciones y compilación de APK: `contents: read`; no requieren secretos ni permisos de escritura.
+- Guardia del release: `contents: read` y `actions: read` para consultar el entorno protegido.
+- Solo `sign-and-draft`: `contents: write` para subir APK y manifiesto al release borrador. Los secretos quedan limitados al entorno `release`, después de la aprobación.
+- Mover/crear workflows en GitHub requiere el scope `workflow` además del acceso de escritura al repositorio para la credencial que sube el cambio. Esto es distinto de los permisos de `GITHUB_TOKEN` que usan las ejecuciones.
+
+Las plantillas conservan esos alcances y siguen inactivas; esta revisión no modificó permisos ni las activó.
+
 ## Antes del primer release: la firma
 Android solo actualiza sobre la app instalada si paquete y certificado coinciden.
-El repositorio no contiene la clave del APK actual (puede tenerla quien lo compiló, p. ej. Lovable).
-- Si la consigues, úsala. 
-- Si no, hará falta **una** reinstalación: exporta el respaldo (Cuenta → Respaldo local), guárdalo fuera de la app, desinstala, instala el APK nuevo y restaura.
-  El respaldo no incluye cachés ni traducciones de SQLite: se vuelven a obtener.
+El identificador configurado en este proyecto es `app.animewatchplanner.rmzg3s`; no hay un APK instalado ni un certificado original disponible en este entorno para compararlos. No se leyó ninguna clave ni se generó una clave definitiva.
+
+### Comparar la identidad sin revelar claves privadas
+Haz la comparación en tu equipo y teléfono autorizados. Solo se necesita leer el certificado público; no envíes keystores, contraseñas ni claves privadas.
+
+1. Antes de cambiar o desinstalar la app, conecta el teléfono con depuración USB autorizada y confirma el paquete instalado:
+   ```
+   adb shell pm list packages app.animewatchplanner.rmzg3s
+   adb shell pm path app.animewatchplanner.rmzg3s
+   ```
+   Extrae el `base.apk` que devuelve `pm path` (si Android permite leerlo mediante `adb pull`) y confirma su identidad:
+   ```
+   installed_path="$(adb shell pm path app.animewatchplanner.rmzg3s | sed -n 's/^package://p' | head -1 | tr -d '\r')"
+   test -n "$installed_path"
+   adb pull "$installed_path" installed.apk
+   $ANDROID_HOME/build-tools/VERSION/apksigner verify --print-certs installed.apk
+   ```
+   Conserva el valor `Signer #1 certificate SHA-256 digest`. Si `adb pull` devuelve permiso denegado, no intentes eludirlo: consigue el APK original o la huella de quien lo firmó.
+2. Comprueba el candidato sin instalarlo:
+   ```
+   $ANDROID_HOME/build-tools/VERSION/aapt2 dump badging candidato.apk | head -1
+   $ANDROID_HOME/build-tools/VERSION/apksigner verify --print-certs candidato.apk
+   ```
+   `aapt2` debe mostrar `package: name='app.animewatchplanner.rmzg3s'`. La huella SHA-256 del certificado de firma del candidato debe coincidir exactamente con la del APK instalado. Quita los dos puntos y compara sin distinguir mayúsculas. Confirma también que su `versionCode` sea mayor:
+   ```
+   $ANDROID_HOME/build-tools/VERSION/aapt2 dump badging candidato.apk | head -1
+   ```
+   Una huella distinta significa que Android no permitirá actualizar encima con ese APK. El nombre de paquete igual, por sí solo, no basta.
+3. Si tienes el keystore original, puedes comparar su certificado público localmente, sin exportar ni compartir la clave privada:
+   ```
+   keytool -list -v -keystore RUTA_LOCAL -alias ALIAS
+   ```
+   La línea `SHA256` debe coincidir con `Signer #1 certificate SHA-256 digest` del APK instalado. No pongas la ruta, contraseña ni alias real en el repositorio, chat o comandos compartidos. Si el certificado no coincide, detente: busca el APK/keystore correcto antes de publicar.
+
+No es posible recuperar la clave privada desde un APK. El identificador configurado sí está disponible en el proyecto, pero la identidad criptográfica solo se puede conservar al firmar con el mismo certificado original y su clave correspondiente.
+
+### Respaldo antes de una reinstalación
+Primero intenta una actualización normal sobre la instalación existente: no desinstales la app. Si Android rechaza el certificado, cancela el instalador y no borres la app.
+
+Si confirmaste que tendrás que instalar desde cero:
+1. En la app actual abre Cuenta → Respaldo local → Compartir / guardar respaldo.
+2. Guarda el texto JSON fuera del teléfono o en un lugar que siga accesible después de desinstalar. Confirma que puedes volver a abrir/copiar ese texto.
+3. Solo entonces desinstala, instala el APK nuevo y abre Cuenta → Respaldo local.
+4. Pega el JSON en el campo del respaldo y elige Restaurar respaldo pegado; confirma que calendario y valoraciones locales reaparecieron.
+
+La reinstalación borra los datos privados de la app. El respaldo guarda calendario y valoraciones locales, pero no cachés ni traducciones de SQLite; se vuelven a obtener.
 
 Guarda la clave y sus contraseñas en dos lugares seguros; perderlas obliga a reinstalar.
 
@@ -47,8 +97,15 @@ instalada y comprobar que conserva los datos → publicar el borrador a mano (co
 
 ## Integridad: alcance real
 La app verifica la firma Ed25519 del manifiesto, el paquete, que la versión sea superior y que la descarga sea de
-este repositorio. **No calcula el SHA-256 del archivo descargado** (lo muestra para compararlo). Android rechaza
-instalar sobre la app un APK firmado con otra clave. Una instalación desde cero no tiene esa protección.
+este repositorio. La descarga queda en la caché privada de la app; comprueba que su tamaño sea idéntico al firmado y
+calcula el SHA-256 nativo del archivo antes de abrir el instalador. Si cualquiera de esas verificaciones falla, borra
+el archivo y no inicia la instalación. Se limita el tamaño anunciado a 250 MiB para evitar descargas anómalas. Android
+también exige el mismo certificado para actualizar sobre una instalación existente. La comprobación del hash no prueba
+que el APK preserve datos ni sustituye la revisión del certificado.
+
+El manifiesto Ed25519 se valida antes de descargar: forma y longitudes de clave/firma, firma, versión/esquema,
+paquete, URL bajo las publicaciones de este repositorio, huellas, tamaño y fecha. Los datos inválidos o sin clave
+provocan rechazo; no se ofrece continuar sin verificación.
 
 ## Recuperación
 - APK defectuoso: publicar la corrección con un número mayor. Android no permite bajar de versión sin desinstalar.

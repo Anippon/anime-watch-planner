@@ -3,7 +3,8 @@ import { generateKeyPairSync } from "node:crypto";
 
 // @ts-expect-error script de publicación sin tipos
 import { buildEnvelope, publicKeyOf } from "../../scripts/sign-update-manifest.mjs";
-import { checkForUpdate, UPDATE_MANIFEST_URL, verifyManifest } from "../lib/update-manifest";
+import { checkForUpdate, MAX_APK_SIZE_BYTES, UPDATE_MANIFEST_URL, verifyManifest } from "../lib/update-manifest";
+import { verifyAndOpenApk } from "../lib/update-download-core";
 // @ts-expect-error configuración CommonJS
 import appConfig from "../app.config.js";
 
@@ -32,15 +33,61 @@ test("rechaza firma ajena, contenido alterado, otra app y descargas externas", a
   const doc = JSON.parse(envelope()) as { payload: string; signature: string };
   const altered = Buffer.from(JSON.stringify({ ...manifest, versionCode: 3 })).toString("base64");
   expect((await check(JSON.stringify({ ...doc, payload: altered }))).kind).toBe("rejected");
+  expect((await check(JSON.stringify({ ...doc, extra: true }))).kind).toBe("rejected");
+  for (const signature of ["!", Buffer.from("short").toString("base64")]) {
+    expect((await check(JSON.stringify({ ...doc, signature }))).kind).toBe("rejected");
+  }
+  expect((await check(envelope(), { publicKey: "not-base64" })).kind).toBe("rejected");
   for (const over of [
     { package: "com.example.other" },
     { schema: 2 },
     { apk: { ...manifest.apk, url: "https://example.invalid/a.apk" } },
     { apk: { ...manifest.apk, url: "https://github.com/Anippon/anime-watch-planner/releases/download/../../x/a.apk" } },
     { apk: { ...manifest.apk, sha256: "no" } },
+    { apk: { ...manifest.apk, size: 0 } },
+    { apk: { ...manifest.apk, size: MAX_APK_SIZE_BYTES + 1 } },
     { certSha256: "" },
+    { publishedAt: "no-es-una-fecha" },
   ]) expect(() => verifyManifest(envelope(over), publicKey, PACKAGE)).toThrow();
   expect((await check("<html>")).kind).toBe("rejected");
+});
+
+test("solo entrega el APK al instalador después de comprobar tamaño y SHA-256", async () => {
+  const events: string[] = [];
+  const file = {
+    size: manifest.apk.size,
+    digest: async (algorithm: "SHA-256") => {
+      events.push(`digest:${algorithm}`);
+      return manifest.apk.sha256;
+    },
+    delete: () => events.push("delete"),
+  };
+  await verifyAndOpenApk(manifest, file, async () => { events.push("open"); });
+  expect(events).toEqual(["digest:SHA-256", "open"]);
+});
+
+test("no abre el instalador y borra el APK si cambia el tamaño, el hash o falla la lectura", async () => {
+  for (const downloaded of [
+    { size: manifest.apk.size + 1, digest: async () => manifest.apk.sha256 },
+    { size: manifest.apk.size, digest: async () => "c".repeat(64) },
+    { size: manifest.apk.size, digest: async () => { throw new Error("digest falló"); } },
+  ]) {
+    let opened = false, deleted = false;
+    await expect(verifyAndOpenApk(manifest, { ...downloaded, delete: () => { deleted = true; } }, async () => { opened = true; }))
+      .rejects.toThrow();
+    expect(opened).toBe(false);
+    expect(deleted).toBe(true);
+  }
+});
+
+test("borra un APK verificado si Android no puede abrir el instalador", async () => {
+  let deleted = false;
+  await expect(verifyAndOpenApk(manifest, {
+    size: manifest.apk.size,
+    digest: async () => manifest.apk.sha256,
+    delete: () => { deleted = true; },
+  }, async () => { throw new Error("installer unavailable"); })).rejects.toThrow("installer unavailable");
+  expect(deleted).toBe(true);
 });
 
 test("sin clave no consulta nada; sin red o sin publicación no afirma nada", async () => {

@@ -5,6 +5,7 @@ import { ed25519 } from "@noble/curves/ed25519.js";
 export const UPDATE_REPOSITORY = "Anippon/anime-watch-planner";
 export const UPDATE_MANIFEST_URL = `https://github.com/${UPDATE_REPOSITORY}/releases/latest/download/awp-update.json`;
 const MAX_MANIFEST = 16_384;
+export const MAX_APK_SIZE_BYTES = 250 * 1024 * 1024;
 declare function atob(data: string): string;
 
 export interface UpdateManifest {
@@ -26,6 +27,9 @@ export type UpdateCheck =
 export interface Installed { package: string; versionCode: number }
 
 const base64 = (value: string): Uint8Array<ArrayBuffer> => {
+  if (!/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(value)) {
+    throw new Error("base64 inválido");
+  }
   const raw = atob(value);
   const out = new Uint8Array(raw.length);
   for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
@@ -43,8 +47,12 @@ export function verifyManifest(envelope: string, publicKey: string, expectedPack
   try {
     const doc = JSON.parse(envelope) as { payload?: unknown; signature?: unknown };
     if (typeof doc.payload !== "string" || typeof doc.signature !== "string") throw new Error("forma");
+    if (Object.keys(doc).length !== 2 || !("payload" in doc) || !("signature" in doc)) throw new Error("campos");
     payload = base64(doc.payload);
-    ok = ed25519.verify(base64(doc.signature), payload, base64(publicKey));
+    const signature = base64(doc.signature);
+    const key = base64(publicKey);
+    if (signature.length !== 64 || key.length !== 32) throw new Error("longitud");
+    ok = ed25519.verify(signature, payload, key);
   } catch {
     throw new Error("Manifiesto ilegible");
   }
@@ -53,7 +61,12 @@ export function verifyManifest(envelope: string, publicKey: string, expectedPack
   if (m?.schema !== 1) throw new Error("Formato de manifiesto no admitido");
   if (m.package !== expectedPackage) throw new Error("El manifiesto es de otra aplicación");
   if (!positive(m.versionCode) || typeof m.versionName !== "string" || !/^\d+\.\d+\.\d+$/.test(m.versionName)) throw new Error("Versión inválida");
-  if (!m.apk || !HEX64.test(m.apk.sha256) || !HEX64.test(m.certSha256) || !positive(m.apk.size)) throw new Error("Huellas del APK inválidas");
+  if (!m.apk || !HEX64.test(m.apk.sha256) || !HEX64.test(m.certSha256) || !positive(m.apk.size) || m.apk.size > MAX_APK_SIZE_BYTES) {
+    throw new Error("Huellas o tamaño del APK inválidos");
+  }
+  if (typeof m.publishedAt !== "string" || !Number.isFinite(Date.parse(m.publishedAt)) || new Date(m.publishedAt).toISOString() !== m.publishedAt) {
+    throw new Error("Fecha de publicación inválida");
+  }
   const prefix = `https://github.com/${UPDATE_REPOSITORY}/releases/download/`;
   if (typeof m.apk.url !== "string" || !m.apk.url.startsWith(prefix) || !/^[\w.+-]+\/[\w.+-]+\.apk$/.test(m.apk.url.slice(prefix.length)) || m.apk.url.includes("..")) {
     throw new Error("La descarga no pertenece a las publicaciones del proyecto");
