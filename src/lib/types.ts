@@ -2,6 +2,8 @@ export type Block = "dia" | "manana" | "tarde" | "noche";
 export type Status = "plan" | "banca" | "descartado";
 
 export interface Theme {
+  ratingAliases?: {kind:string;title:string}[];
+  artistAliases?: string[];
   sources?: Record<string, number>;
   kind: string;
   title: string;

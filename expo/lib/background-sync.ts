@@ -12,7 +12,10 @@ import { readDisk, storePoster, writePublicDisk } from "./disk";
 import { heavyDownloadsAllowed, networkReady } from "./network-policy";
 import { toISO } from "./schedule";
 import { syncLive } from "./sync";
-import type { LiveInfo, UserState } from "./types";
+import type { LiveInfo, UserState, Series } from "./types";
+import { seasons } from "./artwork";
+import { airedThrough,scopeKey,sameWork } from "./cast-scope";
+import { profile } from "./profile";
 
 const native = Platform.OS !== "web" && !!requireOptionalNativeModule("ExpoBackgroundTask") && !!requireOptionalNativeModule("ExpoTaskManager");
 const BackgroundTask: typeof BackgroundTaskModule | null = native ? require("expo-background-task") : null;
@@ -22,6 +25,44 @@ export const BACKGROUND_TASK = "mi-anime-sync";
 export const LAST_KEY_POINTER = "mi-anime:last-state-key";
 const LIVE_KEY = "mi-anime:live";
 const STATUS_KEY = "background-task-status-v1";
+const CAST_CURSOR="background-cast-cursor-v1";
+/** Bounded rotating refresh: no catalogue scrape, only ongoing works in the user's list. */
+async function refreshActiveCast(state:UserState,live:Record<number,LiveInfo>) {
+  const targets=new Map<string,Series>();
+  for(const s of state.series){
+    if(s.status==="descartado"||s.kind==="liveaction")continue;
+    const parts=seasons(s);
+    for(const p of parts.length?parts:[s]){
+      if(!p.anilistId&&!p.malId)continue;
+      const data=p.anilistId?live[p.anilistId]:undefined;
+      if(data&&!sameWork(p,data) || data?.status==="FINISHED" || data?.status==="CANCELLED" || (!data&&s.kind==="finalizado"))continue;
+      const target={...s,anilistId:p.anilistId??null,malId:p.malId??data?.malId??null};
+      targets.set(scopeKey(target),target);
+    }
+  }
+  const rows=[...targets.values()];
+  if(!rows.length)return 0;
+  const cursor=(await getCache<number>(CAST_CURSOR)??0)%rows.length;
+  let updated=0,visited=0;
+  const started=Date.now();
+  while(visited<Math.min(6,rows.length)&&heavyDownloadsAllowed()&&Date.now()-started<45000){
+    const s=rows[(cursor+visited)%rows.length]!;
+    visited++;
+    try{
+      const released=airedThrough(s,s.anilistId?live[s.anilistId]:undefined);
+      const cast=await profile(s,1,1,undefined,"cast",{released});
+      if(cast.castCheckedAt && cast.castCheckedAt>=started){
+        updated++;
+        for(const edge of (cast.characters?.edges??[]).slice(0,3)){
+          const url=edge.node.image?.large??edge.node.image?.medium;
+          if(url&&heavyDownloadsAllowed())await storePoster(url);
+        }
+      }
+    }catch{/* individual failure must not discard cached data or block calendar sync */}
+  }
+  await putCache(CAST_CURSOR,(cursor+visited)%rows.length);
+  return updated;
+}
 export interface BackgroundTaskStatus { at: number; ok: boolean; message: string }
 export const backgroundTaskAvailable = native;
 
@@ -44,7 +85,8 @@ export async function runBackgroundSync(): Promise<BackgroundTaskStatus> {
     await writePublicDisk(LIVE_KEY, { at: partial ? cached.at : Date.now(), data: r.live });
     const fresh = Object.values(r.live).map((l) => l.cover).filter((u): u is string => !!u && !Object.values(cached.data).some((old) => old.cover === u)).slice(0, 30);
     for (const url of fresh) await storePoster(url).catch(() => undefined);
-    return finish(!partial, partial ? "Actualización parcial: " + r.warnings!.join(" ") : `Datos en vivo actualizados · ${fresh.length} portadas nuevas.`);
+    const cast=await refreshActiveCast(state,r.live).catch(()=>0);
+    return finish(!partial, partial ? "Actualización parcial: " + r.warnings!.join(" ") : `Datos en vivo actualizados · ${fresh.length} portadas nuevas · ${cast} repartos renovados.`);
   } catch (error) {
     return finish(false, error instanceof Error ? error.message : "No se pudo actualizar en segundo plano.");
   }

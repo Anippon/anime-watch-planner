@@ -4,8 +4,9 @@ import { downloadInfo, type DownloadInfo } from "./local-catalog";
 import { downloadOfflineCatalog, type Progress } from "./offline-download";
 import { availableDeviceBytes, storePoster, savedPoster } from "./disk";
 import { getNetworkMode, heavyDownloadsAllowed, networkReady } from "./network-policy";
-import { episodes, profile, relatedWorks } from "./profile";
+import { episodesForWork, profile, relatedWorks } from "./profile";
 import { seasons } from "./artwork";
+import { airedThrough,sameWork } from "./cast-scope";
 import { enqueueTranslation, resumeTranslationQueue, translationSettings } from "./translate";
 import { downloadModels, mlkitAvailable } from "./mlkit";
 import { getConnectivity } from "./connectivity";
@@ -86,8 +87,8 @@ export function detailTargets(state: UserState, live: Record<number, LiveInfo>):
   for (const s of state.series) {
     if (s.kind === "liveaction" || s.status === "descartado") continue;
     const parts = seasons(s);
-    if (parts.length > 1 && parts.some((p) => p.anilistId || p.malId)) {
-      for (const p of parts) if (p.anilistId || p.malId) out.push({ ...s, anilistId: p.anilistId ?? null, malId: p.malId ?? null });
+    if (parts.length) {
+      for (const p of parts) if (p.anilistId || p.malId) out.push({ ...s, anilistId: p.anilistId ?? null, malId: p.malId ?? (p.anilistId&&live[p.anilistId]&&sameWork(p,live[p.anilistId]!)?live[p.anilistId]?.malId??null:null) });
     } else if (s.anilistId || s.malId) out.push({ ...s, malId: s.malId ?? (s.anilistId ? live[s.anilistId]?.malId ?? null : null) });
   }
   return out;
@@ -106,7 +107,7 @@ async function preloadDetails(state: UserState, live: Record<number, LiveInfo>, 
     const jobs: (() => Promise<unknown>)[] = [
       // Las sinopsis entran en la cola de traducción (primero las obras activas del calendario); abrir la ficha no vuelve a traducir.
       () => profile(s, 1, 1, undefined, "info").then(async (m) => { await enqueueTranslation(m.description, [s.title, m.title?.romaji ?? "", m.title?.english ?? ""], priority); const l = s.anilistId ? live[s.anilistId] : undefined; if (l?.synopsis) await enqueueTranslation(l.synopsis, [s.title, l.title ?? ""], priority); }),
-      () => profile(s, 1, 1, undefined, "cast").then(async (m) => {
+      () => profile(s, 1, 1, undefined, "cast",{released:airedThrough(s,s.anilistId?live[s.anilistId]:undefined)}).then(async (m) => {
         // Retratos originales del reparto principal, para verlos sin conexión.
         for (const edge of (m.characters?.edges ?? []).slice(0, 6)) {
           for (const url of [edge.node.image?.large, edge.voiceActors?.[0]?.image?.large]) if (url && heavyDownloadsAllowed()) await storePoster(url).catch(() => url);
@@ -114,7 +115,7 @@ async function preloadDetails(state: UserState, live: Record<number, LiveInfo>, 
       }),
       () => profile(s, 1, 1, undefined, "staff"),
     ];
-    if (s.malId) jobs.push(() => episodes(s.malId!, 1, finished));
+    if (s.malId||s.anilistId) jobs.push(() => episodesForWork(s,1,finished));
     if (s.anilistId) jobs.push(() => relatedWorks(s.anilistId!).then((list) => { for (const r of list) related.set(r.node.id, [r.node.title.romaji ?? "", r.node.title.english ?? ""]); }));
     let ok = true;
     for (const job of jobs) {

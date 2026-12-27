@@ -1,6 +1,8 @@
 import { readDisk, writeDisk } from "./profile-cache";
 import type { Series } from "./types";
 import { names } from "./names";
+import { castFresh, sameWork,scopeKey,type WorkScope } from "./cast-scope";
+import { scheduledEpisodes,type AiringNode } from "./episode-schedule";
 import { aniQuery, JIKAN, publicJson, positiveId } from "./public-api";
 import { crossIds, formatMal, statusMal, type MalAnime } from "./catalog";
 
@@ -9,7 +11,7 @@ type Staff = { role: string; node: Person };
 type Pair = { node: Person; voiceActors: Person[]; role: string };
 type Link = { site: string; url: string };
 type Media = {
-  id: number; idMal?: number | undefined; provider?: string | undefined; imageQualityChecked?: boolean | undefined; title: { native?: string | undefined; romaji?: string | undefined; english?: string | undefined };
+  id: number; idMal?: number | undefined; provider?: string | undefined; castAiredThrough?: number | undefined; castCheckedAt?: number | undefined; castStale?: boolean | undefined; imageQualityChecked?: boolean | undefined; title: { native?: string | undefined; romaji?: string | undefined; english?: string | undefined };
   synonyms?: string[] | undefined; description?: string | undefined; hashtag?: string | undefined; countryOfOrigin?: string | undefined;
   format?: string | undefined; duration?: number | undefined; episodes?: number | undefined; source?: string | undefined; status?: string | undefined;
   seasonYear?: number | undefined; genres?: string[] | undefined; averageScore?: number | undefined; popularity?: number | undefined;
@@ -25,14 +27,16 @@ const castFields = `characters(page:$cast,perPage:12,sort:[ROLE,ID]){pageInfo{ha
 const staffFields = `staff(page:$crew,perPage:25,sort:[RELEVANCE]){pageInfo{hasNextPage} edges{role node{${person}}}}`;
 export const request = publicJson;
 const gql = aniQuery;
+class WorkMismatch extends Error {}
 const norm = (s: string) => s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 type Cached<T> = { at:number; value:T };
 const memory = new Map<string,Cached<unknown>>();
 const inflight = new Map<string,Promise<unknown>>();
 const DAY = 86400000;
 
-async function cached<T>(key:string, valid:(v:T, age:number)=>boolean, fetcher:()=>Promise<T>, onOld?:(value:T)=>void):Promise<T> {
-  const hit = (memory.get(key) as Cached<T>|undefined) ?? await readDisk<Cached<T>>(key);
+async function cached<T>(key:string, valid:(v:T, age:number)=>boolean, fetcher:()=>Promise<T>, onOld?:(value:T)=>void, accept:(value:T)=>boolean=()=>true,onFailure?:(hit:T)=>T):Promise<T> {
+  const candidate = (memory.get(key) as Cached<T>|undefined) ?? await readDisk<Cached<T>>(key);
+  const hit = candidate && accept(candidate.value) ? candidate : undefined;
   if (hit) {
     memory.set(key,hit);
     if (valid(hit.value,Date.now()-hit.at)) return hit.value;
@@ -50,18 +54,30 @@ async function cached<T>(key:string, valid:(v:T, age:number)=>boolean, fetcher:(
   }
   try { return await job; }
   catch (error) {
-    if (hit) return hit.value;
+    if(error instanceof WorkMismatch)throw error;
+    if (hit) return onFailure?onFailure(hit.value):hit.value;
     throw error;
   }
 }
 
-export function profile(s:Series,cast=1,crew=1,onOld?:(v:Media)=>void,section:Section="all") {
+export function profile(s:Series,cast=1,crew=1,onOld?:(v:Media)=>void,section:Section="all",options:{released?:number;force?:boolean}={}) {
   const key = ["profile3",s.anilistId || s.malId ? "" : s.title,s.anilistId,s.malId,section,section==="staff"?0:cast,section==="cast"?0:crew].join("|");
+  const released=options.released??0;
+  const identified=!!(s.anilistId||s.malId);
+  if(section==="cast"&&!identified)return Promise.reject(new Error("Vincula esta temporada antes de consultar su reparto."));
+  const matches=(v:Media)=>!identified||sameWork(s,{anilistId:v.id||null,malId:v.idMal});
   return cached<Media>(key,(v,age)=>{
-    if(section==="cast"&&s.anilistId&&!v.imageQualityChecked)return false;
-    const complete=section==="cast"?!!v.characters?.edges.length:section==="staff"?!!v.staff?.edges.length:!!v.title?.romaji;
+    if(options.force)return false;
+    if(section==="cast")return castFresh({status:v.status??(s.kind==="finalizado"?"FINISHED":null),castAiredThrough:v.castAiredThrough,hasCast:!!v.characters?.edges.length},age,released);
+    const complete=section==="staff"?!!v.staff?.edges.length:!!v.title?.romaji;
     return age<(v.status==="FINISHED"&&complete?7*DAY:6*3600000);
-  },async()=>({...await fetchProfile(s,cast,crew,section),imageQualityChecked:true}),onOld);
+  },async()=>{
+    const m=await fetchProfile(s,cast,crew,section);
+    if(!matches(m))throw new Error("Los identificadores de esta temporada no coinciden.");
+    if(section!=="cast")return m;
+    if(!m.characters?.edges.length)throw new Error("La fuente aún no publica el reparto de esta temporada.");
+    return {...m,castAiredThrough:released,castCheckedAt:Date.now(),castStale:false};
+  },onOld,matches,section==="cast"?old=>({...old,castStale:true}):undefined);
 }
 
 type MalPerson={mal_id:number;name:string;url?:string;images?:{jpg?:{image_url?:string;large_image_url?:string}}};
@@ -111,7 +127,8 @@ async function aniProfile(s:Series,cast:number,crew:number,section:Section):Prom
   const useCast=section==="all"||section==="cast",useCrew=section==="all"||section==="staff";
   const q=`query($id:Int,$mal:Int${useCast?",$cast:Int!":""}${useCrew?",$crew:Int!":""}){Media(id:$id,idMal:$mal,type:ANIME){${section==="cast"||section==="staff"?"id idMal title{romaji} status":core} ${useCast?castFields:""} ${useCrew?staffFields:""}}}`;
   const data = await gql<{Media:Media|null}>(q,{...(id?{id}:{mal:s.malId}),...(useCast?{cast}:{}),...(useCrew?{crew}:{})});
-  if (!data.Media || (s.malId&&data.Media.idMal!==s.malId) || (id&&data.Media.id!==id)) throw new Error("No coincide la ficha AniList.");
+  if (!data.Media) throw new Error("Ficha no disponible en AniList.");
+  if ((s.malId&&data.Media.idMal!==s.malId) || (id&&data.Media.id!==id)) throw new WorkMismatch("No coincide la ficha AniList.");
   if(section==="cast"&&!data.Media.characters||section==="staff"&&!data.Media.staff)throw new Error("Sección no disponible en AniList");
   return {...data.Media,provider:"AniList"};
 }
@@ -126,17 +143,11 @@ async function kitsuProfile(s:Series):Promise<Media>{
     status:a.status==="finished"?"FINISHED":a.status==="current"?"RELEASING":undefined,seasonYear:Number(a.startDate?.slice(0,4))||undefined};
 }
 async function fetchProfile(s:Series,cast:number,crew:number,section:Section):Promise<Media> {
-  // The exact AniList ID offers larger original character and seiyuu portraits.
-  if(section==="cast"&&s.anilistId)try{return await aniProfile(s,cast,crew,section);}catch{/* MAL fallback */}
-  // If MAL is known, independent endpoints let one missing section fail without hiding the rest.
-  if(s.malId)try{return await malProfile(s.malId,s,cast,crew,section);}catch{/* another provider */}
-  try{return await aniProfile(s,cast,crew,section);}catch(e){
-    if(!s.malId && s.anilistId){
-      try{const x=await crossIds(s);if(positiveId(x.myanimelist))return await malProfile(x.myanimelist,s,cast,crew,section);}catch{/* fall through */}
-    }
-    if(section==="info"||section==="all")try{return await kitsuProfile(s);}catch{/* fall through */}
-    throw new Error("No se pudo consultar esta sección. Reintenta; las otras secciones siguen disponibles.");
-  }
+  try{return await aniProfile(s,cast,crew,section);}catch(e){if(e instanceof WorkMismatch)throw e;}
+  if(section==="info"||section==="all")try{return await kitsuProfile(s);}catch{/* fall through */}
+  if(s.malId)try{return await malProfile(s.malId,s,cast,crew,section);}catch{/* fall through */}
+  if(!s.malId&&s.anilistId)try{const x=await crossIds(s);if(positiveId(x.myanimelist))return await malProfile(x.myanimelist,s,cast,crew,section);}catch{/* fall through */}
+  throw new Error("No se pudo consultar esta sección. Reintenta; las otras secciones siguen disponibles.");
 }
 export function social(person: Person) {
   if (person.name.native?.replace(/\s/g,"") === "石見舞菜香") return ["https://x.com/_manaka_430"];
@@ -179,14 +190,37 @@ export function details(s: Series, m?: Media) {
 
 export type Episode = { mal_id:number; title:string; title_japanese?:string; aired:string; score?:number; filler?:boolean; recap?:boolean; synopsis?:string; duration?:number };
 const base = "https://api.jikan.moe/v4/anime/";
-type Page = { items:Episode[]; page:number; last:number };
+type Page = { items:Episode[]; page:number; last:number; source?:"Jikan"|"AniList"; partial?:boolean };
 export function episodes(id:number, page=1, done=false, onOld?:(v:Page)=>void) {
   return cached<Page>("aired2:"+id+":"+page,
     (p,age)=> (done && p.items.length>0 && p.items.every(e=>!!e.title) && age<7*DAY) || age<6*3600000,
     async()=>{
       const res = await request<{data:Episode[]; pagination:{last_visible_page:number}}>(base+id+"/episodes?page="+page);
-      return { items:res.data.filter(e=>e.aired ? Date.parse(e.aired)<=Date.now() : done).reverse(),page,last:res.pagination.last_visible_page||1 };
+      return { items:res.data.filter(e=>e.aired ? Date.parse(e.aired)<=Date.now() : done).reverse(),page,last:res.pagination.last_visible_page||1,source:"Jikan" };
     },onOld);
+}
+/** Jikan only enriches an exact MAL work; an AniList broadcast schedule still works without MAL. */
+export async function episodesForWork(work:WorkScope,page=1,done=false,onOld?:(v:Page)=>void,source?:"AniList"|"Jikan"):Promise<Page>{
+  let prior:Page|undefined;
+  if(work.malId&&source!=="AniList"){
+    try{
+      prior=await episodes(work.malId,page,done,onOld);
+      if(prior.items.length)return prior;
+    }catch{/* independent date-only fallback */}
+  }
+  if(!work.anilistId||source==="Jikan"&&page>1){
+    if(prior)return prior;
+    throw new Error("Faltan datos de episodios de esta obra.");
+  }
+  try{
+    return await cached<Page>("aired-al:"+scopeKey(work)+":"+page,(p,age)=>age<(p.items.length?6*3600000:15*60000),async()=>{
+      const d=await gql<{Media:{id:number;idMal?:number;airingSchedule:{nodes:AiringNode[];pageInfo:{lastPage:number}}}|null}>(
+        "query($id:Int!,$p:Int!){Media(id:$id,type:ANIME){id idMal airingSchedule(page:$p,perPage:50,notYetAired:false){nodes{episode airingAt} pageInfo{lastPage}}}}",
+        {id:work.anilistId,p:page});
+      if(!d.Media||d.Media.id!==work.anilistId)throw new Error("Emisión AniList incorrecta.");
+      return {items:scheduledEpisodes(work,{anilistId:d.Media.id,malId:d.Media.idMal,airingSchedule:d.Media.airingSchedule}),page,last:d.Media.airingSchedule.pageInfo.lastPage??1,source:"AniList",partial:true};
+    },onOld);
+  }catch(e){if(prior)return prior;throw e;}
 }
 export function episodeDetail(id:number,ep:number) {
   return cached<Episode>("ep2:"+id+":"+ep,(e,age)=>age<(e.synopsis?7*DAY:DAY),async()=>{

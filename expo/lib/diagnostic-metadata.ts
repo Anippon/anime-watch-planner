@@ -6,7 +6,7 @@ export type RepairTarget = { title: string; malId: number | null; anilistId: num
 export const targetFor = (w: Series | Film): RepairTarget => ({
   title: w.title, malId: w.malId ?? null, anilistId: w.anilistId ?? null,
   format: "kind" in w ? "TV" : w.type === "anime" ? "MOVIE" : w.type === "ova" ? "OVA" : w.type === "ona" ? "ONA" : w.type === "special" ? "SPECIAL" : "ALL",
-  year: "kind" in w ? (w.kind === "simulcast" && w.premiere ? Number(w.premiere.slice(0,4)) : undefined) : w.releaseDate ? Number(w.releaseDate.slice(0,4)) : undefined,
+  year: "kind" in w ? (w.kind === "simulcast" && !w.continuing && w.premiere ? Number(w.premiere.slice(0,4)) : undefined) : w.releaseDate ? Number(w.releaseDate.slice(0,4)) : undefined,
   supported: "kind" in w ? w.kind !== "liveaction" && (!w.custom || !!(w.malId || w.anilistId)) : w.type !== "live",
 });
 export const publicCover = (url?: string | null): string | undefined => {
@@ -39,6 +39,18 @@ const sameWork = (a: string, b: string) => {
   const x = titleKey(a), y = titleKey(b);
   return !!x.base && x.base === y.base && x.season === y.season && x.part === y.part;
 };
+// Parentheses sometimes contain a translated alias, but can also label seasons,
+// remakes or formats. Require both names to be present, not just one.
+export function aliasQueries(target:string):string[]{
+  const m=/^(.+?)\s*\(([^()]+)\)$/.exec(target);
+  if(!m||/^(?:season|temporada|part|parte|cour|s\d|\d{4}|movie|ova|ona|special)\b/i.test(m[2]!))return [];
+  return [m[1]!,m[2]!].map(x=>x.trim()).filter(x=>x.length>=3);
+}
+function exactNames(target:string,names:string[]):boolean {
+  if(names.some(n=>sameWork(n,target)))return true;
+  const aliases=aliasQueries(target);
+  return aliases.length===2&&aliases.every(alias=>names.some(n=>sameWork(n,alias)));
+}
 /** Vincula a mano la obra elegida por el usuario. No toca días, cupos, progreso ni valoraciones; rechaza un identificador ya usado por otra obra. */
 export function linkWork<T extends { series: Series[]; films: Film[] }>(state: T, id: string, film: boolean, work: Work): { state: T; error?: string } {
   const all = [...state.series, ...state.films];
@@ -61,7 +73,7 @@ export function rankCandidates(target: RepairTarget, rows: Work[]): Work[] {
   const score = (w: Work) => {
     const names = [w.title, w.romaji, ...(w.aliases ?? [])].filter((x): x is string => !!x);
     const year = w.year ?? (w.startDate ? Number(w.startDate.slice(0, 4)) : undefined);
-    return (names.some((n) => sameWork(n, target.title)) ? 8 : names.some((n) => titleKey(n).base === base) ? 4 : 0) + (target.year && year === target.year ? 2 : 0) + (formats(target, w) ? 1 : 0);
+    return (exactNames(target.title,names) ? 8 : names.some((n) => titleKey(n).base === base) ? 4 : 0) + (target.year && year === target.year ? 2 : 0) + (formats(target, w) ? 1 : 0);
   };
   return [...seen.values()].sort((a, b) => score(b) - score(a)).slice(0, 8);
 }
@@ -73,7 +85,7 @@ export function safeMatch(target: RepairTarget, rows: Work[]): Work | undefined 
     if (!(w.malId || w.anilistId) || !formats(target,w)) return false;
     const year = w.year ?? (w.startDate ? Number(w.startDate.slice(0,4)) : undefined);
     if (target.year && year !== target.year) return false;
-    return [w.title, w.romaji, ...(w.aliases ?? [])].some(s => s && sameWork(s, target.title));
+    return exactNames(target.title,[w.title,w.romaji,...(w.aliases??[])].filter((s):s is string=>!!s));
   });
   // Ambiguous matches (seasons/remakes or contradictory identifiers) need review.
   const first = exact[0];

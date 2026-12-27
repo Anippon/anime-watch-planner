@@ -1,6 +1,7 @@
 import { seasons } from "@/lib/artwork";
+import { portraitFor, scopeKey, workPart, type WorkScope } from "@/lib/cast-scope";
 import { useEffect, useState, type ReactNode } from "react";
-import { details, episodeDetail, episodes, episodeStaff, networks, profile, social, type Episode } from "@/lib/profile";
+import { details, episodeDetail, episodesForWork, episodeStaff, networks, profile, social, type Episode } from "@/lib/profile";
 import type { Series } from "@/lib/types";
 type Child = {children: ReactNode};
 type Action = {label:string;tap:()=>void;active?:boolean};
@@ -18,9 +19,14 @@ type Media = Awaited<ReturnType<typeof profile>>;
 type Member = NonNullable<Media["staff"]>["edges"][number]["node"];
 type Credit = NonNullable<Media["staff"]>["edges"][number];
 
-function PersonCard({ p, role }: { p: Member; role: string }) {
+function PersonCard({ p, role, work, watched=0, provisional=false }: { p: Member; role: string; work?:WorkScope; watched?:number; provisional?:boolean }) {
+  const [showGeneric,setShowGeneric]=useState(false);
+  const portrait=work?portraitFor(work,p,watched):undefined;
+  const src=portrait ? (portrait.kind==="verified"||provisional||showGeneric?portrait.image:undefined) : p.image?.large??p.image?.medium;
   return <Stack>
-    <Portrait src={p.image?.medium} label={p.name.full} />
+    <Portrait src={src} label={p.name.full} />
+    {portrait?.kind==="verified"?<Link label="Diseño de esta adaptación · fuente" url={portrait.evidence}/>:portrait?<Label>Imagen general: versión anime no verificada.</Label>:null}
+    {portrait?.kind==="unverified"&&portrait.image&&!provisional?<Pill label={showGeneric?"Ocultar imagen general":"Ver imagen general (no verificada)"} tap={()=>setShowGeneric(v=>!v)}/>:null}
     <Label>{role}</Label>
     <Title>{p.name.full}</Title>
     {p.name.native && p.name.native !== p.name.full ? <Copy>{p.name.native}</Copy> : null}
@@ -44,10 +50,11 @@ function Crew({ rows }: { rows: Credit[] }) {
   ))}</Stack>;
 }
 
-function Aired({ id, staff, more, done }: { done:boolean; id:number; staff:Credit[]; more?:(()=>void)|undefined }) {
+function Aired({ id, aniId, staff, more, done }: { done:boolean; id?:number | null | undefined; aniId?:number | null | undefined; staff:Credit[]; more?:(()=>void)|undefined }) {
   const [page, setPage] = useState(1);
-  const [list, setList] = useState<Awaited<ReturnType<typeof episodes>>>();
+  const [list, setList] = useState<Awaited<ReturnType<typeof episodesForWork>>>();
   const [ep, select] = useState<number>();
+  const [provider,setProvider]=useState<"Jikan"|"AniList">();
   const [detail, setDetail] = useState<Episode>();
   const [error, fail] = useState("");
   const [attempt, retry] = useState(0);
@@ -56,17 +63,18 @@ function Aired({ id, staff, more, done }: { done:boolean; id:number; staff:Credi
     fail("");
     setDetail(undefined);
     if (ep) {
+      if(!id){fail("Sin enlace exacto a MAL: aún no hay sinopsis ni encuesta disponibles.");return;}
       void episodeDetail(id,ep).then(d=>{ if(active) setDetail(d); })
         .catch(()=>{if(active) fail("No se pudo cargar la sinopsis de este episodio.");});
     } else {
       setList(undefined);
-      void episodes(id,page,done,old=>{ if(active) setList(old); }).then(d=>{
+      void episodesForWork({malId:id,anilistId:aniId},page,done,old=>{ if(active) setList(old); },page>1?provider:undefined).then(d=>{
         if (!active) return;
-        setList(d);
-      }).catch(()=>{if(active) fail("No se pudieron consultar los episodios en MAL.");});
+        setList(d);setProvider(d.source??"Jikan");
+      }).catch(()=>{if(active) fail("No se pudieron consultar los episodios de esta obra.");});
     }
     return ()=>{ active=false; };
-  },[id,page,ep,attempt,done]);
+  },[id,aniId,page,ep,attempt,done]);
   const credits = ep ? episodeStaff(staff,ep) : [];
   return <Stack>
     {ep ? <Pill label="‹ Volver a episodios" tap={()=>select(undefined)} /> : null}
@@ -94,9 +102,10 @@ function Aired({ id, staff, more, done }: { done:boolean; id:number; staff:Credi
         {page < list.last ? <Pill label="Siguientes ›" tap={()=>setPage(page+1)} /> : null}
         {page + 1 < list.last ? <Pill label="Más recientes" tap={()=>setPage(list.last)} /> : null}
       </Row>
-      {!list.items.length ? <Copy>Sin emisiones con fecha confirmada en esta página.</Copy> : null}
+      {!list.items.length ? <Copy>Sin emisiones con fecha confirmada en esta fuente.</Copy> : null}
+      {list.partial?<Label>AniList · solo fechas y números confirmados, sin notas ni títulos.</Label>:null}
       {list.items.map(e=><Card key={e.mal_id}>
-        <Label>{[e.aired.slice(0,10), e.score && "MAL " + e.score, e.filler && "Relleno", e.recap && "Resumen"].filter(Boolean).join(" · ")}</Label>
+        <Label>{[e.aired?.slice(0,10), e.score && "MAL " + e.score, e.filler && "Relleno", e.recap && "Resumen"].filter(Boolean).join(" · ")}</Label>
         <Title>{e.mal_id} · {e.title || e.title_japanese || "Sin título"}</Title>
         <Pill label="Sinopsis y producción" tap={()=>select(e.mal_id)} />
       </Card>)}
@@ -107,14 +116,14 @@ function Aired({ id, staff, more, done }: { done:boolean; id:number; staff:Credi
 export function AnimeProfile(props: { s: Series; fallbackMal?: number|null|undefined; hasSynopsis?: boolean|undefined; season?:number|undefined; choose?:((index:number)=>void)|undefined }) {
   const [manual, setManual] = useState(0);
   const parts = seasons(props.s);
-  if (parts.length < 2 || !parts.some(x=>x.anilistId || x.malId)) return <ProfileContent {...props}/>;
+  if (!parts.length) return <ProfileContent key={scopeKey(props.s)+"|"+props.s.id} {...props}/>;
   const index = props.season ?? manual;
-  const part = parts[index];
-  const anime = part?.anilistId ?? null;
-  const mal = part?.malId ?? null;
+  const part=workPart(props.s,parts,index);
+  const anime=part.anilistId??null;
+  const mal=part.malId??null;
   return <Stack>
     <Row>{parts.map((x,i)=><Pill key={i} label={x.name} tap={()=> (props.choose ?? setManual)(i)} active={index===i}/>)}</Row>
-    {anime || mal ? <ProfileContent key={index} s={{...props.s,anilistId:anime,malId:mal}} hasSynopsis={props.hasSynopsis}/>
+    {anime || mal ? <ProfileContent key={scopeKey({anilistId:anime,malId:mal})+"|"+index} s={{...props.s,anilistId:anime,malId:mal}} hasSynopsis={props.hasSynopsis}/>
       : <Copy>Temporada pendiente de vincular.</Copy>}
   </Stack>;
 }
@@ -129,20 +138,21 @@ function ProfileContent({ s, fallbackMal, hasSynopsis }: { s: Series; fallbackMa
   const [attempt, retry] = useState(0);
   const [error, fail] = useState("");
   const [busy, loading] = useState(true);
+  const section=tab==="Seiyūs"?"cast":tab==="Equipo"?"staff":"info";
   useEffect(()=>{
     let active = true;
     loading(true);
     fail("");
     const showData = (data:Media)=>{
       if (!active) return;
-      setMedia(data);
+      setMedia(prev=>section==="info"?{...prev,...data}:{...(prev??data),idMal:data.idMal??prev?.idMal,id:data.id||prev?.id||0,status:data.status??prev?.status,...(section==="cast"?{characters:data.characters,castStale:data.castStale,castCheckedAt:data.castCheckedAt}:{staff:data.staff})});
       setStaff(prev => Array.from(new Map([...prev,...(data.staff?.edges ?? [])].map(x=>[x.node.id+"|"+x.role,x])).values()));
-      setCast(prev => Array.from(new Map([...prev,...(data.characters?.edges ?? [])].map(x=>[x.node.id,x])).values()));
+      if(data.characters)setCast(prev => Array.from(new Map([...(cp===1?[]:prev),...data.characters!.edges].map(x=>[x.node.siteUrl??String(x.node.id),x])).values()));
     };
-    void profile(s,cp,sp,showData).then(showData).catch((e:unknown)=>{ if(active) fail(e instanceof Error ? e.message : "No se pudo consultar AniList."); })
+    void profile({...s,malId:s.malId??fallbackMal??null},cp,sp,showData,section,{force:attempt>0}).then(showData).catch((e:unknown)=>{ if(active) fail(e instanceof Error ? e.message : "No se pudo consultar AniList."); })
       .finally(()=>{if(active) loading(false);});
     return ()=>{active=false;};
-  },[s,cp,sp,attempt]);
+  },[s.id,s.anilistId,s.malId,fallbackMal,cp,sp,attempt,section]);
   const id = s.malId ?? fallbackMal ?? m?.idMal;
   const more = m?.staff?.pageInfo.hasNextPage && !busy && !error ? ()=>staffPage(n=>n+1) : undefined;
   const links = networks(m,s.id==="fruits-basket");
@@ -157,10 +167,11 @@ function ProfileContent({ s, fallbackMal, hasSynopsis }: { s: Series; fallbackMa
       {links.length ? <Row>{links.map(l=><Link key={l.url} label={l.site} url={l.url}/>)}</Row> : null}
       {!hasSynopsis && m?.description ? <Card><Title>Sinopsis</Title><Copy>{m.description.replace(/<[^>]+>/g,"").replace(/&amp;/g,"&")}</Copy></Card> : null}
     </> : tab==="Seiyūs" ? <>
+      {m?.castStale?<Label>No se pudo renovar el reparto; se conserva la última información guardada.</Label>:null}
       {!cast.length && !busy ? <Copy>Sin reparto japonés disponible en AniList.</Copy> : null}
       {cast.map(({node,voiceActors,role})=><Card key={node.id}>
         <Pair>
-          <PersonCard p={node} role={role==="MAIN" ? "Protagonista" : role==="SUPPORTING" ? "Secundario" : "Personaje"}/>
+          <PersonCard p={node} work={s} provisional={m?.status==="NOT_YET_RELEASED"} role={role==="MAIN" ? "Protagonista" : role==="SUPPORTING" ? "Secundario" : "Personaje"}/>
           <Stack>{voiceActors?.length ? voiceActors.map(p=><PersonCard key={p.id} p={p} role="Voz japonesa"/>) : <Copy>Voz por confirmar</Copy>}</Stack>
         </Pair>
       </Card>)}
@@ -169,6 +180,6 @@ function ProfileContent({ s, fallbackMal, hasSynopsis }: { s: Series; fallbackMa
       {!staff.length && !busy ? <Copy>Sin créditos disponibles.</Copy> : null}
       <Crew rows={staff}/>
       {more ? <Pill label="Más equipo" tap={more} /> : null}
-    </> : id ? <Aired done={m?.status==="FINISHED" || s.kind==="finalizado"} key={id} id={id} staff={staff} more={more}/> : <Copy>Falta el identificador de MyAnimeList para consultar los episodios.</Copy>}
+    </> : (id||s.anilistId) ? <Aired done={m?.status==="FINISHED" || s.kind==="finalizado"} key={String(id)+"|"+s.anilistId} id={id} aniId={s.anilistId} staff={staff} more={more}/> : <Copy>Falta vincular esta obra para consultar los episodios.</Copy>}
   </Stack>;
 }

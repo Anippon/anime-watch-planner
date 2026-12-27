@@ -18,6 +18,7 @@ import { AnimeProfile } from "@/components/app/AnimeProfile";
 import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
 import { savedTracks } from "@/lib/sources";
+import { airedThrough } from "@/lib/cast-scope";
 import { youtubeSearch } from "@/lib/schedule";
 
 export default function WorkScreen(){
@@ -70,6 +71,8 @@ export default function WorkScreen(){
   const series=useMemo(()=>work?{...blankSeries(work.title,work.status==="FINISHED"?"finalizado":"simulcast"),id:workKey(work),anilistId:work.anilistId,malId:work.malId,cover:work.cover,totalEpisodes:work.episodes}:undefined,[work]);
   const musicInfo=work?ctx.mal[work.malId??-(work.anilistId??0)]:undefined;
   const songs=savedTracks(musicInfo);
+  const songsStale=!!work&&Date.now()-(musicInfo?.checkedAt??0)>(musicInfo?.failed?.length?15*60000:songs.length?(work.status==="FINISHED"?7:1)*86400000:900000);
+  useEffect(()=>{if(work&&(work.malId||work.anilistId)&&songsStale)void music();},[work?.malId,work?.anilistId,songsStale]);
   if(!work||!series)return <View className="flex-1 justify-center gap-stack bg-background p-margin">
     <Text className="font-bold">{params.title??"Ficha de anime"}</Text>
     <Text>{error||"Consultando ficha…"}</Text>
@@ -122,7 +125,7 @@ export default function WorkScreen(){
         <Text className="font-semibold">{r.work.title} ›</Text><Text className="text-muted-foreground">{relationLabel(r.relation)}</Text>
       </Pressable>)}
     </View>
-    <AnimeProfile key={workKey(work)} s={series} hasSynopsis={!!(editorialSynopsis(work.malId)||work.synopsis)}/>
+    <AnimeProfile key={workKey(work)} s={series} released={airedThrough(work,work.anilistId?ctx.live[work.anilistId]:undefined)} hasSynopsis={!!(editorialSynopsis(work.malId)||work.synopsis)}/>
     <View className="gap-stack">
       <Text className="font-bold">Opening / ending</Text>
       <Button variant="tinted" onPress={()=>void music()}>{musicBusy?"Consultando…":musicInfo?"Actualizar canciones":"Consultar canciones"}</Button>

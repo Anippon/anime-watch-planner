@@ -1,6 +1,6 @@
 import { catalogPage, fetchAniWork, fetchMalWork, type Work } from "./catalog";
 import { savedWork, storedPage, rememberWorks } from "./local-catalog";
-import { rankCandidates, safeMatch, titleKey, type RepairTarget } from "./diagnostic-metadata";
+import { rankCandidates, safeMatch, titleKey, aliasQueries, type RepairTarget } from "./diagnostic-metadata";
 import { malOfficialReady } from "./mal-source";
 
 export type RepairTrace = { at: string; attempts: string[]; result: string };
@@ -18,10 +18,18 @@ export async function resolveMetadata(target: RepairTarget, needCover: boolean, 
   const label = (provider: "AniList" | "MyAnimeList") => provider === "AniList" ? provider : malOfficialReady() ? "MyAnimeList (API oficial)" : "Jikan/MAL (respaldo)";
   const ids = !!(target.malId || target.anilistId);
   const search = async (provider: "AniList" | "MyAnimeList") => {
-    const page = await catalogPage(target.title, 1, target.format, provider);
-    // Una búsqueda truncada no prueba unicidad por sí sola: solo vale si además el año acota la obra.
-    if (page.more && !target.year) {trace.attempts.push(label(provider) + ": búsqueda con más resultados y sin año para acotar; elegir a mano"); return false;}
-    return accept(page.rows, label(provider));
+    const pages:Work[]=[];
+    let truncated=false;
+    for(const q of [target.title,...aliasQueries(target.title)]){
+      if(cancelled())return false;
+      const page=await catalogPage(q,1,target.format,provider);
+      pages.push(...page.rows);truncated=truncated||page.more;
+      // The ordinary title query can finish early when it is already conclusive.
+      if(q===target.title&&!page.more&&safeMatch(target,page.rows))return accept(page.rows,label(provider));
+    }
+    // A truncated search is not proof of uniqueness without a release year.
+    if(truncated&&!target.year){trace.attempts.push(label(provider)+": búsqueda con más resultados y sin año para acotar; elegir a mano");return false;}
+    return accept(pages,label(provider)+" (título y variantes)");
   };
   const finish = async () => {
     if (cancelled()) {trace.result = "Cancelado"; return {trace};}
@@ -60,7 +68,7 @@ export async function resolveMetadata(target: RepairTarget, needCover: boolean, 
 export async function linkCandidates(target: RepairTarget): Promise<{ rows: Work[]; failed: string[] }> {
   const rows: Work[] = [], failed: string[] = [];
   const base = target.title.replace(/\b(season|part|cour)\s*\d+\b|\b\d+(st|nd|rd|th)\s+season\b/gi, " ").replace(/\s+/g, " ").trim();
-  const queries = [...new Set([target.title, base].filter((q) => q.length >= 3))];
+  const queries = [...new Set([target.title, base,...aliasQueries(target.title)].filter((q) => q.length >= 3))];
   const run = async (name: string, load: () => Promise<Work[]>) => { try { rows.push(...await load()); } catch { failed.push(name); } };
   for (const q of queries) {
     await run("Catálogo local", async () => (await storedPage({ q, page: 1, format: "ALL", status: "all" }))?.rows ?? []);
