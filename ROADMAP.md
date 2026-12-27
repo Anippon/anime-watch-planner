@@ -615,3 +615,14 @@ Porcentajes sin cambios. Nada validado en Android.
 - **Artista [C][P]:** `Theme.artistOriginal`; se muestra «Artista (日本語)» solo cuando la fuente trae ambos.
 - **Pruebas:** `bun test` 58/58 (1 nueva), vitest 45/45, `tsgo --noEmit` limpio.
 - **Pendiente:** APK nuevo. Si la fuente solo entrega el nombre romanizado (caso habitual en AnimeThemes), no hay original que mostrar. PR #16 e incidencias #11–#15 siguen igual.
+
+
+## Futuro — Integración Apple TV y seguimiento automático del visionado
+- [Pend] Priorizar Apple TV porque el usuario ve la mayoría de anime, series y películas en televisión, tanto directamente como mediante transmisión desde el móvil Android.
+- Investigar pyatv y alternativas compatibles con Android/tvOS: descubrimiento en red local, emparejamiento autorizado, control remoto, apertura de aplicaciones y enlaces profundos cuando sean compatibles. No confundir Google Cast con AirPlay ni intentar eludir DRM.
+- Prototipo local sin servidor de pago ni IA: detectar aplicación activa, título, episodio, posición, duración, pausa y finalización únicamente si el reproductor expone esos datos. Evaluar necesidad de puente local y funcionamiento cuando Android está en segundo plano.
+- Probar individualmente Crunchyroll, Disney+, Netflix, Prime Video y otros servicios utilizados en Chile; documentar datos disponibles y limitaciones reales, incluso cuando la reproducción se inicia directamente en Apple TV.
+- Botón futuro «Ver en Apple TV» con identidad visual de la plataforma, si se verifica apertura compatible; no prometer apertura de episodio específico sin pruebas.
+- Vincular obras y episodios por identidad verificable, evitar duplicados, guardar progreso local y actualizar calendario. No marcar visto solo por abrir un enlace o detener la reproducción. Si no hay evidencia suficiente, ofrecer confirmación manual y permitir corregir/deshacer.
+- Permisos explícitos, credenciales de emparejamiento protegidas, opción de desconectar y desactivar seguimiento; no pedir contraseñas de streaming. Evaluar sincronización opcional con MAL/Trakt/SIMKL sin asumir que detectan servicios comerciales.
+- Alcance futuro, no implementado ni validado; no modificar prioridades actuales ni porcentajes de avance.
