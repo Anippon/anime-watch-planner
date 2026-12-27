@@ -649,3 +649,8 @@ Porcentajes sin cambios. Nada validado en Android.
 - Correcciones de integración: un solo botón de servicio (`ServiceLink`) para calendario y ficha; marca elegida por servicio o dominio; etiquetas accesibles con obra/canción; la cuenta atrás del catálogo vuelve a una línea; el índice de personajes se actualiza de a una transacción.
 - [C][P] Vitest 58/58, Bun 68/68, agente 32/32, 4 scripts Node, `tsc` raíz y Expo nativo/web, build Vite, export Expo web y bundle Android. [Q] Expo web: calendario y ficha como invitado, sin red externa. Nada validado en Android; la búsqueda por personajes requiere SQLite y no se recorrió; no se recorrió la web autenticada. ESLint ya señala formato Prettier en archivos tocados; sin otros errores con esa regla desactivada.
 - Por decidir: desde PR #21 un enlace manual fuera del dominio oficial de la plataforma (o con plataforma «Otra») se conserva guardado pero no se abre; se muestra la búsqueda. Revisar junto con la corrección manual de enlaces.
+
+## 27-12-2026 — Contingencia Lovable basada en PR23
+- [R] La rama de contingencia parte del HEAD de PR23 (`c747693`), hijo directo de `origin/main` (`f1c083d`); no contiene el updater experimental de PR24. Los manifests, locks y `.lovable` coinciden con `origin/main`; no hay cambios de dependencias, servicios ni migraciones.
+- [Tests] Pruebas focalizadas raíz 25/25 y Expo 10/10; typecheck raíz y `npm run typecheck` Expo aprobados. No se compiló Android ni se usó Lovable.
+- [R] El `main` local tiene dos commits no publicados y nueve rutas solapadas con PR23; no se incorporaron. Integración futura: revisar y usar PR23 hacia `origin/main`; si esos commits locales también deben preservarse, reconciliar primero sus rutas solapadas. No se crea PR vacío ni se fusiona ahora.
