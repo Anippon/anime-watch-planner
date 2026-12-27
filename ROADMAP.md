@@ -668,3 +668,6 @@ Porcentajes sin cambios. Nada validado en Android.
 
 ## 27-12-2026 — Estado verificado del APK local-only PR24
 - [R] El run [52166108449](https://github.com/Anippon/anime-watch-planner/actions/runs/52166108449) sigue en curso; todavía no confirma un APK compilado. No hay APK descargable porque el workflow no sube artefactos mientras no se verifique la cuota compartida. El build completo continúa pendiente de las cuatro variables públicas Lovable de Actions.
+
+## 27-12-2026 — Artefacto y caché opt-in PR24
+- [C] Añadí fragmento de upload con opt-in explícito y retención mínima de un día, más prueba estática; no se activó. Bun/Gradle siguen sin caché activa porque no se pudo verificar la cuota; el run 52166108449 no se modificó.
