@@ -62,3 +62,13 @@ export function agentWorkKey(work:AgentWork){
 // The probe is explicit, never scheduled, and transmits no anime or personal data.
 export const AGENT_PROBE = Object.freeze({task:"translate",title:"Prueba de conexión",text:"The sky is blue.",evidence:[]});
 
+
+// The synchronous lock closes the gap before React commits disabled/loading.
+// Each operation owns its ticket, so a stale completion cannot unlock another.
+export function createAgentActionGate(){
+  let current:symbol|undefined;
+  return {
+    start(){if(current)return undefined;current=Symbol("agent-action");return current;},
+    finish(ticket:symbol){if(current!==ticket)return false;current=undefined;return true;},
+  };
+}
