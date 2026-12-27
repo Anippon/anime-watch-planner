@@ -4,7 +4,7 @@ import { names } from "./names";
 import { aniQuery, JIKAN, publicJson, positiveId } from "./public-api";
 import { crossIds, formatMal, statusMal, type MalAnime } from "./catalog";
 
-type Person = { id: number; name: { full: string; native?: string | undefined }; image?: { medium?: string | undefined; large?: string | undefined } | undefined | undefined; siteUrl?: string | undefined; description?: string | undefined };
+type Person = { id: number; name: { full: string; native?: string | undefined; alternative?: string[] | undefined }; image?: { medium?: string | undefined; large?: string | undefined } | undefined | undefined; siteUrl?: string | undefined; description?: string | undefined };
 type Staff = { role: string; node: Person };
 type Pair = { node: Person; voiceActors: Person[]; role: string };
 type Link = { site: string; url: string };
@@ -18,7 +18,7 @@ type Media = {
   characters?: { edges: Pair[]; pageInfo: { hasNextPage: boolean } } | undefined;
 };
 
-const person = "id name{full native} image{large medium} siteUrl";
+const person = "id name{full native alternative} image{large medium} siteUrl";
 const core = "id idMal title{native romaji english} synonyms description(asHtml:false) hashtag countryOfOrigin format duration episodes source status seasonYear genres averageScore popularity studios(isMain:true){nodes{name}} externalLinks{site url}";
 type Section = "all" | "info" | "cast" | "staff";
 const castFields = `characters(page:$cast,perPage:12,sort:[ROLE,ID]){pageInfo{hasNextPage} edges{role node{${person}} voiceActors(language:JAPANESE){${person}}}}`;

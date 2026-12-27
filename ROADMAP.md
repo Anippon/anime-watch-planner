@@ -12,7 +12,7 @@ Leyenda de estados usada desde esta intervención: **[Pend]** pendiente · **[Pa
 | 1 — Infraestructura | `██████████████████░░` **90%** | SQLite, coordinador con API oficial MAL (vía servidor) → AniList → Kitsu → Jikan solo respaldo, red real, precarga de fichas, diagnóstico por obra con estados y elección manual de ficha, informe GitHub con temporada/pantalla/fuente/detecciones/estado, respaldo, tarea en segundo plano | Revisar e integrar PR #16; validar en Android (APK nuevo) la reparación por nombres alternativos, la portada de otra fuente y la causa de cada fallo; elegir a mano las obras ambiguas; medir rendimiento; pruebas UI nativas; continuidad de distribución, firma y verificación Android |
 | 2 — Catálogo y fichas | `██████████████░░░░░░` **71%** | Lo anterior + filtros «En mi lista / Por descubrir / Solo sin nota» en SQL, galería con imágenes de la ficha oficial MAL, canciones y relaciones desde la API oficial, abrir ficha por ID o enlace | Validación Android, filtro por plataforma (sin fuente), imágenes de personaje por temporada (sin fuente), galería histórica con autoría (sin fuente), widget (bloqueado) |
 | 3 — Idioma e identificación | `███████████░░░░░░░░░` **55%** | Traductor local Google ML Kit como principal (sin red, sin cuota) con MyMemory como respaldo opcional; guardado verificado y permanente de traducciones (SQLite + almacenamiento de respaldo); cola persistente, cancelable y reanudable de la biblioteca; gestión de modelos en/es/ja; biografías de personajes y artistas traducibles; rōmaji por defecto; búsqueda por variantes e ID | **Validación Android parcial [A]**: APK instalado y traducción Google visible en Frieren; verificar descarga de modelos por Wi-Fi, traducción offline, persistencia y calidad ja→es; sinopsis de episodios solo al abrirlos; rōmaji de artistas/seiyuus; español oficial (sin fuente gratuita) |
-| 4 — Multimedia | `██████░░░░░░░░░░░░░░` **30%** | Enlaces y canciones parcialmente disponibles | Versiones exactas TV/Full, reproducción y enlaces verificados |
+| 4 — Multimedia | `██████░░░░░░░░░░░░░░` **30%** | Enlaces y canciones parcialmente disponibles; clasificación directa/búsqueda y esquema de evidencia territorial [C][P], sin datos regionales reales | Versiones exactas TV/Full, reproducción y confirmar licencias y disponibilidad en Chile con fuentes separadas |
 | 5 — Perfiles y redes | `███░░░░░░░░░░░░░░░░░` **15%** | Avance estimado previo; cobertura no auditada | Perfiles independientes, cuentas oficiales, noticias, lector nativo y navegador con bloqueo publicitario |
 | 6 — IA integrada | `███░░░░░░░░░░░░░░░░░` **15%** | [C][P] Worker Free, 4 modelos, clave privada, actualización de servidor desde GitHub verificada; interfaz móvil, 22 pruebas y typecheck Expo nativo/web aprobados | Inferencia real autenticada, Android, visión, fuentes, acciones, memoria completa y OTA |
 
@@ -65,7 +65,7 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 | Cola de traducción de la biblioteca | 🟡 [C][P] `translate-queue.ts`: prioridad (1 obras activas del calendario, 2 resto, 3 obras relacionadas; las fichas abiertas se traducen al momento), sin duplicados por huella, persistente en SQLite (`trq1:`), pausa/reanudar/cancelar, espera sin perder nada si no hay traductor, descarta tras 3 fallos, se detiene en segundo plano, un texto a la vez con pausa entre textos. Progreso en Ajustes → Idioma. Validar Android |
 | Alcance de la traducción | 🟡 [C] Sinopsis de series/películas/OVA/ONA/especiales (cola + ficha), descripciones de obras relacionadas (cola, lotes de 50 desde AniList), biografías de personajes, seiyuus y equipo bajo demanda con «Ver biografía» (AniList; spoilers marcados eliminados) [P limpieza], sinopsis de episodios al abrir el episodio (no se precargan: exigiría una consulta a Jikan por episodio). Nombres propios protegidos; si el traductor deforma las marcas se traduce sin ellas [P]. «Ver original», «Copiar», «Volver a traducir» |
 | Romaji y variantes oficiales | 🟡 [C] Rōmaji por defecto en obras; variantes japonés / rōmaji «de la fuente, no generado» / inglés oficial / español libre / alias; canciones prefieren el título romanizado de MAL. Nunca se genera rōmaji. [Pend] artistas, seiyuus, estudios y episodios |
-| Copia y búsqueda multilingüe | 🟡 [C] Cada variante se copia por separado; búsqueda local por japonés, rōmaji, inglés y sinónimos (títulos alternativos de la API oficial incluidos); abrir ficha por «MAL 38680», «AL 105334» o enlace. [P] coincidencia sin mezclar temporadas, remakes ni películas (Fruits Basket 2001/2019/Prelude) |
+| Copia y búsqueda multilingüe | 🟡 [C] Cada variante se copia por separado; búsqueda local por japonés, rōmaji, inglés y sinónimos (títulos alternativos de la API oficial incluidos); abrir ficha por «MAL 38680», «AL 105334» o enlace. [P] coincidencia sin mezclar temporadas, remakes ni películas (Fruits Basket 2001/2019/Prelude); búsqueda local por personajes en catálogo y biblioteca, con alias, orden alternativo, varios nombres y tolerancia a errores. Solo usa repartos ya guardados en SQLite y muestra su cobertura; no descarga personajes en masa |
 
 #### Fase 4 — Multimedia
 
@@ -73,8 +73,10 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 |---|---|
 | Canciones y enlaces existentes | 🟡 Parcial; pendiente de auditoría |
 | TV/Full, MV y reproductor | ⚪ Pendiente de auditoría |
-| Enlaces exactos y streaming Chile | ⚪ Pendiente de auditoría |
+| Estructura de evidencia de licencias territoriales | 🟡 [C][P] Registros por servicio, variante, alcance, exclusiones y referencia fechada; sin claims reales cargados |
+| Enlaces exactos y streaming Chile | 🟡 [C][P] Calendarios y fichas web/Expo conservan Abrir vs. Buscar y los destinos Multi; enlaces manuales HTTPS externos se muestran como «Manual · no verificado». No hay logos oficiales locales ni claims de disponibilidad territorial. Pendiente: validar enlaces y deep links oficiales de Chile; la ficha móvil usa `ServiceLink` (PR18). |
 | Correcciones manuales y sincronización MAL | ⚪ Pendiente |
+| Validación local de enlaces | 🟢 [C][P] Página oficial HTTPS coincidente y no-búsqueda conserva Abrir; enlace manual HTTPS externo o de «Otra» abre como no verificado; HTTP y credenciales no se abren como manuales. No confirma disponibilidad territorial. |
 
 #### Fase 5 — Perfiles y redes
 
@@ -163,7 +165,8 @@ Actualizar también este desglose al cambiar el estado de cualquier bloque; aña
 ## Fase 4 — Multimedia (pendiente)
 - Canciones solo en su sección, sin duplicados; OP/ED TV y Full, MV, trailers. Reproductor YouTube oficial integrado con fallback externo si restringido; no descargar vídeos.
 - Enlaces exactos verificados a canción y versión en YouTube, YouTube Music, Apple Music, Spotify, YMusic si admite intent Android, TIDAL/Deezer cuando disponibles. Preferencia de app, abrir app instalada si compatible; búsqueda como fallback explícitamente etiquetado, no confundir con enlace directo. Fruits Basket es referencia de enlaces directos funcionales.
-- Revisar diariamente enlaces de streaming de Chile, incluso obras ya disponibles con botón Buscar; revalidar al estreno, guardar deep link confirmado, distinguir Abrir serie, Buscar y Próximamente; no inventar enlaces ni confundir licencia con disponibilidad.
+- Revisar diariamente enlaces de streaming de Chile, incluso obras ya disponibles con botón Buscar; revalidar al estreno, guardar deep link confirmado, distinguir Abrir serie, Buscar y Próximamente; no inventar enlaces ni confundir licencia con disponibilidad. La clasificación local valida HTTPS, dominio oficial coincidente y ruta no identificada como búsqueda; AniList no entrega región y esto no confirma disponibilidad en Chile.
+- Estructura local para claims de licencia con referencia, por servicio y variante, con territorios Chile/LATAM/Sudamérica/Américas/global y exclusiones por territorio o código de país. La normalización exige alcance, HTTPS y fecha para conservar un claim; si falta evidencia lo deja desconocido. No contiene disponibilidad real ni verifica el contenido de la fuente.
 
 - Corrección manual de enlaces de streaming por obra/plataforma: validar URL, guardar prioridad manual persistente sobre actualización automática, permitir restablecer enlace automático; incluir en respaldo.
 
@@ -626,3 +629,37 @@ Porcentajes sin cambios. Nada validado en Android.
 - Vincular obras y episodios por identidad verificable, evitar duplicados, guardar progreso local y actualizar calendario. No marcar visto solo por abrir un enlace o detener la reproducción. Si no hay evidencia suficiente, ofrecer confirmación manual y permitir corregir/deshacer.
 - Permisos explícitos, credenciales de emparejamiento protegidas, opción de desconectar y desactivar seguimiento; no pedir contraseñas de streaming. Evaluar sincronización opcional con MAL/Trakt/SIMKL sin asumir que detectan servicios comerciales.
 - Alcance futuro, no implementado ni validado; no modificar prioridades actuales ni porcentajes de avance.
+
+### 27-12-2026 — Distinción conservadora entre enlaces directos y búsquedas
+- [C][P] `streamLinks` solo marca directo un URL HTTPS cuyo dominio oficial coincide con la plataforma y cuya ruta no es una búsqueda; si servicio/dominio no coinciden, conserva la búsqueda existente. El calendario web anuncia «Abrir en» o «Buscar en» con el nombre del proveedor.
+- Cobertura local: `seed` tiene un solo `streamUrl` explícito (Fruits Basket/Crunchyroll). AniList entrega enlaces globales sin región; la regla valida host/ruta, no disponibilidad chilena. No se consultaron catálogos de proveedores ni se añadieron enlaces o disponibilidad.
+- Pruebas: `npm test -- src/test/stream-links.test.ts src/test/schedule.test.ts` (17/17); `tsc --noEmit` raíz y Expo nativo/web; builds Vite y Expo web aprobados. No hubo validación Android.
+- Vista previa autenticada pendiente: la ruta de auth requiere un secreto ausente del entorno; no se modificó ni leyó ningún valor.
+- Siguiente: verificar enlaces de Chile con una fuente regional autorizada o confirmación manual, luego evaluar corrección manual/restablecimiento y respaldo.
+
+## 27-12-2026 — Estructura de evidencia territorial de licencias
+- [C][P] Añadido un esquema por serie para claim, servicio, variante, alcance, exclusiones, URL fuente y fecha de consulta. La normalización se aplica al estado web, móvil y respaldo importado; la reconciliación offline y la exportación conservan los registros.
+- La ausencia de una referencia HTTPS fechada y un territorio reduce el claim a `unknown`. No se añadió ninguna fuente ni dato de licencia real; las fixtures usan únicamente el dominio reservado `.invalid`. El esquema no incluye ni deduce disponibilidad.
+- Pruebas: Vitest 52/52; Bun 61/61; `npx tsc --noEmit` y `cd expo && npm run typecheck` aprobados; copias de lógica alineadas.
+- Límite y siguiente: no hay fuente regional autorizada ni interfaz para capturar claims reales; mantenerlos desconocidos hasta definir la fuente y revisar su contenido. La auditoría de disponibilidad y enlaces sigue pendiente por separado.
+- Publicación para revisión: rama `replit/territorial-license-evidence`, commit `d752024`, PR #22 hacia `main`; no se reportan checks remotos todavía. PR18–21 siguen separados y no son dependencias de código.
+
+## 27-12-2026 — Integración controlada de PR18–22
+- Rama `replit/integration-pr18-22` desde `main` (`f1c083d`), con merge commits de PR #18, #19, #20, #21 y #22; los PR originales siguen abiertos. Único conflicto textual: este ROADMAP. PR #16 no forma parte de este bloque.
+- Correcciones de integración: un solo botón de servicio (`ServiceLink`) para calendario y ficha; marca elegida por servicio o dominio; etiquetas accesibles con obra/canción; la cuenta atrás del catálogo vuelve a una línea; el índice de personajes se actualiza de a una transacción.
+- [C][P] Vitest 58/58, Bun 68/68, agente 32/32, 4 scripts Node, `tsc` raíz y Expo nativo/web, build Vite, export Expo web y bundle Android. [Q] Expo web: calendario y ficha como invitado, sin red externa. Nada validado en Android; la búsqueda por personajes requiere SQLite y no se recorrió; no se recorrió la web autenticada. ESLint ya señala formato Prettier en archivos tocados; sin otros errores con esa regla desactivada.
+- [C][P] Cerrada la brecha: un `streamUrl` manual HTTPS fuera del host oficial o con proveedor «Otra» abre solo como «Manual · no verificado»; Abrir oficial y Buscar permanecen. Se rechazaron HTTP y URLs con credenciales; dominios parecidos no se consideran oficiales. No se modifica ni se infiere evidencia territorial.
+
+## 27-12-2026 — Contingencia Lovable basada en PR23
+- [R] La rama de contingencia parte del HEAD de PR23 (`c747693`), hijo directo de `origin/main` (`f1c083d`); no contiene el updater experimental de PR24. Los manifests, locks y `.lovable` coinciden con `origin/main`; no hay cambios de dependencias, servicios ni migraciones.
+- [R] Los commits locales `f490346e9a35654ac2cec732ad47f47ebb37245b` (padre `origin/main`, solo `.replit`) y `0769d7765c967b938d91f57e4f0cdcee4eaf2678` (padre `f490346`; funcionalidad de catálogo/caché/personajes y cambios de `.replit`/ROADMAP) no están publicados. No copié ni mostré valores de `.replit`; ninguno de los commits toca archivos `.env` ni migraciones.
+- [R] La funcionalidad de catálogo, caché, búsqueda y perfiles de `0769d77` ya coincide con PR23 en las rutas solapadas. La única diferencia de código está en búsqueda local: PR23 ya serializa la sincronización SQLite y `main` local no; por eso no porté funcionalidad. Las demás diferencias de solapamiento son documentación.
+- [Tests] Añadí dos pruebas focalizadas para la serialización ya existente: exclusión de tareas concurrentes y continuación tras error. Raíz 25/25, Expo 12/12; typecheck raíz y `npm run typecheck` Expo aprobados. No se compiló Android ni se usó Lovable.
+- [R] `main` local sigue dos commits por delante de `origin/main`, con nueve rutas solapadas; no se incorporaron. Integración futura: revisar PR23 hacia `origin/main`; si también se desean esos commits locales, reconciliar esas rutas primero. No se crea PR vacío ni se fusiona ahora.
+
+## 27-12-2026 — Enlaces manuales HTTPS de streaming
+- [C][P] `streamLinks` abre URLs manuales solo con HTTPS válido y sin credenciales. Si el host no corresponde al servicio seleccionado, o el proveedor es «Otra», la acción visible y accesible es «Manual · no verificado»; no se presenta como disponibilidad confirmada. URLs oficiales verificadas por host/ruta mantienen Abrir; sin destino manual válido se conserva Buscar.
+- [C][P] Web: calendario y ficha. Expo: calendario y ficha. Se añadió una explicación junto al campo de enlace guardado de la ficha web.
+- [Tests] Raíz: streaming, calendario y evidencia territorial 29/29; Expo: 7/7. Typecheck raíz y typecheck Expo nativo/web aprobados. No se ejecutó build Android.
+- [R] El servidor local regeneró los hashes de fuentes en `expo/lib/api-contract.json`; los esquemas y operaciones API no cambiaron.
+- [R] La evidencia territorial existente, sus alcances y exclusiones no se modificaron; HTTPS, dominio oficial y etiqueta manual no prueban disponibilidad en Chile, LATAM, Sudamérica, Américas ni global.

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { SEED_SERIES } from "@/data/seed";
 import { initialState } from "@/lib/initial";
-import { dayPlan, episodeFor, fridaySlot, fridayType, pendingItems } from "@/lib/schedule";
+import { dayPlan, episodeFor, fridaySlot, fridayType, pendingItems, streamLinks } from "@/lib/schedule";
 import { addSeason, blankSeries, place } from "@/lib/season";
 import { DEFAULT_SETTINGS, type LiveInfo, type UserState } from "@/lib/types";
 
@@ -122,5 +122,27 @@ describe("calendario", () => {
     expect(plan).toHaveLength(39); // 3 por día de lunes a viernes + 12 sábado + 12 domingo
     expect(out.state.series.filter((x) => x.status === "banca").map((x) => x.hype).sort((a, b) => a - b)).toEqual([100, 200]);
     expect(addSeason(out.state, list, "2027-03-20", ctx).added).toBe(0);
+  });
+});
+
+describe("enlaces de streaming", () => {
+  it("muestra cada proveedor y conserva la diferencia entre enlace directo y búsqueda", () => {
+    const s = blankSeries("Fruits Basket", "simulcast");
+    s.platform = "Multi";
+    s.streamUrl = "https://www.crunchyroll.com/series/fruits-basket";
+    const live = { links: [{ site: "Netflix", url: "https://www.netflix.com/title/123" }] } as LiveInfo;
+    const links = streamLinks(s, live);
+    expect(links.map(({ site, direct }) => ({ site, direct }))).toEqual([
+      { site: "Crunchyroll", direct: true },
+      { site: "Netflix", direct: true },
+      { site: "Disney+", direct: false },
+    ]);
+    expect(links[0]?.url).toBe(s.streamUrl);
+    expect(links[1]?.url).toBe("https://www.netflix.com/title/123");
+    expect(links[2]?.url).toContain("disneyplus.com/search");
+
+    const netflixOnly = blankSeries("Frieren", "simulcast");
+    netflixOnly.platform = "Netflix";
+    expect(streamLinks(netflixOnly, undefined)[0]?.site).toBe("Netflix");
   });
 });

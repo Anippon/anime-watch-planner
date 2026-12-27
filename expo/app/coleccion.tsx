@@ -19,7 +19,10 @@ export default function Collection(){
       <View className="flex-row flex-wrap gap-stack">
         {(["all",...FILM_ORDER] as const).map(t=><Pressable key={t} accessibilityRole="button" accessibilityState={{selected:t===filter}} onPress={()=>setFilter(t)} className={t===filter?"rounded-control bg-primary p-item":"rounded-control bg-card p-item"}><Text className={t===filter?"text-primary-foreground":"text-foreground"}>{t==="all"?"Todas":FILM_LABEL[t]}</Text></Pressable>)}
       </View>
-      <Button variant="tinted" onPress={()=>router.navigate("/catalogo")}>Buscar obras para mi colección</Button>
+      <View className="flex-row flex-wrap gap-stack">
+        <Button variant="tinted" onPress={()=>router.navigate("/catalogo")}>Buscar obras para mi colección</Button>
+        <Button variant="ghost" onPress={()=>router.push({pathname:"/catalogo",params:{searchMode:"characters"}})}>Buscar por personajes</Button>
+      </View>
     </View>
     <FlatList data={rows} keyExtractor={f=>f.id} contentContainerStyle={{padding:16,gap:8,paddingBottom:24}}
       ListEmptyComponent={<Text className="text-muted-foreground">No hay obras de este tipo en tu colección.</Text>}

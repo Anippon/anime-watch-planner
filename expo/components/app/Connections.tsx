@@ -7,9 +7,9 @@ import type { Series } from "@/lib/types";
 import { View, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import { Text } from "@/components/ui/Text";
-const Box=({children}:{children:ReactNode})=><View className="gap-stack rounded-control bg-card p-item">{children}</View>;
-const Note=({children}:{children:ReactNode})=><Text className="text-[14px]">{children}</Text>;
-const Action=({label,tap}:{label:string;tap:()=>void})=><Pressable accessibilityRole="button" className="rounded-control bg-secondary p-item" onPress={tap}><Text className="font-semibold text-primary">{label}</Text></Pressable>;
+const Box=({children}:{children:ReactNode})=><View className="gap-inline rounded-control bg-card p-item">{children}</View>;
+const Note=({children}:{children:ReactNode})=><Text className="text-[12px]">{children}</Text>;
+const Action=({label,tap}:{label:string;tap:()=>void})=><Pressable accessibilityRole="button" className="rounded-control bg-secondary px-3 py-2 min-h-[44px] justify-center" onPress={tap}><Text className="text-[13px] font-semibold text-primary">{label}</Text></Pressable>;
 
 export function Connections({s,ani}:{s:Series;ani?:number|null}) {
   const {state,ctx,today,patchFilm}=useStore();

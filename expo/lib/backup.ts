@@ -1,4 +1,5 @@
 import type { UserState } from "./types";
+import { normalizeTerritorialLicenses } from "./territorial-licenses";
 
 export const BACKUP_VERSION = 1;
 
@@ -23,5 +24,11 @@ export function parseBackup(text: string): UserState {
   if (!Array.isArray(state.series) || !Array.isArray(state.films) || !state.watched || typeof state.watched !== "object") {
     throw new Error("El respaldo no contiene un calendario válido.");
   }
-  return { ...(state as UserState), version: 1 };
+  return {
+    ...(state as UserState),
+    version: 1,
+    series: state.series.map((series) => series.territorialLicenseEvidence === undefined
+      ? series
+      : { ...series, territorialLicenseEvidence: normalizeTerritorialLicenses(series.territorialLicenseEvidence) }),
+  };
 }

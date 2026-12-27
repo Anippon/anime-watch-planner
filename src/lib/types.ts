@@ -1,6 +1,25 @@
 export type Block = "dia" | "manana" | "tarde" | "noche";
 export type Status = "plan" | "banca" | "descartado";
 
+export type TerritoryScope = "CHILE" | "LATAM" | "SOUTH_AMERICA" | "AMERICAS" | "GLOBAL";
+export type TerritorialLicenseClaim = "licensed" | "not_licensed" | "unknown";
+export type TerritorialLicenseExclusion =
+  | { kind: "territory"; value: TerritoryScope }
+  | { kind: "country"; value: string };
+
+/** A licensing claim with a source reference; the app does not verify its contents or playback availability. */
+export interface TerritorialLicenseEvidence {
+  service: string;
+  /** Free-form edition/variant label; separate records can represent different variants. */
+  variant: string | null;
+  territory: TerritoryScope | null;
+  exclusions: TerritorialLicenseExclusion[];
+  /** A claim is retained only with a scoped HTTPS source reference and check date. */
+  claim: TerritorialLicenseClaim;
+  sourceUrl: string | null;
+  checkedAt: string | null;
+}
+
 export interface Theme {
   sources?: Record<string, number>;
   kind: string;
@@ -51,6 +70,8 @@ export interface Series {
   anilistId: number | null;
   malId: number | null;
   streamUrl: string | null;
+  /** Licensing evidence only; actual catalog availability is modeled separately. */
+  territorialLicenseEvidence?: TerritorialLicenseEvidence[];
   cover: string | null;
   /** Lunes (ISO) de las semanas en que se anotó un retraso a mano. */
   delays: string[];
