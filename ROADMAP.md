@@ -1,5 +1,5 @@
 # Roadmap permanente — Anime Watch Planner
-Actualizado: 2026-12-27 (cuarta intervención Lovable: reparación de las incidencias #11–#15, sin PR #16; ver la sección al final). Anterior: 2026-12-27 (tercera intervención Lovable: traducción local con Google ML Kit, commit 39bdd3c). Anterior: 2026-12-26 (intervención Lovable, commits e68f3cc y 28c0114; diagnóstico específico y jerarquía de fuentes revisados por ChatGPT). Aplicación móvil personal para Chile.
+Actualizado: bloque IA independiente (26–27 dic 2026, rama propuesta; no desplegado). Anterior: 2026-12-27 (cuarta intervención Lovable: reparación de las incidencias #11–#15, sin PR #16; ver la sección al final). Anterior: 2026-12-27 (tercera intervención Lovable: traducción local con Google ML Kit, commit 39bdd3c). Anterior: 2026-12-26 (intervención Lovable, commits e68f3cc y 28c0114; diagnóstico específico y jerarquía de fuentes revisados por ChatGPT). Aplicación móvil personal para Chile.
 
 ## Panel visual de avance — 2026-12-27
 
@@ -14,7 +14,7 @@ Leyenda de estados usada desde esta intervención: **[Pend]** pendiente · **[Pa
 | 3 — Idioma e identificación | `███████████░░░░░░░░░` **55%** | Traductor local Google ML Kit como principal (sin red, sin cuota) con MyMemory como respaldo opcional; guardado verificado y permanente de traducciones (SQLite + almacenamiento de respaldo); cola persistente, cancelable y reanudable de la biblioteca; gestión de modelos en/es/ja; biografías de personajes y artistas traducibles; rōmaji por defecto; búsqueda por variantes e ID | **Validación Android parcial [A]**: APK instalado y traducción Google visible en Frieren; verificar descarga de modelos por Wi-Fi, traducción offline, persistencia y calidad ja→es; sinopsis de episodios solo al abrirlos; rōmaji de artistas/seiyuus; español oficial (sin fuente gratuita) |
 | 4 — Multimedia | `██████░░░░░░░░░░░░░░` **30%** | Enlaces y canciones parcialmente disponibles | Versiones exactas TV/Full, reproducción y enlaces verificados |
 | 5 — Perfiles y redes | `███░░░░░░░░░░░░░░░░░` **15%** | Avance estimado previo; cobertura no auditada | Perfiles independientes, cuentas oficiales y noticias |
-| 6 — IA integrada | `░░░░░░░░░░░░░░░░░░░░` **0%** | Planificación únicamente | Arquitectura, permisos, agente y memoria |
+| 6 — IA integrada | `░░░░░░░░░░░░░░░░░░░░` **0% estable** | [C][P] Primer bloque en PR: servicio independiente, 6 adaptadores, cuota, consulta por ID, propuesta y memoria local por obra; no activado | Desplegar en plan gratuito y vincular; Android, visión, fuentes, búsqueda, acciones, memoria completa y OTA |
 
 
 ### Desglose visual del desarrollo por fase
@@ -87,10 +87,11 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 
 | Bloque | Estado |
 |---|---|
-| Arquitectura, proveedor y privacidad | ⚪ Pendiente |
-| Consultas y acciones autorizadas | ⚪ Pendiente |
-| Agente de mantenimiento | ⚪ Pendiente |
-| Memoria persistente | ⚪ Pendiente |
+| Arquitectura, proveedor y privacidad | 🟡 [C][P] Servicio privado independiente; OpenRouter dinámico de precio cero; Gemini/Groq/Cerebras/NVIDIA/SambaNova deshabilitados hasta confirmar nivel gratuito y claves; cuota persistente y vinculación SecureStore |
+| Consultas y acciones autorizadas | 🟡 [C][P] Revisión textual, propuesta de traducción y preguntas por ID exacto; evidencia AniList pública y local; sin mutaciones de datos |
+| Agente de mantenimiento | 🟡 [Parc] Revisión manual de ficha y detección de discrepancia AniList/MAL; sin visión, búsqueda web general ni autoreparación |
+| Memoria persistente | 🟡 [Parc] Última propuesta local SQLite por adaptación y borrado manual; no conversación completa ni sincronización |
+| Actualizaciones internas e independencia de Lovable | 🟡 [C] Catálogo remoto actualizado al abrir Cuenta o manualmente; lógica del Worker actualizable sin APK. OTA de código móvil [Pend] requiere proyecto Expo, firma y APK base |
 
 Actualizar también este desglose al cambiar el estado de cualquier bloque; añadir nuevos bloques cuando se incorporen requisitos, sin eliminar los anteriores. Registrar evidencia y alcance de cada verificación. Mantener los porcentajes generales como estimaciones separadas hasta disponer de una metodología de medición acordada.
 
@@ -168,7 +169,7 @@ Actualizar también este desglose al cambiar el estado de cualquier bloque; aña
 - Noticias contextuales en fichas de anime, seiyuus, producción y artistas musicales: fuentes oficiales y medios fiables, español original o traducción cacheada, fecha, enlace original, deduplicación, identificación inequívoca, actualización frecuente según cuotas y sin prometer tiempo real universal; evitar spoilers y rumores no confirmados. Infraestructura de noticias compartida, no feed genérico obligatorio.
 
 - Lector de noticias integrado sin salir de la app: artículo completo solo si autorizado, resumen y enlace original en otros casos, navegador interno para página original, traducción al español cuando permitida, original, tamaño de letra, modo oscuro, guardados y lectura offline según permisos. No eludir restricciones ni paywalls.
-## Fase 6 — Agente IA especializado (futura, pendiente)
+## Fase 6 — Agente IA especializado (primer bloque en rama propuesta)
 - Asistente conversacional integrado en la app móvil, especializado en anime, con acceso controlado a biblioteca SQLite, calendario, historial, colección, pendientes y preferencias.
 - Consultas en tiempo real mediante fuentes autorizadas: estrenos, retrasos, disponibilidad legal Chile, orden de visionado, música, artistas, personajes, seiyuus, puntuaciones por episodio y recomendaciones personalizadas sin spoilers según progreso.
 - Sugerir espacios y cambios de calendario; no modificar datos personales sin autorización. Mostrar fuentes, fecha de consulta y distinguir información local de datos actualizados; no inventar respuestas.
@@ -487,3 +488,14 @@ Alcance: estabilidad de la fase 1. Fase 2 **no se tocó**. Código en `expo/lib/
 - Bloque 2 completo del encargo (fusión de canciones duplicadas, rōmaji de artistas, reparto por temporada, retratos provisionales, spoilers por progreso): **sin iniciar aquí**, a la espera de conocer qué cubre el PR #16.
 - Punto exacto donde continuar: 1) integrar/revisar PR #16; 2) validar este bloque en Android; 3) Bloque 2 sobre lo que el PR deje sin cubrir.
 
+
+
+## Bloque 26–27 dic — inicio de IA integrada gratuita e independiente [C][P]
+
+- Base: `1dd2aab27a267c1080b4b3ea852d3344c30255ac` (últimos cambios Lovable); sin reescribir historial, migraciones de datos, archivos generados ni gateway existente. PR #16 conserva su revisión separada: no se da por integrado ni se reemplazan sus correcciones de Fases 1–3.
+- Código: `agent/src/{core,index}.mjs` (Cloudflare Workers Free + Durable Object SQLite; límites 40 intentos/día, 4/minuto, hasta 3 alternativas por consulta); `agent/wrangler.toml`; `expo/lib/agent-client.ts`, `expo/components/app/AgentPanel.tsx`, Cuenta y vistas de serie/obra.
+- OpenRouter admite solo variantes explícitas `:free` con precios cero comprobados; cinco conectores adicionales solo por confirmación de cuenta sin cargo y modelos permitidos por el propietario. Sin fallback pagado. No guardar claves de proveedor en el APK.
+- Se puede consultar la ficha pública AniList por IDs y detener ante contradicción MAL/AniList; el agente sugiere, no certifica ni edita. No se heredan IDs raíz en partes de otra temporada. No sustituye API MAL ni traductor local ML Kit.
+- Memoria inicial: última propuesta local de cada adaptación, separada y borrable. La actualización interna de modelos está implementada en el cliente/servidor, no activada en el APK actual. Para cambios del código móvil, OTA requiere dependencia `expo-updates`, proyecto EAS legítimo, firma verificable, canal de prueba y primer APK compatible; guía `agent/README.md`.
+- Verificación: `node --test agent/test/agent.test.mjs` **14/14** (catálogo, filtros de coste, opt-in, cuota, autenticación, IDs, fallback, evidencia, límites y salida sin mutaciones). Respuestas y contador simulados, sin pruebas contra proveedores reales ni Worker desplegado. Typecheck Expo, integración nativa y ejecución Android pendientes; no se dispone de dependencias completas aquí.
+- Siguiente: validar con cuenta Cloudflare gratuita y OpenRouter sin saldo, configurar opcionalmente APIs directas, probar Android con firma original y revisar PR #16 respecto de la última main; desarrollar comprobación visual por temporada, música/episodios, memoria conversacional y tareas de mantenimiento. Sin cambios a porcentajes estimados de la rama estable hasta integrar y validar.

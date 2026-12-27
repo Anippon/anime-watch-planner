@@ -1,0 +1,16 @@
+name = "anime-watch-planner-agent"
+main = "src/index.mjs"
+compatibility_date = "2026-12-01"
+
+[vars]
+DAILY_LIMIT = "40"
+MINUTE_LIMIT = "4"
+FREE_CONFIRMED = ""
+
+[[durable_objects.bindings]]
+name = "QUOTA"
+class_name = "AgentQuota"
+
+[[migrations]]
+tag = "quota-v1"
+new_sqlite_classes = ["AgentQuota"]
