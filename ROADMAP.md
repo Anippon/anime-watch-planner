@@ -701,3 +701,10 @@ Porcentajes sin cambios. Nada validado en Android.
 - [Tests] El único run completo activado fue [52180385600](https://github.com/Anippon/anime-watch-planner/actions/runs/52180385600) sobre el commit `1b8d2cd`; terminó `success`, incluida la compilación y verificación del APK.
 - [C] La validación de tamaño terminó y la subida quedó omitida; conforme a la condición del workflow, el APK superó 200,000,000 bytes. El run no produjo artefactos y no hay APK descargable. El tamaño exacto no está disponible en la salida consultable.
 - [C] La tercera compilación fue la única iniciada. No se modificaron permisos ni presupuesto; no hubo caché, release ni publicación.
+
+## 27-12-2026 — PR24 ARM64-only local-only APK para Galaxy S23
+- [R] El APK universal del run 52180385600 midió 370,277,771 bytes y superó el límite de subida de 200 MB. El usuario autorizó un único build ARM64 con máximo de 400,000,000 bytes y retención de un día, según su panel de almacenamiento incluido.
+- [C] Solo cambia el script local-only: pasa `-PreactNativeArchitectures=arm64-v8a`, confirma que React Native y Hermes instalados reconocen la propiedad, inspecciona `lib/` en el APK y falla si hay otras ABI o no hay bibliotecas ARM64. La comprobación original de paquete, firma y SHA-256 sigue activa; no se toca configuración Android de producción.
+- [C] La acción sube solo el APK verificado bajo 400,000,000 bytes, con retención de un día. Permisos continúan `contents:read`; sin caché, secretos, release ni publicación.
+- [Tests] YAML, sintaxis shell, regresiones de paquete/firma y casos positivos/negativos de ABI pasan. Se comprobó la frontera de tamaño en 400,000,000/400,000,001 bytes.
+- [R] El siguiente push al branch PR24 activa exactamente un build completo local-only; se anotará su run y artefacto al terminar.

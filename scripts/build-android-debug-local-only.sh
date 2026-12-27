@@ -5,9 +5,10 @@ repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 expo_dir="$repo_root/expo"
 sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
 verification_helper="$repo_root/scripts/android-debug-apk-verification.sh"
+abi_verifier="$repo_root/scripts/verify-pr24-arm64-apk-abis.sh"
 
-if [[ ! -f "$verification_helper" ]]; then
-  echo "ERROR [verification-helper]: missing APK verification helper: $verification_helper" >&2
+if [[ ! -f "$verification_helper" || ! -f "$abi_verifier" ]]; then
+  echo "ERROR [verification-helper]: missing APK verification helper or ABI verifier." >&2
   exit 2
 fi
 source "$verification_helper"
@@ -17,7 +18,7 @@ if [[ -e "$expo_dir/android" ]]; then
   exit 2
 fi
 
-for command_name in bun node java; do
+for command_name in bun node java python3; do
   if ! command -v "$command_name" >/dev/null 2>&1; then
     echo "Missing required local tool: $command_name" >&2
     exit 2
@@ -117,6 +118,19 @@ if [[ ! "$expected_package" =~ ^[A-Za-z][A-Za-z0-9_]*([.][A-Za-z][A-Za-z0-9_]*)+
   exit 2
 fi
 run_clean bun install --frozen-lockfile
+react_native_architecture_sources=(
+  "$expo_dir/node_modules/react-native/ReactAndroid/build.gradle.kts"
+  "$expo_dir/node_modules/react-native/ReactAndroid/hermes-engine/build.gradle.kts"
+)
+for gradle_source in "${react_native_architecture_sources[@]}"; do
+  if [[ ! -f "$gradle_source" ]] || ! grep -Fq 'project.properties["reactNativeArchitectures"]' "$gradle_source"; then
+    printf 'ERROR [abi-config]: installed React Native does not expose reactNativeArchitectures in %s\n' \
+      "$gradle_source" >&2
+    exit 2
+  fi
+done
+printf 'OK [abi-config]: installed React Native and Hermes honor reactNativeArchitectures.\n'
+
 run_clean ./node_modules/.bin/expo prebuild --platform android --no-install
 
 wrapper="$expo_dir/android/gradle/wrapper/gradle-wrapper.properties"
@@ -135,10 +149,14 @@ else
   printf '%s\n' "$expected_checksum" >> "$wrapper"
 fi
 
-run_clean "$expo_dir/android/gradlew" -p "$expo_dir/android" assembleDebug --no-daemon
+run_clean "$expo_dir/android/gradlew" -p "$expo_dir/android" \
+  -PreactNativeArchitectures=arm64-v8a assembleDebug --no-daemon
 
 apk="$expo_dir/android/app/build/outputs/apk/debug/app-debug.apk"
 tools="$sdk_root/build-tools/37.0.0"
+if ! bash "$abi_verifier" "$apk"; then
+  exit 1
+fi
 if ! pr24_verify_debug_apk "$apk" "$expected_package" "$tools/aapt2" "$tools/apksigner"; then
   exit 1
 fi
@@ -150,11 +168,12 @@ summary_file="$temp_dir/summary.md"
 if ! {
   printf '%s\n' "## LOCAL-ONLY debug APK"
   printf '%s\n' "- Package: ${expected_package}"
+  printf '%s\n' "- Native ABI: arm64-v8a only"
   printf '%s\n' "- Size: ${apk_size} bytes"
   printf '%s\n' "- APK SHA-256: ${apk_sha256}"
   printf '%s\n' "- Debug certificate SHA-256: ${cert_sha256}"
   printf '%s\n' "- Lovable sign-in and backend are deliberately unconfigured in this local-only build."
-  printf '%s\n' "- No release signing or artifact upload was performed."
+  printf '%s\n' "- No release signing; workflow uploads only this APK when it is under the size cap."
   printf '%s\n' "- Local APK path: \`$apk\`"
 } > "$summary_file"; then
   printf 'ERROR [summary-write]: could not create summary file %s\n' "$summary_file" >&2
