@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildCatalog,chooseModels,freeOpenRouter,validateInput,parseProposal,quotaNext,requestBody} from '../src/core.mjs';
-import {createHandler} from '../src/index.mjs';
+import {buildCatalog,chooseModels,freeOpenRouter,validateInput,parseProposal,quotaNext,quotaNextForProvider,quotaPolicy,validQuotaPolicy,requestBody} from '../src/core.mjs';
+import {createHandler,AgentQuota} from '../src/index.mjs';
 const token='a'.repeat(48);
 const free={id:'org/text:free',name:'Text Free',architecture:{input_modalities:['text'],output_modalities:['text']},pricing:{prompt:'0',completion:'0',request:'0'}};
 const groq={FREE_CONFIRMED:'groq',GROQ_API_KEY:'fake-key',FREE_GROQ_MODELS:'model-a,model-b'};
@@ -122,3 +122,86 @@ test('Workers AI can work without external vendor keys; quota protects it',async
   assert.equal(r.status,200);assert.equal((await r.json()).reply,'Hola');assert.equal(calls,1);
 });
 
+
+test('quota is summed per enabled provider rather than per model, old app retains its maximum',()=>{
+  const models=buildCatalog(env({AI:{run(){}},CLOUDFLARE_AI_FREE_CONFIRMED:'true'}),[free]);
+  const cfg=quotaPolicy({},models);
+  assert.equal(cfg.dailyLimit,130);
+  assert.equal(cfg.byProvider.length,3);
+  assert.equal(quotaPolicy({},models,false).dailyLimit,100);
+  assert.equal(quotaPolicy({DAILY_LIMIT:'110'},models).dailyLimit,110);
+  assert.equal(quotaPolicy({FREE_OPENROUTER_DAILY_LIMIT:'1000'},models).dailyLimit,130);
+  assert.equal(quotaPolicy({FREE_GROQ_DAILY_LIMIT:'200'},models).dailyLimit,290);
+  assert.equal(quotaPolicy({},[]).dailyLimit,0);
+  assert(validQuotaPolicy(cfg));
+  assert(!validQuotaPolicy({...cfg,dailyLimit:131}));
+});
+test('provider-specific daily and minute budgets are shared across clients and independent of other providers',()=>{
+  const policy={byProvider:[{provider:'cloudflare',daily:2,minute:1},{provider:'openrouter',daily:3,minute:2}],dailyLimit:5,minuteLimit:3};
+  const a=quotaNextForProvider(null,0,policy,'cloudflare');
+  assert.equal(a.remaining,4);
+  assert.equal(quotaNextForProvider(a.state,1,policy,'cloudflare').reason,'provider');
+  const b=quotaNextForProvider(a.state,1,policy,'openrouter');
+  assert.equal(b.remaining,3);
+  const c=quotaNextForProvider(b.state,60000,policy,'cloudflare');
+  assert.equal(c.remaining,2);
+  assert.equal(quotaNextForProvider(c.state,120000,policy,'cloudflare').reason,'provider');
+  const d=quotaNextForProvider(c.state,120000,policy,'openrouter');
+  const e=quotaNextForProvider(d.state,120001,policy,'openrouter');
+  assert.equal(e.remaining,0);
+  assert.equal(quotaNextForProvider(e.state,180000,policy,'openrouter').reason,'global');
+  assert.equal(quotaNextForProvider(e.state,86400000,policy,'cloudflare').remaining,4);
+});
+test('migration preserves consumption across provider and time windows',()=>{
+  const policy={byProvider:[{provider:'cloudflare',daily:40,minute:4},{provider:'openrouter',daily:50,minute:4}],dailyLimit:90,minuteLimit:8};
+  const old={day:0,minute:0,daily:39,recent:3};
+  const a=quotaNextForProvider(old,0,policy,'cloudflare');
+  assert.equal(a.remaining,11);
+  assert.equal(quotaNextForProvider(a.state,60000,policy,'cloudflare').reason,'provider');
+  const b=quotaNextForProvider(a.state,60000,policy,'openrouter');
+  assert.equal(b.allowed,true);assert.equal(b.remaining,10);assert.equal(b.state.legacyDaily,39);
+  assert.equal(quotaNextForProvider(b.state,86400000,policy,'cloudflare').remaining,89);
+});
+test('same durable counter preserves quota and rejects untrusted malformed reservation',async()=>{
+  let value, writes=0;
+  const ctx={storage:{transactionSync:f=>f(),sql:{exec(query,...args){
+    if(query.startsWith('SELECT'))return {toArray:()=>value?[{value}]:[]};
+    if(query.startsWith('INSERT')){value=args[0];writes++;}
+  }}}};
+  const obj=new AgentQuota(ctx,{});
+  const policy={byProvider:[{provider:'cloudflare',daily:1,minute:1},{provider:'openrouter',daily:2,minute:2}],dailyLimit:3,minuteLimit:3};
+  const reserve=(provider,overrides={})=>obj.fetch(new Request('https://internal/reserve',{method:'POST',body:JSON.stringify({provider,policy,...overrides})}));
+  assert.equal((await reserve('cloudflare')).status,200);
+  assert.equal((await(await reserve('cloudflare')).json()).reason,'provider');
+  assert.equal((await(await reserve('openrouter')).json()).remaining,1);
+  assert.equal((await reserve('evil')).status,400);
+  assert.equal((await reserve('openrouter',{policy:{...policy,dailyLimit:999}})).status,400);
+  assert.equal(writes,2);
+});
+test('v2 config supports expanded quotas while old client sees at most 100',async()=>{
+  const h=createHandler(async()=>Response.json({data:[free]}));
+  const e=env({AI:{run(){}},CLOUDFLARE_AI_FREE_CONFIRMED:'true'});
+  const old=await(await h(request(null,'/v1/config'),e)).json();
+  const req=request(null,'/v1/config');req.headers.set('X-Agent-Quota-Protocol','2');
+  const modern=await(await h(req,e)).json();
+  assert.equal(old.dailyLimit,100);assert.equal(old.quotaByProvider,undefined);
+  assert.equal(modern.dailyLimit,130);assert.equal(modern.quotaByProvider.length,3);
+});
+test('exhausted provider is skipped even past first three models; only actual attempts count',async()=>{
+  let reserves=[],calls=0;
+  const h=createHandler(async url=>String(url).includes('/models')?Response.json({data:[free]}):String(url).includes('anilist')?anilist():(calls++,good()));
+  const e=env({FREE_CONFIRMED:'groq,gemini,cerebras',GEMINI_API_KEY:'fake',FREE_GEMINI_MODELS:'free-gemini',CEREBRAS_API_KEY:'fake',FREE_CEREBRAS_MODELS:'free-cerebras',QUOTA:{idFromName:x=>x,get:()=>({fetch:async(url,init)=>{
+    const {provider,policy}=JSON.parse(init.body);reserves.push(provider);assert.equal(policy.dailyLimit,130);
+    return Response.json({allowed:provider==='cerebras',remaining:20,reason:'provider'});
+  }})}});
+  const req=request();req.headers.set('X-Agent-Quota-Protocol','2');
+  const r=await h(req,e);assert.equal(r.status,200);assert.equal((await r.json()).model.provider,'cerebras');
+  assert.deepEqual(reserves,['openrouter','gemini','groq','cerebras']);assert.equal(calls,1);
+});
+test('new client still limits each question to three real model attempts',async()=>{
+  let calls=0;
+  const h=createHandler(async url=>String(url).includes('/models')?Response.json({data:[free]}):String(url).includes('anilist')?anilist():(calls++,new Response('',{status:503})));
+  const e=env({FREE_CONFIRMED:'groq,gemini,cerebras',GEMINI_API_KEY:'fake',FREE_GEMINI_MODELS:'free-gemini',CEREBRAS_API_KEY:'fake',FREE_CEREBRAS_MODELS:'free-cerebras',QUOTA:quota()});
+  const req=request();req.headers.set('X-Agent-Quota-Protocol','2');
+  assert.equal((await h(req,e)).status,503);assert.equal(calls,3);
+});
