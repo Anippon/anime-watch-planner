@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useMemo, useState } from "react";
 import { FlatList, Linking, Pressable, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Check, Chip, Cover, fmt } from "@/components/app/parts";
@@ -19,6 +20,23 @@ import type { Film, FilmType } from "@/lib/types";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
 import { cn } from "@/lib/utils";
+
+const STREAM_ACCENTS: Record<string,string> = {
+  Crunchyroll:"#F47521", Netflix:"#E50914", "Amazon Prime Video":"#00A8E1",
+  "Disney+":"#8394FF", "HBO Max":"#A78BFA", "Paramount+":"#77BDF2",
+  "Apple TV+":"#CCCCCC", "Universal+":"#84C6D7", HIDIVE:"#00B8DF",
+};
+function CalendarStreamingAction({service,url,label}:{service:string;url:string;label:string}) {
+  const accent=STREAM_ACCENTS[service]??"#C8CDD8";
+  return <Pressable accessibilityRole="link" accessibilityLabel={label} onPress={()=>void Linking.openURL(url)}
+    style={({pressed})=>({borderWidth:1,borderColor:accent,borderRadius:10,overflow:"hidden",opacity:pressed?.75:1})}>
+    <LinearGradient colors={["#30313F","#17181F"]} start={{x:0,y:0}} end={{x:1,y:1}}
+      style={{minHeight:44,paddingHorizontal:12,paddingVertical:8,flexDirection:"row",alignItems:"center",justifyContent:"center",gap:7}}>
+      <Text style={{color:accent,fontWeight:"800",fontSize:13}}>↗</Text>
+      <Text style={{color:"#FFFFFF",fontWeight:"700",fontSize:13,flexShrink:1,textShadowColor:"#000000",textShadowOffset:{width:0,height:1},textShadowRadius:2}}>{label}</Text>
+    </LinearGradient>
+  </Pressable>;
+}
 
 type Row =
   | { k: "group"; id: string; label: string; right: string }
@@ -199,9 +217,8 @@ export default function HomeScreen() {
             <Chip tone="warn">{f.platform}</Chip>
             <Pressable accessibilityRole="button" onPress={()=>router.push(`/serie/${f.id}`)}><Text className="text-[17px] font-bold leading-[22px] underline">{f.title} ›</Text></Pressable>
             <Text className="text-[13px] text-muted-foreground">{[f.studio, f.director].filter(Boolean).join(" · ")}</Text>
-            <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(f.url ?? openUrl(f.platform, f.title))} className="min-h-[44px] self-start justify-center rounded-control bg-primary px-4 active:opacity-80">
-              <Text className="text-[15px] font-bold text-primary-foreground">Buscar</Text>
-            </Pressable>
+            <CalendarStreamingAction service={f.platform} url={f.url ?? openUrl(f.platform, f.title)}
+              label={`${f.url ? "Abrir en" : "Buscar en"} ${f.platform}`} />
           </View>
           <Check checked={f.watched} disabled={future} label={`Visto: ${f.title}`} onToggle={() => store.patchFilm(f.id, f.watched ? { watched: false, date: null } : { watched: true, date })} />
         </View>
@@ -210,38 +227,38 @@ export default function HomeScreen() {
     const { series: s, info } = row.item;
     const live = liveOf(s, ctx);
     const hype = hypeOf(s, ctx);
-    const link = streamLinks(s, live)[0];
+    const links = streamLinks(s, live);
     return (
-      <View className="flex-row gap-item rounded-card bg-card p-item">
-        <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ficha de ${s.title}`} onPress={() => router.push(`/serie/${s.id}?ep=${info.ep ?? 1}`)} className="flex-1 flex-row gap-item active:opacity-70">
-          <Cover src={poster(s, ctx.live, info.ep ?? 1)} title={s.title} className="h-[112px] w-[76px]" />
-          <View className="flex-1 gap-inline">
-            <View className="flex-row flex-wrap gap-inline">
-              <Chip tone="warn">{s.platform}</Chip>
-              {row.item.star ? <Chip tone="lime">Estelar</Chip> : null}
-            </View>
-            <Text className="text-[17px] font-bold leading-[22px]">{s.title}</Text>
-            {info.delayed ? (
-              <Text className="text-[15px] font-semibold text-amber-300 dark:text-amber-300">Retrasado{info.nextAir ? ` · vuelve el ${shortDate(info.nextAir)}` : " esta semana"}</Text>
-            ) : (
-              <Text className="text-[15px] font-semibold text-primary">
-                Episodio {info.ep}
-                {info.partName ? ` · ${info.partName} ${info.partEp}/${info.partTotal}` : ""} · {info.estimated ? "previsto" : "confirmado"}
+      <View className="gap-inline rounded-card bg-card p-item">
+        <View className="flex-row gap-item">
+          <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ficha de ${s.title}`} onPress={() => router.push(`/serie/${s.id}?ep=${info.ep ?? 1}`)} className="flex-1 flex-row gap-item active:opacity-70">
+            <Cover src={poster(s, ctx.live, info.ep ?? 1)} title={s.title} className="h-[112px] w-[76px]" />
+            <View className="flex-1 gap-inline">
+              <View className="flex-row flex-wrap gap-inline">
+                <Chip tone="warn">{s.platform}</Chip>
+                {row.item.star ? <Chip tone="lime">Estelar</Chip> : null}
+              </View>
+              <Text className="text-[17px] font-bold leading-[22px]">{s.title}</Text>
+              {info.delayed ? (
+                <Text className="text-[15px] font-semibold text-amber-300 dark:text-amber-300">Retrasado{info.nextAir ? ` · vuelve el ${shortDate(info.nextAir)}` : " esta semana"}</Text>
+              ) : (
+                <Text className="text-[15px] font-semibold text-primary">
+                  Episodio {info.ep}
+                  {info.partName ? ` · ${info.partName} ${info.partEp}/${info.partTotal}` : ""} · {info.estimated ? "previsto" : "confirmado"}
+                </Text>
+              )}
+              <Text className="text-[13px] text-muted-foreground">
+                {fmt(hype.value)} seguidores {hype.source}
               </Text>
-            )}
-            <Text className="text-[13px] text-muted-foreground">
-              {fmt(hype.value)} seguidores {hype.source}
-            </Text>
-            {link ? (
-              <Pressable accessibilityRole="link" accessibilityLabel={`${link.direct ? "Ver" : "Buscar"} ${s.title} en ${link.site}`} onPress={() => void Linking.openURL(link.url)} className="mt-inline min-h-[44px] self-start justify-center rounded-control bg-primary px-4 active:opacity-80">
-                <Text className="text-[15px] font-bold text-primary-foreground">{link.direct ? "Ver" : "Buscar"}</Text>
-              </Pressable>
-            ) : null}
+            </View>
+          </Pressable>
+          <View className="justify-center">
+            <Check checked={row.item.watched} disabled={info.ep == null || future} label={`Visto: ${s.title}`} onToggle={() => info.ep != null && store.toggleWatched(s.id, info.ep)} />
           </View>
-        </Pressable>
-        <View className="justify-center">
-          <Check checked={row.item.watched} disabled={info.ep == null || future} label={`Visto: ${s.title}`} onToggle={() => info.ep != null && store.toggleWatched(s.id, info.ep)} />
         </View>
+        {links.length?<View className="flex-row flex-wrap gap-inline">{links.map(link=>
+          <CalendarStreamingAction key={link.site} service={link.site} url={link.url}
+            label={`${link.direct?"Abrir en":"Buscar en"} ${link.site}`} />)}</View>:null}
       </View>
     );
   };
