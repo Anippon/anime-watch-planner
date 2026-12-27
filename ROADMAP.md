@@ -667,7 +667,7 @@ Porcentajes sin cambios. Nada validado en Android.
 - [R] `main` permanece en `f1c083d`; PR23 y PR24 siguen abiertos. No hay evidencia de un APK Lovable generado desde el commit actual de PR24; el registro histórico de QR/instalación de Lovable corresponde a una compilación anterior. Sin llevar estos cambios a la rama por defecto o a una compilación de rama desde Lovable, no se puede certificar que su APK incluya PR24; no se fusionó ni se inició esa compilación.
 
 ## 27-12-2026 — Estado verificado del APK local-only PR24
-- [R] El run [52166108449](https://github.com/Anippon/anime-watch-planner/actions/runs/52166108449) sigue en curso; todavía no confirma un APK compilado. No hay APK descargable porque el workflow no sube artefactos mientras no se verifique la cuota compartida. El build completo continúa pendiente de las cuatro variables públicas Lovable de Actions.
+- [R] El run [52166108449](https://github.com/Anippon/anime-watch-planner/actions/runs/52166108449) terminó con fallo en el paso `Build local-only debug APK without Lovable configuration`; el log detallado no está disponible en la vista pública consultada. No se puede confirmar si alcanzó a generar un APK y no hay descarga porque el workflow no sube artefactos mientras la cuota siga sin verificar. El build completo continúa pendiente de las cuatro variables públicas Lovable de Actions.
 
 ## 27-12-2026 — Artefacto y caché opt-in PR24
 - [C] Añadí fragmento de upload con opt-in explícito y retención mínima de un día, más prueba estática; no se activó. Bun/Gradle siguen sin caché activa porque no se pudo verificar la cuota; el run 52166108449 no se modificó.
