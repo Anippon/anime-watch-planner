@@ -1,5 +1,5 @@
 # Roadmap permanente — Anime Watch Planner
-Actualizado: 2026-12-27 (fase 1: continuidad de distribución Android y evaluación de emulador; fase 5: protección publicitaria; fase 6: cuotas por proveedor y typecheck aprobados; APK compilado, instalación por comprobar).
+Actualizado: 2026-12-27 (fase 1: continuidad de distribución Android y prueba parcial de emulador; fase 5: protección publicitaria; fase 6: cuotas por proveedor y typecheck aprobados; APK compilado, instalación por comprobar).
 
 ## Panel visual de avance — 2026-12-27
 
@@ -38,7 +38,7 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 | Trabajo en segundo plano Android (WorkManager) | 🟡 Código; no ejecutable en Quick view; validar en APK |
 | Compilación y validación Android | ⚪ Pendiente (APK nuevo obligatorio: 4 módulos nativos nuevos, se sumó `expo-clipboard`) |
 | Continuidad de distribución Android 2027 | ⚪ Pendiente: titularidad de firma y paquete, registro de distribución personal gratuita, prueba de instalación/actualización sin perder datos, ruta independiente y respaldo web |
-| Pruebas APK en emulador CI | ⚪ Evaluar runner con emulador y ADB, usando solo recursos gratuitos verificables; Quick View no certifica Android |
+| Pruebas APK en emulador CI | 🟡 Runner estándar con KVM y SDK Android 15 instalable comprobados; workflow manual reutilizable. Arranque completo, instalación APK y pruebas funcionales pendientes. Solo presupuesto incluido; Quick View no certifica Android |
 
 #### Fase 2 — Catálogo y fichas
 
@@ -564,3 +564,8 @@ Alcance: estabilidad de la fase 1. Fase 2 **no se tocó**. Código en `expo/lib/
 ### 27-12-2026 — Continuidad de distribución Android y pruebas nativas
 - [Pend] Se añaden los requisitos de distribución futura, control de firma, registro personal gratuito, respaldo web y evaluación de pruebas nativas automatizadas a Fase 1, coordinadas con Fase 6 OTA. No se ha registrado cuenta, pagado tarifa, cambiado identificador, recibido clave de firma ni instalado un emulador. El entorno de ejecución actual no tiene ADB ni SDK Android/emulador. No se altera código ni avance estimado.
 - [Remoto] Lovable confirmó que la compilación iniciada después de sincronizar los cambios de cuotas terminó: disponibilidad de «Install current version» y QR de instalación. Lovable advierte de versión posterior por cambios de documentación; no hubo cambios móviles después de iniciar esa compilación. Instalación y comportamiento real del APK en Android pendientes.
+
+### 27-12-2026 — Laboratorio Android reutilizable en GitHub Actions
+- [C/R parcial] Se añadió `.github/workflows/android-emulator-smoke.yml` (ejecución manual, Ubuntu 24.04 estándar, 12 min de duración máxima, concurrencia única, sin checkout, tokens de escritura ni credenciales de la aplicación). Reutilizable en otros repositorios; máquinas temporales, no emulador permanente. Sin cambios de lógica móvil, APK, firma o cuenta. Presupuesto observado antes de pruebas: GitHub Free, 0,04 USD de 12,00 USD de cómputo incluido; comprobar saldo y límites antes de ejecuciones adicionales; no contratar servicios pagados.
+- [R] Run 52115661193: KVM disponible, ADB ausente; run 52115913666: KVM disponible, rutas SDK no completas. Run 52116112431: instalación oficial SDK/emulador, imagen Android 15 x86_64, `adb`, `avdmanager` y comprobación `KVM (version 12) is installed and usable` exitosas; arranque falló porque no encontró `awp-ci.ini`. El run 4 registró un error de sintaxis introducido al editar; corregido en `cecd59cc5015f37af2cd12c5b88c8f3e11632b3c` y YAML más scripts Bash comprobados localmente. Se fija ruta AVD y se verifica existencia/listado antes de iniciar; se evita esperar indefinidamente si termina el proceso.
+- [Pend] Nueva ejecución manual 52116836337: https://github.com/Anippon/anime-watch-planner/actions/runs/52116836337. Arranque completo y ADB de interacción aún no certificados; a continuación probar un APK propio de forma autorizada, utilizando datos sintéticos, instalación, capturas, navegación, persistencia y actualización. No declarar validado el APK actual ni subir avances porcentuales. Se mantiene la versión original del APK disponible vía Lovable.
