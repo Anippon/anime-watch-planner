@@ -34,6 +34,32 @@ export function titleKey(raw: string): { base: string; season: number; part: num
   if (trailing && season === 1) { season = Number(trailing[1]); s = s.slice(0, trailing.index) + " "; }
   return { base: s.replace(/\s+/g, ""), season, part };
 }
+export type RepairTrace = { at: string; attempts: string[]; result: string; v?: number };
+/** Sube cuando cambia la forma de buscar: un «sin coincidencia» de una versión anterior merece un intento nuevo. */
+export const REPAIR_V = 2;
+/** Un «elige a mano» reciente y de esta misma versión no se vuelve a consultar: repetiría las mismas búsquedas fallidas. */
+export const settledManual = (t: RepairTrace | undefined, now = Date.now()) => !!t && t.v === REPAIR_V && /elige la ficha/.test(t.result) && now - Date.parse(t.at) < 7 * 86400000;
+/** Portadas de sitios que rechazan la descarga directa (devuelven una página en vez de la imagen): no sirven como portada guardable. */
+export const blockedCover = (url?: string | null) => !!url && /^https:\/\/(cdn|static)\.anime-planet\.com\//.test(url);
+/** «Título (Otro nombre)» lleva dos nombres de la misma obra; «(Temporada 3)», «(Parte 2)» o «(88 min)» no son nombres. */
+export function titleParts(raw: string): { pair?: [string, string]; queries: string[] } {
+  const full = raw.trim(), m = /^(.*?)\s*\(([^()]+)\)\s*$/.exec(full);
+  if (!m || m[1]!.trim().length < 2) return { queries: [full] };
+  const a = m[1]!.trim(), b = m[2]!.trim();
+  if (/^(temporada|season|parte|part|cour)\s*\d{1,2}$|^\d+\s*min$/i.test(b)) return { queries: [full, a] };
+  return { pair: [a, b], queries: [...new Set([full, a, b])].filter((q) => q.length >= 3) };
+}
+/** Causa legible de un fallo, para no confundir «no existe» con «no se pudo consultar» ni con un archivo dañado. */
+export function repairCause(issueTitle: string, trace?: { attempts: string[]; result: string }): string | undefined {
+  const text = [...(trace?.attempts ?? []), trace?.result ?? ""].join(" · ");
+  if (/dañad/i.test(issueTitle) && !/cabecera válida|verificada/i.test(text)) return "Caché dañada";
+  if (/no es una imagen|rechaz/i.test(text)) return "Error de descarga: la fuente rechazó el archivo";
+  if (/sin archivo|interrumpida/i.test(text)) return "Fallo de conexión durante la descarga";
+  if (/en pausa|HTTP (429|5\d\d)/.test(text)) return "Fuente temporalmente no disponible";
+  if (/tiempo agotado|no completada|no comprobado|HTTP \d{3}|No se pudo verificar/i.test(text)) return "Fallo de conexión";
+  if (/no disponible|sin coincidencia|elige la ficha/i.test(text)) return "Sin información segura en las fuentes";
+  return;
+}
 const sameWork = (a: string, b: string) => {
   if (normalizeTitle(a) === normalizeTitle(b)) return true;
   const x = titleKey(a), y = titleKey(b);
@@ -67,13 +93,20 @@ export function rankCandidates(target: RepairTarget, rows: Work[]): Work[] {
 }
 export function safeMatch(target: RepairTarget, rows: Work[]): Work | undefined {
   if (!target.supported) return;
+  const { pair } = titleParts(target.title);
   const exact = rows.filter(w => {
     if (target.malId && w.malId && target.malId !== w.malId || target.anilistId && w.anilistId && target.anilistId !== w.anilistId) return false;
     if (target.malId || target.anilistId) return !!(target.malId && target.malId === w.malId || target.anilistId && target.anilistId === w.anilistId);
-    if (!(w.malId || w.anilistId) || !formats(target,w)) return false;
+    if (!(w.malId || w.anilistId)) return false;
     const year = w.year ?? (w.startDate ? Number(w.startDate.slice(0,4)) : undefined);
+    const names = [w.title, w.romaji, ...(w.aliases ?? [])].filter((x): x is string => !!x);
+    const has = (t: string) => names.some(n => sameWork(n, t));
+    // Los dos nombres de «A (B)» en la misma ficha identifican la obra aunque la fuente la catalogue con otro formato o el año de preestreno.
+    if (pair && has(pair[0]) && has(pair[1])) return !target.year || !year || Math.abs(year - target.year) <= 1;
+    if (!formats(target,w)) return false;
     if (target.year && year !== target.year) return false;
-    return [w.title, w.romaji, ...(w.aliases ?? [])].some(s => s && sameWork(s, target.title));
+    // Un solo nombre de los dos solo vale si además el año acota la obra.
+    return has(target.title) || !!pair && !!target.year && (has(pair[0]) || has(pair[1]));
   });
   // Ambiguous matches (seasons/remakes or contradictory identifiers) need review.
   const first = exact[0];

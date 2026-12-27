@@ -11,7 +11,7 @@ let failSend = false;
 mock.module("expo-constants", () => ({ default: { expoConfig: { version: "1.0.0" } } }));
 mock.module("react-native", () => ({ Platform: { OS: "android" } }));
 mock.module("../lib/cache-db", () => ({ getCache: async (k: string) => cache.get(k), putCache: async (k: string, v: unknown) => { cache.set(k, JSON.parse(JSON.stringify(v))); return true; } }));
-mock.module("../lib/disk", () => ({ savedPoster: (u: string) => u, posterStatus: async () => "unchecked", repairPoster: async () => false }));
+mock.module("../lib/disk", () => ({ savedPoster: (u: string) => u, posterStatus: async () => "unchecked", repairPoster: async () => false, posterFailure: async () => "archivo no verificado" }));
 mock.module("../lib/local-catalog", () => ({ downloadInfo: async () => undefined }));
 mock.module("../lib/public-api", publicApiMock);
 mock.module("../lib/api.gen", () => ({

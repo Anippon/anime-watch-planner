@@ -253,6 +253,7 @@ export default function AccountScreen() {
               </View>
             </Pressable>
             {states[item.id]?<Text className="text-[13px] font-semibold">{states[item.id]!.label}{states[item.id]!.result?` · ${states[item.id]!.result}`:""}</Text>:null}
+            {states[item.id]?.cause?<Text className="text-[13px] text-muted-foreground">Causa: {states[item.id]!.cause}</Text>:null}
             {states[item.id]?.attempts?.length?<Text className="text-[12px] text-muted-foreground">Intentos ({states[item.id]!.at?new Date(states[item.id]!.at!).toLocaleString("es-CL"):"sin fecha"}): {states[item.id]!.attempts!.join(" → ")}</Text>:null}
             {item.fix?<Text className="text-[13px] text-muted-foreground">{item.repair?"Reparación automática: ":"Revisión manual: "}{item.fix}</Text>:null}
             {/^(cover|id|film-cover):/.test(item.id)&&item.repair?<Button variant="tinted" disabled={offline} onPress={()=>router.push({pathname:"/vincular",params:{id:item.id.slice(item.id.indexOf(":")+1),film:item.id.startsWith("film-cover:")?"1":"0"}})}>Elegir la ficha a mano</Button>:null}

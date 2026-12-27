@@ -1,14 +1,15 @@
 import { catalogPage, fetchAniWork, fetchMalWork, type Work } from "./catalog";
 import { savedWork, storedPage, rememberWorks } from "./local-catalog";
-import { rankCandidates, safeMatch, titleKey, type RepairTarget } from "./diagnostic-metadata";
+import { blockedCover, rankCandidates, REPAIR_V, safeMatch, titleParts, type RepairTarget, type RepairTrace } from "./diagnostic-metadata";
 import { malOfficialReady } from "./mal-source";
 
-export type RepairTrace = { at: string; attempts: string[]; result: string };
+export type { RepairTrace } from "./diagnostic-metadata";
 export async function resolveMetadata(target: RepairTarget, needCover: boolean, cancelled: () => boolean): Promise<{ work?: Work; trace: RepairTrace }> {
-  const trace: RepairTrace = { at: new Date().toISOString(), attempts: [], result: "Sin coincidencia segura" };
+  const trace: RepairTrace = { at: new Date().toISOString(), attempts: [], result: "Sin coincidencia segura", v: REPAIR_V };
   if (!target.supported) { trace.result = "Obra manual o de acción real: requiere revisión manual"; return {trace}; }
   let best: Work | undefined;
-  const accept = (rows: Work[], label: string) => {
+  const accept = (found: Work[], label: string) => {
+    const rows = found.map((w) => blockedCover(w.cover) ? { ...w, cover: null } : w);
     const hit = safeMatch(best ? {...target,malId:target.malId??best.malId,anilistId:target.anilistId??best.anilistId} : target, rows);
     trace.attempts.push(label + ": " + (!hit ? "sin coincidencia segura" : hit.cover ? "identificada con portada" : "identificada, sin portada"));
     if (hit) best = best ? {...hit,malId:hit.malId??best.malId,anilistId:hit.anilistId??best.anilistId,cover:hit.cover??best.cover} : hit;
@@ -17,11 +18,18 @@ export async function resolveMetadata(target: RepairTarget, needCover: boolean, 
   const error = (e: unknown) => /HTTP \d{3}/.exec(String(e))?.[0] ?? (/límite temporal/.test(String(e)) ? "fuente en pausa" : /tiempo|timeout/i.test(String(e)) ? "tiempo agotado" : "consulta no completada");
   const label = (provider: "AniList" | "MyAnimeList") => provider === "AniList" ? provider : malOfficialReady() ? "MyAnimeList (API oficial)" : "Jikan/MAL (respaldo)";
   const ids = !!(target.malId || target.anilistId);
+  const queries = titleParts(target.title).queries;
   const search = async (provider: "AniList" | "MyAnimeList") => {
-    const page = await catalogPage(target.title, 1, target.format, provider);
-    // Una búsqueda truncada no prueba unicidad por sí sola: solo vale si además el año acota la obra.
-    if (page.more && !target.year) {trace.attempts.push(label(provider) + ": búsqueda con más resultados y sin año para acotar; elegir a mano"); return false;}
-    return accept(page.rows, label(provider));
+    const rows: Work[] = [];
+    for (const [i, q] of queries.entries()) {
+      // Las variantes del nombre se buscan sin filtro de formato: la fuente puede catalogar la obra como ONA u OVA.
+      const page = await catalogPage(q, 1, i ? "ALL" : target.format, provider);
+      // Una búsqueda truncada no prueba unicidad por sí sola: solo vale si además el año acota la obra.
+      if (page.more && !target.year) {trace.attempts.push(label(provider) + ": búsqueda con más resultados y sin año para acotar; elegir a mano"); return false;}
+      rows.push(...page.rows);
+      if (cancelled()) return false;
+    }
+    return accept(rows, label(provider) + (queries.length > 1 ? ` (${queries.length} variantes del nombre)` : ""));
   };
   const finish = async () => {
     if (cancelled()) {trace.result = "Cancelado"; return {trace};}
@@ -36,9 +44,13 @@ export async function resolveMetadata(target: RepairTarget, needCover: boolean, 
       }
       if (accept(rows,"Catálogo local")) return finish();
     } else {
-      const page=await storedPage({q:target.title,page:1,format:target.format,status:"all"});
-      if (page && !page.more && accept(page.rows,"Catálogo local")) return finish();
-      if (!page || page.more) trace.attempts.push("Catálogo local: no concluyente");
+      const rows: Work[] = []; let conclusive = true;
+      for (const [i, q] of queries.entries()) {
+        const page=await storedPage({q,page:1,format:i?"ALL":target.format,status:"all"});
+        if (!page || page.more) conclusive = false; else rows.push(...page.rows);
+      }
+      if (conclusive && accept(rows,"Catálogo local")) return finish();
+      if (!conclusive) trace.attempts.push("Catálogo local: no concluyente");
     }
   } catch { trace.attempts.push("Catálogo local: no comprobado"); }
   if (cancelled()) return finish();
@@ -60,13 +72,12 @@ export async function resolveMetadata(target: RepairTarget, needCover: boolean, 
 export async function linkCandidates(target: RepairTarget): Promise<{ rows: Work[]; failed: string[] }> {
   const rows: Work[] = [], failed: string[] = [];
   const base = target.title.replace(/\b(season|part|cour)\s*\d+\b|\b\d+(st|nd|rd|th)\s+season\b/gi, " ").replace(/\s+/g, " ").trim();
-  const queries = [...new Set([target.title, base].filter((q) => q.length >= 3))];
+  const queries = [...new Set([...titleParts(target.title).queries, base].filter((q) => q.length >= 3))];
   const run = async (name: string, load: () => Promise<Work[]>) => { try { rows.push(...await load()); } catch { failed.push(name); } };
   for (const q of queries) {
     await run("Catálogo local", async () => (await storedPage({ q, page: 1, format: "ALL", status: "all" }))?.rows ?? []);
     await run("AniList", async () => (await catalogPage(q, 1, "ALL", "AniList")).rows);
     await run("MyAnimeList", async () => (await catalogPage(q, 1, "ALL", "MyAnimeList")).rows);
   }
-  void titleKey;
   return { rows: rankCandidates(target, rows), failed: [...new Set(failed)] };
 }

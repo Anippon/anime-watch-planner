@@ -4,14 +4,14 @@ import { Platform } from "react-native";
 import { reportIssues, type ReportIssuesInput } from "./api.gen";
 import { getCache, putCache } from "./cache-db";
 import { activeExtras, pruneCatchUp } from "./catchup";
-import { posterStatus, repairPoster, savedPoster } from "./disk";
+import { posterFailure, posterStatus, repairPoster, savedPoster } from "./disk";
 import { layoutIssues } from "./layout-audit";
 import { downloadInfo } from "./local-catalog";
 import { FALLBACK_HOSTS, providerHealth } from "./public-api";
 import { addDays, dayPlan, isValidISO, type LiveCtx } from "./schedule";
 import { place } from "./season";
 import type { UserState } from "./types";
-import { publicCover, targetFor } from "./diagnostic-metadata";
+import { publicCover, repairCause, REPAIR_V, settledManual, targetFor } from "./diagnostic-metadata";
 import type { RepairTrace } from "./diagnostic-repair";
 
 export type DiagnosticSeverity = "error" | "warning" | "info";
@@ -207,8 +207,23 @@ export async function repairIssues(o: RepairOptions): Promise<{ attempted: numbe
     if (o.cancelled()) break;
     if (issue.repair === "image") {
       const url = images.get(issue.id);
-      const ok = !!url && await repairPoster(url).catch(() => false);
-      traces[issue.id]={at:new Date().toISOString(),attempts:["Archivo local y descarga original"],result:ok?"Cabecera de imagen verificada":"No se pudo verificar la descarga"};
+      let ok = !!url && await repairPoster(url).catch(() => false);
+      const attempts=["Archivo local y descarga original: "+(ok?"cabecera válida":url?await posterFailure(url):"sin dirección de portada")];
+      // Si la portada original no se deja descargar, se busca la de otra fuente para la misma obra ya identificada.
+      const film=issue.id.startsWith("image-film:");
+      const w=film?state.films.find(f=>"image-film:"+f.id===issue.id):state.series.find(x=>x.id===issue.seriesId);
+      if(!ok&&url&&w&&w.cover===url&&(w.malId||w.anilistId)&&!o.cancelled()){
+        const {resolveMetadata}=await import("./diagnostic-repair");
+        const {work,trace}=await resolveMetadata(targetFor(w),true,o.cancelled);
+        attempts.push(...trace.attempts);
+        if(work?.cover&&work.cover!==url){
+          ok=await repairPoster(work.cover).catch(()=>false);
+          attempts.push("Portada de otra fuente: "+(ok?"cabecera válida":await posterFailure(work.cover)));
+          const next=work.cover;
+          if(ok)o.update(s=>film?{...s,films:s.films.map(x=>x.id===w.id&&x.cover===url?{...x,cover:next}:x)}:{...s,series:s.series.map(x=>x.id===w.id&&x.cover===url?{...x,cover:next}:x)});
+        } else attempts.push("Portada de otra fuente: no disponible");
+      }
+      traces[issue.id]={at:new Date().toISOString(),attempts,result:ok?"Cabecera de imagen verificada":"No se pudo verificar la descarga",v:REPAIR_V};
       step("Descargando imágenes originales");
     } else if (issue.repair === "cover" || issue.repair === "relink") {
       const film=issue.id.startsWith("film-cover:");
@@ -216,6 +231,7 @@ export async function repairIssues(o: RepairOptions): Promise<{ attempted: numbe
       const w=film?state.films.find(x=>x.id===id):state.series.find(x=>x.id===id);
       if(w){
         const key=(film?"film:":"series:")+w.id;
+        if(settledManual(traces[issue.id])){step("Pendiente de elegir ficha a mano");continue;}
         let resolved=attemptsByWork.get(key);
         if(!resolved){
           const {resolveMetadata}=await import("./diagnostic-repair");
@@ -237,7 +253,7 @@ export async function repairIssues(o: RepairOptions): Promise<{ attempted: numbe
           });
           if(work.cover&&issue.repair==="cover"&&!trace.result.includes("otra obra")) {
             const ok=await repairPoster(work.cover).catch(()=>false);
-            trace.attempts.push("Descarga de portada: "+(ok?"cabecera válida":"archivo no verificado"));
+            trace.attempts.push("Descarga de portada: "+(ok?"cabecera válida":await posterFailure(work.cover)));
           }
         }
         traces[issue.id]={...trace,attempts:[...trace.attempts]};
@@ -269,10 +285,10 @@ export async function repairKnownImages(state: UserState, ctx: LiveCtx, ids: str
 }
 
 /** Estado de cada incidencia: distingue lo no comprobado, lo no disponible, lo reparable y lo que persiste tras intentarlo. */
-export type IssueState = { kind: "unchecked" | "unavailable" | "manual" | "repairable" | "persistent"; label: string; attempts?: string[]; result?: string; at?: string; days?: number };
+export type IssueState = { kind: "unchecked" | "unavailable" | "manual" | "repairable" | "persistent"; label: string; attempts?: string[]; result?: string; at?: string; days?: number; cause?: string };
 const UNCHECKED = ["sqlite-unavailable", "sqlite-check-failed", "catalog-unchecked", "cancelled", "live-empty"];
 export function classifyIssue(i: DiagnosticIssue, trace?: RepairTrace, days = 0): IssueState {
-  const extra = trace ? { attempts: trace.attempts, result: trace.result, at: trace.at } : {};
+  const extra = trace ? { attempts: trace.attempts, result: trace.result, at: trace.at, cause: repairCause(i.title, trace) } : { cause: repairCause(i.title) };
   if (UNCHECKED.includes(i.id.split(":")[0]!) || /^No comprobado/.test(trace?.result ?? "")) return { kind: "unchecked", label: "No comprobado", days, ...extra };
   if (/no disponible/i.test(trace?.result ?? "")) return { kind: "unavailable", label: "No disponible en las fuentes", days, ...extra };
   if (trace) return { kind: "persistent", label: "Persiste tras el intento de reparación", days, ...extra };
@@ -334,7 +350,7 @@ export async function detailedIssueReport(issues: DiagnosticIssue[]) {
   return issueReport(issues.map(i=>{
     const h=history[i.id];
     return {...i,case:{...i.case,reason:i.case?.reason??i.evidence??i.title,...(traces[i.id]??{}),at:traces[i.id]?.at??i.case?.at??new Date().toISOString(),
-      first:h?.first,last:h?.last,state:classifyIssue(i,traces[i.id],h?.days??0).label.slice(0,80)}};
+      first:h?.first,last:h?.last,state:(st=>st.cause?st.label+" · "+st.cause:st.label)(classifyIssue(i,traces[i.id],h?.days??0)).slice(0,80)}};
   }));
 }
 export async function sendIssueReport(issues: DiagnosticIssue[], persistent = false) {

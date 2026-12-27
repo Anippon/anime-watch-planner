@@ -131,6 +131,11 @@ export async function posterStatus(url:string):Promise<"missing"|"invalid"|"pres
     }finally{handle.close();}
   }catch{return "unchecked";}
 }
+/** Por qué no quedó guardada una portada tras intentarlo: la fuente no entregó una imagen, o no llegó ningún archivo. */
+export async function posterFailure(url:string):Promise<string>{
+  const st=await posterStatus(url);
+  return st==="invalid"?"la fuente devolvió un archivo que no es una imagen":st==="missing"?"sin archivo: descarga interrumpida o sin conexión":"archivo no verificado";
+}
 export async function repairPoster(url:string):Promise<boolean>{
   if((await posterStatus(url))==="invalid"){
     try{const file=new File(Paths.document,filename(url)+".img");if(file.exists)file.delete();}catch{return false;}

@@ -6,7 +6,7 @@ mock.module("../lib/profile-cache", () => ({ readDisk: async () => undefined, wr
 mock.module("expo-constants", () => ({ default: { expoConfig: { version: "1.0.0" } } }));
 mock.module("react-native", () => ({ Platform: { OS: "android" } }));
 mock.module("../lib/cache-db", () => ({ getCache: async () => undefined, putCache: async () => true }));
-mock.module("../lib/disk", () => ({ savedPoster: (u: string) => u, posterStatus: async () => "unchecked", repairPoster: async () => false }));
+mock.module("../lib/disk", () => ({ savedPoster: (u: string) => u, posterStatus: async () => "unchecked", repairPoster: async () => false, posterFailure: async () => "archivo no verificado" }));
 mock.module("../lib/local-catalog", () => ({ downloadInfo: async () => undefined }));
 mock.module("../lib/api.gen", () => ({ reportIssues: async () => ({ configured: true, created: 0, updated: 0, url: null }) }));
 
@@ -76,4 +76,41 @@ test("cada incidencia distingue no comprobado, no disponible, reparable y persis
   expect(classifyIssue(issue, { at: "", attempts: ["AniList: identificada, sin portada"], result: "ID localizado; portada no disponible" }).kind).toBe("unavailable");
   expect(classifyIssue(issue, { at: "", attempts: ["AniList: sin coincidencia segura"], result: "Sin coincidencia única: elige la ficha correcta a mano" }).kind).toBe("persistent");
   expect(classifyIssue({ id: "sqlite-unavailable", severity: "warning", title: "", detail: "" }).kind).toBe("unchecked");
+});
+
+// ---- Incidencias #11–#15: nombres alternativos, causa del fallo y no repetir búsquedas ----
+import { blockedCover as blocked, repairCause as cause, REPAIR_V as V, safeMatch as match, settledManual as settled, titleParts as parts, targetFor as tf } from "../lib/diagnostic-metadata";
+const wk = (o: Record<string, unknown>) => ({ key: "k" + String(o.anilistId ?? o.malId), title: "", romaji: null, cover: "https://s4.anilist.co/x.jpg", format: "TV", episodes: null, status: "", startDate: null, score: null, members: null, malId: null, anilistId: null, source: "AniList", ...o }) as never;
+const serie = (title: string, premiere: string) => tf({ id: "s", title, kind: "simulcast", premiere, malId: null, anilistId: null } as never);
+
+test("«A (B)»: los dos nombres en una misma ficha identifican la obra aunque el formato o el año de preestreno difieran", () => {
+  expect(parts("From Far Away (Kanata Kara)").pair).toEqual(["From Far Away", "Kanata Kara"]);
+  expect(parts("Atashin'chi Next (Temporada 3)")).toEqual({ queries: ["Atashin'chi Next (Temporada 3)", "Atashin'chi Next"] });
+  expect(match(serie("From Far Away (Kanata Kara)", "2027-01-03"), [wk({ anilistId: 209463, malId: 63753, title: "From Far Away", romaji: "Kanata Kara", year: 2026 })])?.anilistId).toBe(209463);
+  expect(match(serie("Star Gate (Xing Men)", "2026-12-30"), [wk({ anilistId: 168102, title: "Star Gate", romaji: "Xing Men", year: 2027, format: "ONA" })])?.anilistId).toBe(168102);
+});
+test("un solo nombre de los dos no basta sin el año: Detective Conan 1996 y sus películas no se vinculan solos", () => {
+  const rows = [wk({ anilistId: 235, malId: 235, title: "Detective Conan", romaji: "Meitantei Conan", year: 1996 }), wk({ anilistId: 220599, title: "Detective Conan: The Two Great Detectives", romaji: "Meitantei Conan: Futari no Sherlock", year: 2027, format: "MOVIE" })];
+  expect(match(serie("Detective Conan (Case Closed)", "2027-01-02"), rows)).toBeUndefined();
+  // Dos fichas distintas que cumplen: ambiguo, no se vincula.
+  expect(match(serie("From Far Away (Kanata Kara)", "2027-01-03"), [wk({ anilistId: 1, title: "From Far Away", romaji: "Kanata Kara", year: 2026 }), wk({ anilistId: 2, title: "From Far Away", romaji: "Kanata Kara", year: 2027 })])).toBeUndefined();
+});
+test("la causa distingue sin información, fallo de conexión, error de descarga, caché dañada y fuente en pausa", () => {
+  const t = (attempts: string[], result = "") => ({ attempts, result });
+  expect(cause("Imagen ausente", t(["AniList: sin coincidencia segura"], "Sin coincidencia única: elige la ficha correcta a mano"))).toBe("Sin información segura en las fuentes");
+  expect(cause("Imagen ausente", t(["AniList: tiempo agotado"], "No comprobado: una fuente no respondió; se reintentará"))).toBe("Fallo de conexión");
+  expect(cause("Portada no guardada en el teléfono", t(["Descarga de portada: la fuente devolvió un archivo que no es una imagen"]))).toBe("Error de descarga: la fuente rechazó el archivo");
+  expect(cause("Portada no guardada en el teléfono", t(["Descarga de portada: sin archivo: descarga interrumpida o sin conexión"]))).toBe("Fallo de conexión durante la descarga");
+  expect(cause("Archivo de portada dañado")).toBe("Caché dañada");
+  expect(cause("Imagen ausente", t(["Jikan/MAL (respaldo): fuente en pausa"]))).toBe("Fuente temporalmente no disponible");
+  expect(cause("Imagen ausente")).toBeUndefined();
+});
+test("la reparación masiva no repite una búsqueda ya agotada, pero sí reintenta tras un cambio de método, un fallo de red o 7 días", () => {
+  const now = Date.parse("2026-12-27T12:00:00Z"), at = "2026-12-27T00:00:00Z", manual = "Sin coincidencia única: elige la ficha correcta a mano";
+  expect(settled({ at, attempts: [], result: manual, v: V }, now)).toBe(true);
+  expect(settled({ at, attempts: [], result: manual }, now)).toBe(false);
+  expect(settled({ at, attempts: [], result: "No comprobado: una fuente no respondió; se reintentará", v: V }, now)).toBe(false);
+  expect(settled({ at: "2026-12-19T00:00:00Z", attempts: [], result: manual, v: V }, now)).toBe(false);
+  expect(blocked("https://cdn.anime-planet.com/anime/primary/x.webp")).toBe(true);
+  expect(blocked("https://s4.anilist.co/file/x.jpg")).toBe(false);
 });
