@@ -270,25 +270,77 @@ const SEARCH: Record<string, (q: string) => string> = {
   "Universal+": (q) => `https://www.universalplus.com/search?q=${q}`,
   HIDIVE: (q) => `https://www.hidive.com/search?q=${q}`,
 };
+const SERVICE_BY_KEY: Record<string, string> = {
+  crunchyroll: "Crunchyroll",
+  netflix: "Netflix",
+  amazonprimevideo: "Amazon Prime Video",
+  primevideo: "Amazon Prime Video",
+  disney: "Disney+",
+  disneyplus: "Disney+",
+  hbomax: "HBO Max",
+  max: "HBO Max",
+  paramount: "Paramount+",
+  paramountplus: "Paramount+",
+  appletv: "Apple TV+",
+  appletvplus: "Apple TV+",
+  universal: "Universal+",
+  universalplus: "Universal+",
+  hidive: "HIDIVE",
+};
+const OFFICIAL_STREAM_HOSTS: Record<string, string[]> = {
+  Crunchyroll: ["crunchyroll.com"],
+  Netflix: ["netflix.com"],
+  "Amazon Prime Video": ["primevideo.com"],
+  "Disney+": ["disneyplus.com"],
+  "HBO Max": ["max.com", "hbomax.com"],
+  "Paramount+": ["paramountplus.com"],
+  "Apple TV+": ["tv.apple.com"],
+  "Universal+": ["universalplus.com"],
+  HIDIVE: ["hidive.com"],
+};
+function canonicalStreamSite(value: string): string | null {
+  const key = value.toLowerCase().replace(/[^a-z0-9]/g, "");
+  return SERVICE_BY_KEY[key] ?? null;
+}
+/** Valida HTTPS, dominio oficial y ruta no-búsqueda; no prueba catálogo regional. */
+function isOfficialStreamPage(site: string, rawUrl: string): boolean {
+  const canonical = canonicalStreamSite(site);
+  const hosts = canonical ? OFFICIAL_STREAM_HOSTS[canonical] : undefined;
+  if (!hosts || !rawUrl.trim()) return false;
+  try {
+    const url = new URL(rawUrl.trim());
+    if (url.protocol !== "https:" || url.username || url.password) return false;
+    const host = url.hostname.toLowerCase();
+    if (!hosts.some((domain) => host === domain || host.endsWith(`.${domain}`))) return false;
+    const path = url.pathname.toLowerCase();
+    if (!path.split("/").some(Boolean) || /(?:^|\/)(?:search|find|browse)(?:\/|$)/.test(path)) return false;
+    return ![...url.searchParams.keys()].some((key) => /^(?:q|query|term|phrase|search)$/i.test(key));
+  } catch {
+    return false;
+  }
+}
 export const PLATFORMS = ["Crunchyroll", "Netflix", "Amazon Prime Video", "Disney+", "HBO Max", "Paramount+", "Apple TV+", "Universal+", "HIDIVE", "Multi", "Otra"];
 
 export interface StreamLink {
   site: string;
   url: string;
-  /** true = abre la ficha de la serie; false = abre la búsqueda en la plataforma. */
+  /** true = host oficial y ruta no-búsqueda; no implica disponibilidad en Chile. */
   direct: boolean;
 }
-/** Enlaces para abrir la serie en su plataforma (en el teléfono abren la app si está instalada). */
+/** Usa destinos oficiales que coinciden con la plataforma; si no, conserva la búsqueda. */
 export function streamLinks(s: Series, live: LiveInfo | undefined): StreamLink[] {
-  const sites = s.platform === "Multi" ? ["Crunchyroll", "Netflix", "Disney+"] : [s.platform];
+  const sites = s.platform === "Multi" ? ["Crunchyroll", "Netflix", "Disney+"] : [canonicalStreamSite(s.platform) ?? s.platform];
   const q = encodeURIComponent(s.title.replace(/\s*(Season \d+|Part \d+|S\d+)\b.*$/i, "").trim() || s.title);
   const out: StreamLink[] = [];
-  sites.forEach((site, i) => {
-    const key = (site.split(" ")[0] ?? site).toLowerCase();
-    const found = live?.links.find((l) => l.site.toLowerCase().includes(key.replace("amazon", "prime")) || l.site.toLowerCase().includes(key));
+  sites.forEach((requestedSite, i) => {
+    const site = canonicalStreamSite(requestedSite) ?? requestedSite;
+    const manual = i === 0 && s.streamUrl && isOfficialStreamPage(site, s.streamUrl) ? s.streamUrl.trim() : null;
+    const found = canonicalStreamSite(site)
+      ? live?.links.find((l) => canonicalStreamSite(l.site) === site && isOfficialStreamPage(site, l.url))?.url ?? null
+      : null;
     const build = SEARCH[site];
-    if (i === 0 && s.streamUrl) out.push({ site, url: s.streamUrl, direct: true });
-    else if (found) out.push({ site, url: found.url, direct: true });
+    if (manual) out.push({ site, url: manual, direct: true });
+    else if (found) out.push({ site, url: found, direct: true });
     else out.push({ site, url: build ? build(q) : `https://www.google.com/search?q=${q}+ver+anime+online`, direct: false });
   });
   return out;
