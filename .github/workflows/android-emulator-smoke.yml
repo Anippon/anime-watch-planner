@@ -7,7 +7,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   emulator:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - name: Comprobar aceleración KVM y herramientas
@@ -19,6 +19,13 @@ jobs:
           sudo chmod g+rw /dev/kvm
           test -r /dev/kvm && test -w /dev/kvm
           echo "KVM disponible"
+          sdk="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          test -d "$sdk"
+          for dir in "$sdk/platform-tools" "$sdk/emulator" "$sdk/cmdline-tools/latest/bin"; do
+            test -d "$dir"
+            echo "$dir" >> "$GITHUB_PATH"
+            export PATH="$dir:$PATH"
+          done
           command -v adb
           command -v sdkmanager
           command -v avdmanager
