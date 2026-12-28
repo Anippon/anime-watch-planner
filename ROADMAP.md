@@ -821,3 +821,9 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] El manifiesto firmado incluye la suma exacta en bytes del bundle y recursos OTA; antes de descargar, Ajustes muestra MB, bytes, cantidad de archivos y resumen de cambios.
 - [C] Ajustes ofrece «Futuras actualizaciones» con seis niveles alineados a las fases 1–6 del roadmap y sus pendientes registrados. Es una vista informativa; no anuncia fechas ni compromisos de entrega.
 - [R] Cambios registrados en main. Pendiente pipeline de publicación y verificación en el servidor; sin cambios nativos ni APK nueva.
+
+
+### 2026-12-28 — Tamaño OTA dentro del diálogo previo
+- [P] Captura Android detectó que Expo exponía el resumen de cambios pero no el campo numérico del tamaño en el objeto de actualización. El tamaño ahora se inserta en el texto firmado de notas, que la app sí muestra en el diálogo previo.
+- [P] Publicación `3b54f7c0-1176-4ba7-8c06-f3674682608f`, runtime `536594cb2874020939a9e7a93b5a090128bf6c3f`: firma válida, 49/49 archivos verificados y tamaño contrastado de 8.728.666 bytes. Validación `52369409779` correcta.
+- [Pend] Confirmación visual del tamaño en Android tras buscar esta nueva OTA.
