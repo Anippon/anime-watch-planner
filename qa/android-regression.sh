@@ -3,8 +3,8 @@
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 apk="$(realpath "${1:?APK required}")"
-mode="${2:?fixture or candidate}"
-[[ "$mode" == fixture || "$mode" == candidate ]]
+mode="${2:?fixture, candidate or emulator}"
+[[ "$mode" == fixture || "$mode" == candidate || "$mode" == emulator ]]
 evidence="$root/qa-results/android"
 mkdir -p "$evidence"
 export ANDROID_AVD_HOME="$RUNNER_TEMP/awp-avd"
