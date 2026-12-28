@@ -815,3 +815,9 @@ Porcentajes sin cambios. Nada validado en Android.
 ### 2026-12-28 — Historial de cambios OTA
 - [C] Ajustes incorpora historial desplegable de versiones publicadas y notas de la actualización disponible antes de descargar (desde esta versión del cliente). El manifiesto firmado transporta las notas. Se conserva el historial en `expo/ota-history.json`; añadir una entrada por publicación. No equivale a un registro de instalaciones individuales.
 - [C] Publicación por cambio de historial en main para runtime comprobado de compilación 3 `536594cb2874020939a9e7a93b5a090128bf6c3f`, con comprobación de tipos previa. No se cambia APK ni dependencias. [Pend] Resultado Actions y comprobación en teléfono.
+
+
+### 2026-12-28 — Peso OTA y seis niveles futuros
+- [C] El manifiesto firmado incluye la suma exacta en bytes del bundle y recursos OTA; antes de descargar, Ajustes muestra MB, bytes, cantidad de archivos y resumen de cambios.
+- [C] Ajustes ofrece «Futuras actualizaciones» con seis niveles alineados a las fases 1–6 del roadmap y sus pendientes registrados. Es una vista informativa; no anuncia fechas ni compromisos de entrega.
+- [R] Cambios registrados en main. Pendiente pipeline de publicación y verificación en el servidor; sin cambios nativos ni APK nueva.
