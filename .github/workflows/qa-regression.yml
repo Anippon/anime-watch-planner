@@ -1,0 +1,227 @@
+name: QA por versión (web + Android)
+run-name: QA ${{ github.sha }}
+on:
+  push:
+    branches: [qa/regression-20261227]
+    paths: ['qa/**', 'scripts/check-qa-junit.py', 'scripts/build-android-emulator-qa.sh', '.github/workflows/qa-regression.yml', 'expo/**', 'agent/**', 'src/lib/**']
+  workflow_dispatch:
+    inputs:
+      build_candidate:
+        description: 'Generar APK ARM64 privada solo si todas las pruebas críticas pasan (no publica)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: qa-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      TZ: America/Santiago
+      EXPO_NO_DOTENV: '1'
+      EXPO_PUBLIC_LOVABLE_API_URL: http://127.0.0.1:4173
+      EXPO_PUBLIC_LOVABLE_AUTH_ISSUER: ''
+      EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID: ''
+      EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE: ''
+      EXPO_PUBLIC_LOVABLE_BUILD_KIND: qa
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version: '24'}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: {bun-version: '1.4.5'}
+      - name: Existing regressions, fixture and fail-closed gate tests
+        run: |
+          set -euo pipefail
+          mkdir -p qa-results/web
+          node --test agent/test/*.test.mjs expo/tests/agent-protocol.test.mjs qa/fixture-server.test.mjs | tee qa-results/web/unit.log
+          python3 qa/test_junit_gate.py 2>&1 | tee qa-results/web/gate-tests.log
+          bash scripts/test-pr24-arm64-apk-abis.sh | tee qa-results/web/abi-tests.log
+      - name: Build actual Expo web application and check types
+        working-directory: expo
+        run: |
+          bun install --frozen-lockfile
+          bun run typecheck
+          bun run build
+      - name: Install local Chromium test runner
+        working-directory: qa/web
+        run: |
+          npm install --no-audit --no-fund --package-lock=false --ignore-scripts
+          npx --no-install playwright install --with-deps chromium
+      - name: Run web UI with synthetic read-only backend
+        run: |
+          set -euo pipefail
+          node qa/fixture-server.mjs expo/dist > qa-results/web/fixture.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in {1..30}; do curl --fail --silent http://127.0.0.1:4173/health && break; sleep 1; done
+          curl --fail --silent http://127.0.0.1:4173/health
+          (cd qa/web && npx --no-install playwright test --config playwright.config.mjs)
+          python3 scripts/check-qa-junit.py qa-results/web/junit.xml --minimum 2
+      - name: Web evidence for review (including failures)
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qa-web-${{ github.sha }}
+          path: qa-results/web/
+          retention-days: 2
+          if-no-files-found: warn
+  android:
+    needs: web
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      TZ: America/Santiago
+      MAESTRO_CLI_NO_ANALYTICS: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version: '24'}
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: {distribution: temurin, java-version: '17'}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: {bun-version: '1.4.5'}
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          cmdline-tools-version: '15859902'
+          packages: 'platforms;android-36 platforms;android-37.0 build-tools;36.0.0 build-tools;37.0.0 ndk;27.1.12297006 cmake;3.22.1 platform-tools emulator system-images;android-35;google_apis;x86_64'
+      - name: Verify acceleration on the disposable standard runner
+        run: |
+          test -c /dev/kvm
+          sudo chmod g+rw /dev/kvm
+          emulator -accel-check
+      - name: Compile non-distributable x86-64 QA APK
+        run: |
+          mkdir -p qa-results/android
+          set -o pipefail
+          bash scripts/build-android-emulator-qa.sh 2>&1 | tee qa-results/android/build.log
+      - name: Install pinned Maestro CLI locally (no Maestro Cloud)
+        run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 --max-time 180 https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip -o "$RUNNER_TEMP/maestro.zip"
+          unzip -tq "$RUNNER_TEMP/maestro.zip"
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP/maestro-dist"
+          bin="$(find "$RUNNER_TEMP/maestro-dist" -type f -path '*/bin/maestro' -print -quit)"
+          test -n "$bin" && test -x "$bin"
+          echo "$(dirname "$bin")" >> "$GITHUB_PATH"
+          "$bin" --version
+      - name: Boot Android 15, install test package, exercise UI and inspect crashes
+        run: |
+          set -euo pipefail
+          evidence="$GITHUB_WORKSPACE/qa-results/android"
+          mkdir -p "$evidence"
+          export ANDROID_USER_HOME="$RUNNER_TEMP/awp-qa-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          avdmanager create avd --force --name awp-qa --path "$ANDROID_AVD_HOME/awp-qa.avd" --package 'system-images;android-35;google_apis;x86_64' <<< no
+          emulator -avd awp-qa -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on -wipe-data > "$evidence/emulator.log" 2>&1 &
+          emulator_pid=$!
+          node qa/fixture-server.mjs > "$evidence/fixture.log" 2>&1 &
+          fixture_pid=$!
+          cleanup() {
+            rc=$?
+            trap - EXIT
+            timeout 20 adb logcat -d -b crash > "$evidence/crash.log" 2>&1 || true
+            timeout 20 adb logcat -d -s 'AndroidRuntime:E' 'ReactNativeJS:E' 'ActivityManager:W' > "$evidence/device-errors.log" 2>&1 || true
+            timeout 15 adb exec-out screencap -p > "$evidence/final-screen.png" 2>/dev/null || true
+            if grep -Eq 'Process: app\.animewatchplanner\.rmzg3s\.qa([,: ]|$)|ANR in app\.animewatchplanner\.rmzg3s\.qa([ :]|$)' "$evidence/crash.log" "$evidence/device-errors.log"; then
+              echo '::error::Crash or ANR for QA app'; rc=1
+            fi
+            timeout 10 adb emu kill >/dev/null 2>&1 || true
+            kill "$fixture_pid" "$emulator_pid" 2>/dev/null || true
+            exit "$rc"
+          }
+          trap cleanup EXIT
+          timeout 180 adb wait-for-device
+          booted=false
+          for i in {1..60}; do
+            if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then booted=true; break; fi
+            sleep 3
+          done
+          [[ "$booted" == true ]]
+          adb shell input keyevent 82
+          adb shell settings put system screen_off_timeout 1800000
+          adb shell settings put global window_animation_scale 0
+          adb shell settings put global transition_animation_scale 0
+          adb shell settings put global animator_duration_scale 0
+          adb shell setprop persist.sys.timezone America/Santiago || true
+          adb reverse tcp:4173 tcp:4173
+          curl --fail --silent http://127.0.0.1:4173/health
+          adb install -r expo/android/app/build/outputs/apk/release/app-release.apk
+          adb shell pm path app.animewatchplanner.rmzg3s.qa
+          adb logcat -c
+          maestro test --format junit --output "$evidence/junit.xml" --test-output-dir "$evidence/maestro" --debug-output "$evidence/maestro" qa/maestro/guest-navigation.yaml
+          python3 scripts/check-qa-junit.py "$evidence/junit.xml" --minimum 1
+          curl --fail --silent http://127.0.0.1:4173/health | node -e 'let s="";process.stdin.on("data",v=>s+=v);process.stdin.on("end",()=>{if(JSON.parse(s).starterHits<1)process.exit(1)})'
+      - name: Android evidence for AI review, never the QA APK
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qa-android-${{ github.sha }}
+          path: qa-results/android/
+          retention-days: 2
+          if-no-files-found: warn
+  quality-gate:
+    if: always()
+    needs: [web, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Deny delivery if any critical suite failed, was cancelled or was skipped
+        env:
+          WEB: ${{ needs.web.result }}
+          ANDROID: ${{ needs.android.result }}
+        run: |
+          if [[ "$WEB" != success || "$ANDROID" != success ]]; then
+            echo "::error::APK delivery blocked: web=$WEB android=$ANDROID"
+            echo "APK de entrega bloqueada: web=$WEB Android=$ANDROID" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "Web y Android aprobados para el commit $GITHUB_SHA; la distribución sigue sujeta a firma y autorización." >> "$GITHUB_STEP_SUMMARY"
+  candidate-apk:
+    # Opt-in only, same SHA, never a release/publication. Nothing runs if a gate fails.
+    if: github.event_name == 'workflow_dispatch' && inputs.build_candidate == true
+    needs: quality-gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: {node-version: '24'}
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: {distribution: temurin, java-version: '17'}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with: {bun-version: '1.4.5'}
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          cmdline-tools-version: '15859902'
+          packages: 'platforms;android-36 platforms;android-37.0 build-tools;36.0.0 build-tools;37.0.0 ndk;27.1.12297006 cmake;3.22.1'
+      - name: Existing ARM64 signature, integrity and configuration checks
+        env:
+          AWP_REQUIRE_LOVABLE_CONFIG: '1'
+          AWP_PREFLIGHT_TYPES: '1'
+          EXPO_NO_DOTENV: '1'
+          EXPO_PUBLIC_LOVABLE_API_URL: ${{ vars.EXPO_PUBLIC_LOVABLE_API_URL }}
+          EXPO_PUBLIC_LOVABLE_AUTH_ISSUER: ${{ vars.EXPO_PUBLIC_LOVABLE_AUTH_ISSUER }}
+          EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID: ${{ vars.EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID }}
+          EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE: ${{ vars.EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE }}
+        run: bash scripts/build-android-debug-local-only.sh
+      - name: Enforce size limit
+        run: |
+          apk=expo/android/app/build/outputs/apk/debug/app-debug.apk
+          test -f "$apk" && test ! -L "$apk" && test -s "$apk"
+          test "$(stat -c '%s' "$apk")" -le 400000000
+      - name: Private candidate only after all checks pass
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qa-passed-candidate-${{ github.sha }}
+          path: expo/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0

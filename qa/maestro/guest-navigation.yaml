@@ -1,0 +1,41 @@
+appId: app.animewatchplanner.rmzg3s.qa
+name: Arranque Android, invitado, navegación y persistencia
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: 'Seguir sin cuenta'
+    timeout: 60000
+- assertVisible: 'Iniciar sesión'
+- takeScreenshot: welcome
+- tapOn: 'Seguir sin cuenta'
+- extendedWaitUntil:
+    visible: 'Tu semana de anime'
+    timeout: 60000
+- takeScreenshot: calendar
+- tapOn: 'Semana siguiente'
+- assertVisible: 'Fecha futura: aún no puedes marcar episodios.'
+- tapOn: 'Hoy'
+- assertNotVisible: 'Fecha futura: aún no puedes marcar episodios.'
+- tapOn: 'Banca'
+- assertVisible: '.*Obra ficticia QA.*'
+- takeScreenshot: banca
+- tapOn: 'Pendientes'
+- assertVisible: 'Ponerme al día'
+- tapOn: 'Colección'
+- assertVisible: 'Películas, OVA, ONA y especiales'
+- takeScreenshot: collection
+- tapOn: 'Catálogo'
+- assertVisible: 'Buscar en el catálogo'
+- takeScreenshot: catalogue
+- tapOn: 'Ajustes'
+- assertVisible: 'Sin cuenta'
+- takeScreenshot: settings
+- tapOn: 'Calendario'
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'Tu semana de anime'
+    timeout: 60000
+- assertNotVisible: 'Seguir sin cuenta'
+- takeScreenshot: relaunched
