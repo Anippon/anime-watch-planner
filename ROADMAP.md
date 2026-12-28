@@ -832,6 +832,13 @@ Porcentajes sin cambios. Nada validado en Android.
 - [Pend] Para cerrar Fase 1 aún falta verificación funcional en Android del APK actualizado, ejecutar instalación y regresión en emulador, validar WorkManager/respaldo, medir rendimiento y comprobar continuidad de firma/distribución.
 
 
+### 2026-12-28 — Resalte visual para episodios pendientes
+- [C][P] El resumen de «Pendientes» en Calendario muestra una miniatura vertical de la obra a la izquierda del título, usando solo portada verificada por IDs exactos de obra/temporada; el bloque sigue apareciendo únicamente si hay episodios pendientes.
+- [C][P] Encabezado «Pendientes» con color de énfasis, indicador y distintivo con la cantidad sin ver. Validación OTA/web `52378851576` correcta.
+- [R][P] OTA 2026.12.28.7 publicada; runtime `536594cb2874020939a9e7a93b5a090128bf6c3f`, manifiesto firmado verificado en vivo, 49/49 archivos y 8.731.403 bytes confirmados. Publicación `52378851239` correcta.
+- [Pend] Falta revisar visualmente la sección en Android después de instalar la OTA.
+
+
 ### 2026-12-28 — Tamaño OTA dentro del diálogo previo
 - [P] Captura Android detectó que Expo exponía el resumen de cambios pero no el campo numérico del tamaño en el objeto de actualización. El tamaño ahora se inserta en el texto firmado de notas, que la app sí muestra en el diálogo previo.
 - [P] Publicación `3b54f7c0-1176-4ba7-8c06-f3674682608f`, runtime `536594cb2874020939a9e7a93b5a090128bf6c3f`: firma válida, 49/49 archivos verificados y tamaño contrastado de 8.728.666 bytes. Validación `52369409779` correcta.
