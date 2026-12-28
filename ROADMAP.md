@@ -765,3 +765,9 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] No se generó APK base. La instalación existente se compiló con OTA desactivada, por lo que no puede recibir actualizaciones remotas. El endpoint no tiene un manifiesto firmado publicado todavía.
 - [Pend] Para aplicar cambios OTA a una instalación se necesita primero una compilación nativa con `AWP_OTA_URL` y `AWP_OTA_CERTIFICATE_PEM`, instalada con su certificado de firma original. Después, publicar desde el workflow usando el fingerprint exacto de esa compilación. No ejecutar la publicación con un runtime supuesto.
 - [R] Esta entrada actualiza el estado de las notas OTA anteriores: el servidor sí está desplegado; la activación OTA en la app y el primer bundle siguen pendientes.
+
+
+### 2026-12-28 — OTA habilitada para la próxima APK de Lovable
+- [C] `expo/app.config.js` deja OTA encendida por defecto con la URL del Worker y el certificado público guardado en `expo/ota-codesign-cert.pem`; `scripts/build-android-debug-local-only.sh` transmite la misma configuración y verifica el fingerprint del APK.
+- [C] El certificado es público y está destinado a incluirse en la app; la clave privada permanece solo como secreto en GitHub.
+- [R] La siguiente compilación Android descargada desde Lovable llevará OTA habilitada. No se compiló ni se dejó APK base en esta intervención. El primer bundle requiere el fingerprint exacto que informe esa compilación.
