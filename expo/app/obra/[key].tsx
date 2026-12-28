@@ -4,6 +4,8 @@ import { Linking,Pressable,ScrollView,View } from "react-native";
 import { TranslatedText } from "@/components/app/TranslatedText";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { ArtworkGallery } from "@/components/app/ArtworkGallery";
+import { WorkTitle } from "@/components/app/WorkTitle";
+import { useWorkArtwork } from "@/components/app/useWorkArtwork";
 import { RatingPanel } from "@/components/app/RatingPanel";
 import { useLocalSearchParams,useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -15,6 +17,7 @@ import { useToast } from "@/components/ui/Toast";
 import { DAY_NAMES } from "@/lib/schedule";
 import { useStore } from "@/lib/app-store";
 import { Cover } from "@/components/app/parts";
+import { artworkCandidate,type ArtworkCandidate } from "@/lib/work-media";
 import { AnimeProfile } from "@/components/app/AnimeProfile";
 import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
@@ -30,9 +33,16 @@ export default function WorkScreen(){
   const [musicBusy,setMusicBusy]=useState(false),[musicError,setMusicError]=useState(false);
   const [lastAiringCheck,setLastAiringCheck]=useState<number>();
   // Imágenes de la ficha oficial de MyAnimeList (portadas y key visuals de esa misma obra y temporada).
-  const [pictures,setPictures]=useState<string[]>([]);
+  const [pictures,setPictures]=useState<{id:number;urls:string[]}|null>(null);
   const malForPictures=work?.malId;
-  useEffect(()=>{let on=true;setPictures([]);if(malForPictures)void officialAnime(malForPictures).then(o=>{if(on&&o)setPictures(o.pictures);});return()=>{on=false;};},[malForPictures]);
+  useEffect(()=>{let on=true;setPictures(null);if(malForPictures)void officialAnime(malForPictures).then(o=>{if(on)setPictures({id:malForPictures,urls:o?.pictures??[]});}).catch(()=>{if(on)setPictures({id:malForPictures,urls:[]});});return()=>{on=false;};},[malForPictures]);
+  const [previewUrl,setPreviewUrl]=useState<string|null>(null);
+  const artworkIds={anilistId:work?.anilistId??null,malId:work?.malId??null};
+  const currentPictures=pictures&&pictures.id===malForPictures?pictures.urls:[];
+  const artworkCandidates=[work?.cover,...currentPictures].map(url=>artworkCandidate(url,artworkIds)).filter((image):image is ArtworkCandidate=>!!image);
+  const artwork=useWorkArtwork(artworkIds,artworkCandidates);
+  const picture=previewUrl&&artwork.images.some(image=>image.url===previewUrl)?previewUrl:artwork.selectedUrl;
+  useEffect(()=>setPreviewUrl(null),[params.key]);
   useEffect(()=>{
     let active=true;
     setWork(undefined);setError("");setRelations([]);setRelState("idle");setLastAiringCheck(undefined);
@@ -93,10 +103,9 @@ export default function WorkScreen(){
   const needsRelease=isFilm&&work.status!=="FINISHED"&&!work.startDate;
   return <ScrollView className="flex-1 bg-background" contentContainerStyle={{padding:16,paddingBottom:insets.bottom+24,gap:16}}>
     <View className="flex-row gap-item">
-      <Cover expandable src={work.cover} title={work.title} className="h-[150px] w-[104px]"/>
+      <Cover expandable src={picture} title={work.title} className="h-[150px] w-[104px]"/>
       <View className="flex-1 gap-inline">
-        <Text className="text-[22px] font-extrabold">{work.romaji??work.title}</Text>
-        {work.romaji&&work.title!==work.romaji?<Text>{work.title}</Text>:null}
+        <WorkTitle romaji={work.romaji} english={work.english} fallback={work.title} primaryClassName="text-[22px] font-extrabold" secondaryClassName="text-[13px] text-muted-foreground"/>
         <Text className="text-muted-foreground">{[work.format,work.startDate??work.year,work.episodes&&work.episodes+" episodios"].filter(Boolean).join(" · ")}</Text>
         <Text className="text-muted-foreground">{work.status==="FINISHED"?"Finalizado":work.status==="RELEASING"?"En emisión":work.status==="NOT_YET_RELEASED"?"Próximamente":"Estado por confirmar"}</Text>
       </View>
@@ -107,7 +116,16 @@ export default function WorkScreen(){
     </View>:null}
     {error?<View className="gap-stack"><Text className="text-muted-foreground">{error}</Text><Button variant="tinted" onPress={()=>setAttempt(n=>n+1)}>Reintentar</Button></View>:null}
     {work.nextAiring?<AiringCountdown {...work.nextAiring}/>:work.status!=="FINISHED"?<Text className="text-muted-foreground">Próxima emisión sin horario confirmado.</Text>:null}
-    <ArtworkGallery uris={[work.cover ?? "", ...pictures]} title={work.title} />
+    <ArtworkGallery
+      images={artwork.images}
+      title={work.romaji||work.english||work.title}
+      selectedUrl={picture}
+      favoriteUrl={artwork.favoriteUrl}
+      rotateDaily={artwork.rotateDaily}
+      onSelect={setPreviewUrl}
+      onToggleFavorite={()=>{if(picture)void artwork.setFavorite(artwork.favoriteUrl===picture?null:picture);}}
+      onToggleRotation={()=>{setPreviewUrl(null);void artwork.setRotateDaily(!artwork.rotateDaily);}}
+    />
     {work.status!=="FINISHED"?<Button variant="tinted" onPress={()=>setAttempt(n=>n+1)}>{lastAiringCheck?"Actualizar ficha y emisión":"Consultar de nuevo la emisión"}</Button>:null}
     {existing?<Button onPress={()=>router.push({pathname:"/serie/[id]",params:{id:existing.id}})}>Abrir mi ficha</Button>:
       state?needsRelease?<Text className="text-muted-foreground">Confirma la fecha de estreno antes de añadir esta obra a los viernes.</Text>:<View className="gap-stack">
@@ -124,7 +142,7 @@ export default function WorkScreen(){
       <Button variant="tinted" onPress={()=>void rel()}>{relState==="loading"?"Consultando…":relState==="error"?"Reintentar":"Consultar relaciones"}</Button>
       {relState==="ready"&&!relations.length?<Text>Sin relaciones registradas en la fuente.</Text>:null}
       {relations.map(r=><Pressable key={workKey(r.work)+"|"+r.relation} className="rounded-control bg-secondary p-item" onPress={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(r.work),title:r.work.title,relation:r.relation,from:work.romaji??work.title}})}>
-        <Text className="font-semibold">{r.work.title} ›</Text><Text className="text-muted-foreground">{relationLabel(r.relation)}</Text>
+        <WorkTitle romaji={r.work.romaji} english={r.work.english} fallback={`${r.work.title} ›`} primaryClassName="font-semibold" secondaryClassName="text-[12px] text-muted-foreground"/><Text className="text-muted-foreground">{relationLabel(r.relation)}</Text>
       </Pressable>)}
     </View>
     <AgentWorkPanel key={`${workKey(work)}:${work.malId??0}:${work.anilistId??0}`} work={{title:work.title,adaptation:[work.romaji??work.title,work.format,work.startDate??work.year].filter(Boolean).join(" · "),ids:{mal:work.malId??undefined,anilist:work.anilistId??undefined},synopsis:work.synopsis??undefined,evidence:[{source:String(work.source??"Catálogo local"),text:[work.title,work.format,work.startDate??work.year,work.status,work.episodes?`${work.episodes} episodios`:"",work.synopsis].filter(Boolean).join(" · ")},{source:"Canciones guardadas de la ficha",text:songs.map(t=>`${t.kind}: ${t.title} — ${t.artist}`).join("; ")}]}} />

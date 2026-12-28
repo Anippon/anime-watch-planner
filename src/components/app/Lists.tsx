@@ -1,4 +1,6 @@
 import { potentialParents } from "@/lib/franchise";
+import { exactArtworkIds, exactSeasonArtwork, hasExactRootArtwork, seasonFor } from "@/lib/artwork";
+import { artworkCandidate, type ArtworkCandidate, type WorkMediaIds } from "@/lib/work-media";
 import { linkedFridays } from "@/lib/schedule";
 import { ManageAccountButton, SignOutButton } from "@lovable.dev/lovable-auth-js";
 import { useRouter } from "@tanstack/react-router";
@@ -14,7 +16,13 @@ import { useStore } from "@/lib/store";
 import type { Status } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
-import { Badge, CheckBox, Cover, fmt, Stepper } from "./parts";
+import { Badge, CheckBox, fmt, Stepper } from "./parts";
+import { WorkArtworkCover } from "./WorkArtworkCover";
+import { WorkTitle } from "./WorkTitle";
+
+function candidatesFor(ids: WorkMediaIds, urls: Array<string | null | undefined>) {
+  return urls.map((url) => artworkCandidate(url, ids)).filter((image): image is ArtworkCandidate => !!image);
+}
 
 const TABS: { id: Status; label: string }[] = [
   { id: "banca", label: "Banca" },
@@ -43,17 +51,19 @@ export function BancaView() {
       <ul className="space-y-2">
         {list.map((s) => {
           const h = hypeOf(s, ctx);
+          const live=exactSeasonArtwork(s,ctx.live,0);
+          const ids=exactArtworkIds(s,ctx.live,0);
           return (
             <li key={s.id}>
               <button type="button" onClick={() => openDetail(s.id)} className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-2xl border bg-card p-2.5 text-left">
-                <Cover src={s.cover ?? liveOf(s, ctx)?.cover ?? null} title={s.title} className="h-20 w-14" />
+                <WorkArtworkCover ids={ids} candidates={candidatesFor(ids,[live?.cover,...(live?.previousCovers ?? [])])} fallbackUrl={hasExactRootArtwork(s,0)?s.cover:null} title={s.title} className="h-20 w-14" />
                 <div className="min-w-0">
                   <div className="flex flex-wrap gap-1.5">
                     <Badge tone="warn">{s.platform}</Badge>
                     {s.isNew && <Badge tone="lime">Nueva</Badge>}
                     {s.kind !== "simulcast" && <Badge>{s.kind === "liveaction" ? "Live action" : "Finalizada"}</Badge>}
                   </div>
-                  <p className="mt-1 font-bold leading-snug">{s.title}</p>
+                  <WorkTitle romaji={live?.titleRomaji} english={live?.titleEnglish} fallback={s.title} className="mt-1" primaryClassName="font-bold leading-snug" secondaryClassName="truncate text-xs text-muted-foreground" />
                   <p className="truncate text-xs text-muted-foreground">
                     {fmt(h.value)} seguidores {h.source}
                     {s.status === "plan" && s.days.length ? ` · ${s.days.map((d) => DAY_SHORT[d]).join(", ")}` : ""}
@@ -79,17 +89,20 @@ export function PendingView() {
         <p className="text-sm text-muted-foreground">{items.length ? `${items.length} episodios que ya tocaban y siguen sin ver.` : "Estás al día. Nada atrasado."}</p>
       </div>
       <ul className="space-y-2">
-        {items.map((it) => (
-          <li key={`${it.series.id}:${it.info.ep}`} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border bg-card p-2.5">
-            <Cover src={it.series.cover ?? liveOf(it.series, ctx)?.cover ?? null} title={it.series.title} className="h-16 w-12" />
+        {items.map((it) => {
+          const index = seasonFor(it.series,it.info.ep ?? 1);
+          const live=exactSeasonArtwork(it.series,ctx.live,index);
+          const ids=exactArtworkIds(it.series,ctx.live,index);
+          return <li key={`${it.series.id}:${it.info.ep}`} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border bg-card p-2.5">
+            <WorkArtworkCover ids={ids} candidates={candidatesFor(ids,[live?.cover,...(live?.previousCovers ?? [])])} fallbackUrl={hasExactRootArtwork(it.series,index)?it.series.cover:null} title={it.series.title} className="h-16 w-12" />
             <button type="button" className="min-w-0 text-left" onClick={() => openDetail(it.series.id)}>
-              <p className="font-bold leading-snug">{it.series.title}</p>
+              <WorkTitle romaji={live?.titleRomaji} english={live?.titleEnglish} fallback={it.series.title} primaryClassName="font-bold leading-snug" secondaryClassName="truncate text-xs text-muted-foreground" />
               <p className="text-sm text-primary">Episodio {it.info.ep}</p>
               <p className="text-xs text-muted-foreground">Tocaba el {DAY_SHORT[weekday(it.date)]} {shortDate(it.date)}</p>
             </button>
             <CheckBox checked={false} label={`Visto: ${it.series.title} episodio ${it.info.ep}`} onToggle={() => it.info.ep != null && toggleWatched(it.series.id, it.info.ep)} />
-          </li>
-        ))}
+          </li>;
+        })}
       </ul>
     </div>
   );
@@ -122,11 +135,13 @@ export function CollectionView({ onAdd }: { onAdd: () => void }) {
               {FILM_LABEL[type]} <span className="text-muted-foreground">({list.filter((f) => f.watched).length}/{list.length} vistas)</span>
             </h2>
             {list.length === 0 && <p className="rounded-2xl border border-dashed bg-card p-4 text-sm text-muted-foreground">Cola vacía.</p>}
-            {list.map((f) => (
-              <article key={f.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-2xl border bg-card p-2.5">
-                <Cover src={(f.anilistId ? ctx.live[f.anilistId]?.cover : null) ?? f.cover} title={f.title} className="h-16 w-12" />
+            {list.map((f) => {
+              const live = f.anilistId ? ctx.live[f.anilistId] : undefined;
+              const ids = { anilistId:f.anilistId ?? null, malId:f.malId ?? live?.malId ?? null };
+              return <article key={f.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-2 rounded-2xl border bg-card p-2.5">
+                <WorkArtworkCover ids={ids} candidates={candidatesFor(ids,[live?.cover,...(live?.previousCovers ?? [])])} fallbackUrl={f.cover} title={f.title} className="h-16 w-12" />
                 <div className="min-w-0">
-                  <button className="text-left font-bold leading-snug underline" onClick={()=>openDetail(f.id)}>{f.title}</button>
+                  <button className="text-left underline" onClick={()=>openDetail(f.id)}><WorkTitle romaji={live?.titleRomaji} english={live?.titleEnglish} fallback={f.title} primaryClassName="font-bold leading-snug" secondaryClassName="truncate text-xs text-muted-foreground" /></button>
                   <label className="mt-2 block text-xs">Ver después de
                     <select className="my-1 block w-full min-w-0 rounded border bg-background p-2" value={f.afterId ?? ""} onChange={e=>patchFilm(f.id,{afterId:e.target.value || null})}>
                       <option value="">Sin vínculo · rotación normal</option>
@@ -149,8 +164,8 @@ export function CollectionView({ onAdd }: { onAdd: () => void }) {
                   <Trash2 className="size-5" />
                 </button>
                 <CheckBox checked={f.watched} label={`Visto: ${f.title}`} onToggle={() => patchFilm(f.id, f.watched ? { watched: false, date: null } : { watched: true, date: f.date ?? today })} />
-              </article>
-            ))}
+              </article>;
+            })}
           </section>
         );
       })}

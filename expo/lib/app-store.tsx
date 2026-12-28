@@ -175,23 +175,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!account || sending.current === tag || !record.current || (!pull && !record.current.pending)) return;
     sending.current = tag;
     try {
-      const remote = normalize((await getState()).state);
+      const raw=(await getState()).state;
+      const supportsPreferences=raw.__accountPreferencesV1===true;
+      const remote=normalize(raw);
+      // Older backend normalizers silently discard unknown fields. Keep the
+      // profile choices pending locally until the backend advertises support.
+      const withoutPreferences=(value:UserState):UserState=>({...value,personalPreferences:{}});
+      const forServer=(value:UserState)=>supportsPreferences?value:withoutPreferences(value);
       if (tag !== generation.current) return;
       const current = record.current;
       if (!current) return;
-      if (!current.pending) {
+      if (!current.pending && (supportsPreferences || !Object.keys(current.local.personalPreferences??{}).length)) {
         if (JSON.stringify(current.local) !== JSON.stringify(remote)) accept(snapshot(remote));
       } else {
         const merged = reconcile(current.base, current.local, remote);
-        if (JSON.stringify(remote) !== JSON.stringify(merged)) {
-          await saveState({ state: { ...JSON.parse(JSON.stringify(merged)), __expectedOwner: account } as Record<string,unknown> });
+        // If an older backend was previously used, preferences may have been
+        // acknowledged only locally. Retain them and mark the dirty snapshot.
+        if(!supportsPreferences)merged.personalPreferences=current.local.personalPreferences??{};
+        const serverState=forServer(merged);
+        if (JSON.stringify(forServer(remote)) !== JSON.stringify(serverState)) {
+          await saveState({ state: {
+            ...JSON.parse(JSON.stringify(serverState)), __expectedOwner:account,
+            ...(supportsPreferences && (typeof raw.__revision==="string"||raw.__revision===null)?{__expectedRevision:raw.__revision}:{}),
+          } as Record<string,unknown> });
         }
         if (tag !== generation.current) return;
         const latest = record.current;
-        // Conservar también los toques recibidos mientras el servidor respondía.
+        const remaining=!supportsPreferences && Object.keys(merged.personalPreferences??{}).length>0;
         if (latest && latest !== current) {
-          accept({base:merged, local:reconcile(current.local,latest.local,merged), pending:true});
-        } else accept(snapshot(merged));
+          accept({base:serverState, local:reconcile(current.local,latest.local,merged), pending:true});
+        } else if(remaining)accept({base:serverState,local:merged,pending:true});
+        else accept(snapshot(merged));
       }
       disconnected.current = false;
       setSyncError(false);

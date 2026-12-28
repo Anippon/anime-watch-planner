@@ -198,6 +198,8 @@ export interface LiveInfo {
   anilistId: number;
   malId: number | null;
   title: string;
+  titleRomaji?: string | null;
+  titleEnglish?: string | null;
   cover: string | null;
   popularity: number;
   score: number | null;

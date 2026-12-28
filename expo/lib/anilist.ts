@@ -44,6 +44,8 @@ function toLive(m: Raw): LiveInfo {
       .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, "&").trim(),
     malId: m.idMal,
     title: m.title.english ?? m.title.romaji ?? "Sin título",
+    titleRomaji: m.title.romaji,
+    titleEnglish: m.title.english,
     cover: m.coverImage?.large ?? null,
     popularity: m.popularity ?? 0,
     score: m.averageScore,

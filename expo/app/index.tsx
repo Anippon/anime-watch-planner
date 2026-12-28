@@ -1,4 +1,4 @@
-import { poster } from "@/lib/artwork";
+import { exactArtworkIds, exactSeasonArtwork, hasExactRootArtwork, seasonFor, seasonMedia, seasons } from "@/lib/artwork";
 import { useRouter } from "expo-router";
 import { SymbolView } from "expo-symbols";
 import { useMemo, useState } from "react";
@@ -7,18 +7,22 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Check, Chip, Cover, fmt } from "@/components/app/parts";
 import { ServiceLink } from "@/components/app/ServiceLink";
+import { AiringCountdown } from "@/components/app/AiringCountdown";
+import { WorkArtworkCover } from "@/components/app/WorkArtworkCover";
+import { WorkTitle } from "@/components/app/WorkTitle";
 import { Welcome } from "@/components/app/Welcome";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useStore } from "@/lib/app-store";
 import { extraItems } from "@/lib/catchup";
 import {
-  addDays, dayPlan, DAY_NAMES, DAY_SHORT, EP_MINUTES, FILM_LABEL, fridaySlot, hypeOf, liveOf, longDate, openUrl, parseISO, pendingItems, shortDate, streamLinks, weekday, weekStart,
+  addDays, dayPlan, DAY_NAMES, DAY_SHORT, EP_MINUTES, FILM_LABEL, fridaySlot, hypeOf, liveOf, longDate, openUrl, parseISO, pendingItems, shortDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekday, weekStart,
   type PendingItem, type PlanItem,
 } from "@/lib/schedule";
 import type { Film, FilmType } from "@/lib/types";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
+import { artworkCandidate, type ArtworkCandidate } from "@/lib/work-media";
 import { cn } from "@/lib/utils";
 
 type Row =
@@ -178,10 +182,12 @@ export default function HomeScreen() {
     if (row.k === "note") return <Text className="rounded-card bg-card p-inset text-[15px] text-muted-foreground">{row.text}</Text>;
     if (row.k === "pending") {
       const { it } = row;
+      const index = seasonFor(it.series,it.info.ep ?? 1);
+      const media=exactSeasonArtwork(it.series,ctx.live,index);
       return (
         <View className="flex-row items-center gap-item rounded-card bg-card p-item">
           <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ficha de ${it.series.title}`} onPress={() => router.push(`/serie/${it.series.id}?ep=${it.info.ep ?? 1}`)} className="min-h-[44px] flex-1 justify-center active:opacity-70">
-            <Text className="text-[15px] font-bold">{it.series.title}</Text>
+            <WorkTitle romaji={media?.titleRomaji} english={media?.titleEnglish} fallback={it.series.title} primaryClassName="text-[15px] font-bold" secondaryClassName="text-[12px] text-muted-foreground" />
             <Text className="text-[13px] text-muted-foreground">
               Episodio {it.info.ep} · tocaba el {DAY_SHORT[weekday(it.date)]} {shortDate(it.date)}
             </Text>
@@ -193,12 +199,15 @@ export default function HomeScreen() {
     if (row.k === "film") {
       const f = row.film;
       if (!f) return <Text className="rounded-card bg-card p-inset text-[15px] text-muted-foreground">No hay nada en la cola de {FILM_LABEL[row.type].toLowerCase()}. Agrégala desde Catálogo.</Text>;
+      const live = f.anilistId ? ctx.live[f.anilistId] : undefined;
+      const ids = { anilistId:f.anilistId ?? null, malId:f.malId ?? live?.malId ?? null };
+      const images = [live?.cover,...(live?.previousCovers ?? [])].map((url) => artworkCandidate(url,ids)).filter((image): image is ArtworkCandidate => !!image);
       return (
         <View className="flex-row items-center gap-item rounded-card bg-card p-item">
-          <Cover src={(f.anilistId ? ctx.live[f.anilistId]?.cover : null) ?? f.cover} title={f.title} className="h-[96px] w-[64px]" />
+          <WorkArtworkCover ids={ids} candidates={images} fallbackUrl={f.cover} title={f.title} className="h-[96px] w-[64px]" />
           <View className="flex-1 gap-inline">
             <Chip tone="warn">{f.platform}</Chip>
-            <Pressable accessibilityRole="button" onPress={()=>router.push(`/serie/${f.id}`)}><Text className="text-[17px] font-bold leading-[22px] underline">{f.title} ›</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={()=>router.push(`/serie/${f.id}`)}><WorkTitle romaji={live?.titleRomaji} english={live?.titleEnglish} fallback={`${f.title} ›`} primaryClassName="text-[17px] font-bold leading-[22px] underline" secondaryClassName="text-[12px] text-muted-foreground" /></Pressable>
             <Text className="text-[13px] text-muted-foreground">{[f.studio, f.director].filter(Boolean).join(" · ")}</Text>
             <View className="self-start"><ServiceLink service={f.platform} url={f.url ?? openUrl(f.platform, f.title)}
               label={`${f.url ? "Abrir en" : "Buscar en"} ${f.platform}`} accessibilityLabel={`${f.url ? "Abrir" : "Buscar"} ${f.title} en ${f.platform}`} /></View>
@@ -208,20 +217,28 @@ export default function HomeScreen() {
       );
     }
     const { series: s, info } = row.item;
-    const live = liveOf(s, ctx);
+    const rootLive = liveOf(s, ctx);
+    const partIndex = seasonFor(s,info.ep ?? 1);
+    const part = seasons(s)[partIndex];
+    const live = partIndex===0
+      ? seasonMedia(s,ctx.live,partIndex) ?? rootLive
+      : part?.anilistId ? ctx.live[part.anilistId] : undefined;
+    const ids=exactArtworkIds(s,ctx.live,partIndex);
+    const artLive=exactSeasonArtwork(s,ctx.live,partIndex);
+    const images = [artLive?.cover,...(artLive?.previousCovers ?? [])].map((url) => artworkCandidate(url,ids)).filter((image): image is ArtworkCandidate => !!image);
     const hype = hypeOf(s, ctx);
     const links = streamLinks(s, live);
     return (
       <View className="gap-inline rounded-card bg-card p-item">
         <View className="flex-row gap-item">
           <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ficha de ${s.title}`} onPress={() => router.push(`/serie/${s.id}?ep=${info.ep ?? 1}`)} className="flex-1 flex-row gap-item active:opacity-70">
-            <Cover src={poster(s, ctx.live, info.ep ?? 1)} title={s.title} className="h-[112px] w-[76px]" />
+            <WorkArtworkCover ids={ids} candidates={images} fallbackUrl={hasExactRootArtwork(s,partIndex)?s.cover:null} title={s.title} className="h-[112px] w-[76px]" />
             <View className="flex-1 gap-inline">
               <View className="flex-row flex-wrap gap-inline">
                 <Chip tone="warn">{s.platform}</Chip>
                 {row.item.star ? <Chip tone="lime">Estelar</Chip> : null}
               </View>
-              <Text className="text-[17px] font-bold leading-[22px]">{s.title}</Text>
+              <WorkTitle romaji={artLive?.titleRomaji} english={artLive?.titleEnglish} fallback={s.title} primaryClassName="text-[17px] font-bold leading-[22px]" secondaryClassName="text-[12px] text-muted-foreground" />
               {info.delayed ? (
                 <Text className="text-[15px] font-semibold text-amber-300 dark:text-amber-300">Retrasado{info.nextAir ? ` · vuelve el ${shortDate(info.nextAir)}` : " esta semana"}</Text>
               ) : (
@@ -230,6 +247,10 @@ export default function HomeScreen() {
                   {info.partName ? ` · ${info.partName} ${info.partEp}/${info.partTotal}` : ""} · {info.estimated ? "previsto" : "confirmado"}
                 </Text>
               )}
+              {live?.schedule?.find((airing) => airing.at > Date.now() / 1000) ? (() => {
+                const airing = live.schedule.find((candidate) => candidate.at > Date.now() / 1000)!;
+                return <AiringCountdown at={airing.at} episode={airing.episode} compact />;
+              })() : null}
               <Text className="text-[13px] text-muted-foreground">
                 {fmt(hype.value)} seguidores {hype.source}
               </Text>
@@ -240,8 +261,8 @@ export default function HomeScreen() {
           </View>
         </View>
         {links.length?<View className="flex-row flex-wrap gap-inline">{links.map(link=>
-          <ServiceLink key={link.site} service={link.site} url={link.url}
-            label={`${link.direct?"Abrir en":"Buscar en"} ${link.site}`} accessibilityLabel={`${link.direct?"Abrir":"Buscar"} ${s.title} en ${link.site}`} />)}</View>:null}
+          <ServiceLink key={link.site} service={link.manual?"Manual":link.site} url={link.url}
+            label={streamLinkLabel(link)} accessibilityLabel={streamLinkAccessibilityLabel(link,s.title)} />)}</View>:null}
       </View>
     );
   };
