@@ -827,6 +827,7 @@ Porcentajes sin cambios. Nada validado en Android.
 - [R] Revisado PR #16: abierto, obsoleto (179 commits detrás de main), con conflictos y cambios mezclados de fases 1–3. No se integró como bloque. Los cambios de Fase 1 que seguían siendo válidos se recuperaron selectivamente en main; los de otras fases quedan para su fase correspondiente.
 - [C][P] Portadas de temporada: web y Expo ahora exigen identidad exacta y no heredan la portada principal para temporadas posteriores sin ID coincidente. Pruebas de regresión, validación OTA/web 52372857188 correcta.
 - [C][P] Reparación de temporadas: las series continuas ya no reciben filtro de año de estreno al buscar; se añadieron pruebas de contrato. Validación OTA/web 52373116442 correcta.
+- [R][P] OTA 2026.12.28.5 publicada en runtime 536594cb2874020939a9e7a93b5a090128bf6c3f; manifiesto firmado verificado en vivo, 49/49 archivos y 8.729.034 bytes confirmados. Publicación 52374035067.
 - [R] Automatización virtual PR #29: Playwright sobre UI Expo real y 71 pruebas pasaron; el typecheck falla por errores en preferencias/sincronización de la base apilada PR #28. Los trabajos Android y release-gate quedaron omitidos. No se considera todavía prueba Android ni barrera de APK válida; PR #29 sigue draft y apilado sobre PR #28/#27.
 - [Pend] Para cerrar Fase 1 aún falta verificación funcional en Android del APK actualizado, ejecutar instalación y regresión en emulador, validar WorkManager/respaldo, medir rendimiento y comprobar continuidad de firma/distribución.
 
