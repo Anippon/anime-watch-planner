@@ -13,6 +13,7 @@ import { AnimeProfile } from "@/components/app/AnimeProfile";
 import { replacement, changeSlot } from "@/lib/replacement";
 import { displayTracks } from "@/lib/credits";
 import { useEffect, useMemo, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -46,7 +47,9 @@ export default function SeriesScreen() {
   const film = state?.films.find(x=>x.id===id);
   const s = useMemo(()=>film && state ? asSeries(film,state,ctx.live) : state?.series.find(x=>x.id===id),[film,state,ctx.live,id]);
   const [selectedPart,selectPart] = useState<number>();
-  const [artIndex,selectArt] = useState(0);
+  const [artIndex,selectArt] = useState<number | null>(null);
+  const [favorite,setFavorite] = useState<string | null>(null);
+  const [sessionDay] = useState(()=>new Date().toLocaleDateString("en-CA",{timeZone:"America/Santiago"}));
   const watched=state?.watched[s?.id??""]??[];
   const requestedEpisode=Number(ep)||Math.max(0,...watched)+1;
   const partIndex=selectedPart??(s?seasonFor(s,requestedEpisode):0);
@@ -68,6 +71,8 @@ export default function SeriesScreen() {
   useEffect(() => {
     if (needsSongs && stale) void retrySongs();
   }, [needsSongs, stale, loadTracks, malId, ani]);
+  const artKey=`artwork-favorite:${s?.id??""}:${partIndex}`;
+  useEffect(()=>{let active=true;setFavorite(null);selectArt(null);void AsyncStorage.getItem(artKey).then(v=>{if(active)setFavorite(v);}).catch(()=>{});return()=>{active=false;};},[artKey]);
   if (!state || !s)
     return (
       <View className="flex-1 items-center justify-center bg-background px-margin">
@@ -77,9 +82,12 @@ export default function SeriesScreen() {
   const baseLive = liveOf(s, ctx);
   const part = partIndex;
   const live = seasonMedia(s,ctx.live,part) ?? (part === 0 ? baseLive : undefined);
-  const posters = [...new Set([live?.cover,...(live?.previousCovers ?? []),part===0 ? s.cover : null].filter((u):u is string=>!!u))];
-  const picture = posters[artIndex] ?? posters[0] ?? null;
-  const chooseSeason = (index:number) => {selectPart(index);selectArt(0);};
+  const posters = [...new Set([live?.cover,...(live?.previousCovers ?? []),part===0 ? s.cover : null].filter((u):u is string=>!!u))].slice(0,10);
+  const dayHash=Array.from(`${s.id}:${part}:${sessionDay}`).reduce((h,c)=>(Math.imul(h,31)+c.charCodeAt(0))>>>0,0);
+  const activeArt=artIndex??(favorite&&posters.includes(favorite)?posters.indexOf(favorite):dayHash%Math.max(1,posters.length));
+  const picture = posters[activeArt] ?? posters[0] ?? null;
+  const toggleFavorite=()=>{if(!picture)return;const next=favorite===picture?null:picture;setFavorite(next);selectArt(null);void (next?AsyncStorage.setItem(artKey,next):AsyncStorage.removeItem(artKey)).catch(()=>toast.show({message:"No se pudo guardar la preferencia."}));};
+  const chooseSeason = (index:number) => {selectPart(index);selectArt(null);};
   const mal = part === 0 ? malOf(s, ctx) : live?.malId ? ctx.mal[live.malId] : undefined;
   const hype = hypeOf(s, ctx);
   const info = episodeFor(s, today, baseLive);
@@ -149,7 +157,8 @@ export default function SeriesScreen() {
         </View>
       ) : null}
       {live?.genres.length ? <Text className="text-[15px] text-muted-foreground">{live.genres.join(" · ")}</Text> : null}
-      {posters.length > 1 ? <Button variant="tinted" onPress={()=>selectArt(i=>(i+1)%posters.length)}>{"Portada "+(artIndex+1)+" de "+posters.length+" · Ver otra"}</Button> : null}
+      {posters.length > 1 ? <Button variant="tinted" onPress={()=>selectArt((activeArt+1)%posters.length)}>{"Portada "+(activeArt+1)+" de "+posters.length+" · Ver otra"}</Button> : null}
+      {posters.length > 1 ? <Button variant="tinted" onPress={toggleFavorite}>{favorite===picture?"Quitar favorita · activar rotación":"Fijar esta portada"}</Button> : null}
       <ArtworkGallery uris={posters} title={s.title} />
       {s.kind !== "liveaction" ? <AgentWorkPanel key={`${agentAdaptation}:${exactMal??0}:${exactAni??0}`} work={{title:s.title,adaptation:agentAdaptation,ids:{mal:exactMal??undefined,anilist:exactAni??undefined},synopsis:exactLive?.synopsis??undefined,evidence:[{source:"Identidad de la adaptación seleccionada",text:agentAdaptation},{source:"AniList (ID de adaptación)",text:[exactLive?.title,exactLive?.episodes?`${exactLive.episodes} episodios`:null,exactLive?.synopsis].filter(Boolean).join(" · ")},{source:"Canciones guardadas por ID exacto",text:exactSongs.map(t=>`${t.kind}: ${t.title} — ${t.artist}`).join("; ")}]}}/> : null}
       {s.kind !== "liveaction" ? <AnimeProfile season={part} choose={chooseSeason} key={s.id} s={s} fallbackMal={live?.malId} hasSynopsis={!!(synopsisEs||live?.synopsis)} episodeRatings={state.ratings} onEpisodeRate={(episode, score) => rate("episode", `${s.id}:${episode}`, score)} /> : null}
