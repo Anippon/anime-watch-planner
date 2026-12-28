@@ -1,0 +1,33 @@
+{
+  "primevideo": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/59/0a/6d/590a6d18-0257-618a-2ef8-cf4e30ae57fc/AppIcon-0-0-1x_U007epad-0-1-0-0-85-220.png/512x512bb.jpg",
+    "listing": "https://itunes.apple.com/lookup?id=545519333&country=cl",
+    "appId": 545519333,
+    "seller": "AMZN Mobile LLC",
+    "sha256": "5f8493c94df29a564bb1366e90a20c7e22ad59c743249f5823300b6a87b0f3f4",
+    "format": "JPEG"
+  },
+  "disneyplus": {
+    "url": "https://static-assets.bamgrid.com/product/disneyplus/favicons/favicon_dis_48x48_@2X.2eebc912779d4f2ee8d9c6204d443ab6.png",
+    "sha256": "1a8bc05e6e9ae91816025ee2643bab2a96e5d295f81e926ef109d92206ca14b1",
+    "format": "PNG"
+  },
+  "hidive": {
+    "url": "https://static.diceplatform.com/prod/original/dce.hidive/settings/HIDIVE_Logo_iOS_1024x1024_281_29.Y3YMf.vMQ59.png",
+    "sha256": "3a5e1833c5be3d5f7f6f027b8d2ae07566dcbe7529c65152f36eaa6f8a533c8f",
+    "format": "PNG"
+  },
+  "universalplus": {
+    "url": "https://is1-ssl.mzstatic.com/image/thumb/Purple221/v4/79/55/c6/7955c6ba-69f5-7285-8b0f-7f4502743c80/AppIcon-0-0-1x_U007epad-0-1-85-220.png/512x512bb.jpg",
+    "listing": "https://itunes.apple.com/lookup?id=1596965981&country=cl",
+    "appId": 1596965981,
+    "seller": "NBC Universal Global Networks Latin America LLC",
+    "sha256": "fe9b2e25e8cdb560c687a56849643543d96d342f1fe6ac3e21621d64b7e6afde",
+    "format": "JPEG"
+  },
+  "animethemes": {
+    "url": "https://animethemes.moe/favicon.ico",
+    "sha256": "7a34c823f4a9f4a5214ed49fb7a593223b3079e8738bbca00df40bd1b4749d2e",
+    "format": "ICO"
+  }
+}

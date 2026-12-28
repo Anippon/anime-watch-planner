@@ -2,19 +2,24 @@ import { Linking, Pressable, Text, Image, View, type ImageSourcePropType } from 
 import { LinearGradient } from "expo-linear-gradient";
 import { SymbolView } from "expo-symbols";
 import { symbolProps } from "@/lib/symbols";
-import { serviceBrand } from "@/lib/service-brand";
+import { logoAppearance, serviceBrand, serviceGradient, SERVICE_LINK_RADIUS } from "@/lib/service-brand";
 
 const serviceLogos: Record<string, ImageSourcePropType> = {
+  animethemes: require("../../assets/service-logos/animethemes.png"),
   applemusic: require("../../assets/service-logos/applemusic.png"),
   appletv: require("../../assets/service-logos/appletv.png"),
   crunchyroll: require("../../assets/service-logos/crunchyroll.png"),
+  disneyplus: require("../../assets/service-logos/disneyplus.png"),
   hbomax: require("../../assets/service-logos/hbomax.png"),
+  hidive: require("../../assets/service-logos/hidive.png"),
   instagram: require("../../assets/service-logos/instagram.png"),
   myanimelist: require("../../assets/service-logos/myanimelist.png"),
   netflix: require("../../assets/service-logos/netflix.png"),
   paramountplus: require("../../assets/service-logos/paramountplus.png"),
+  primevideo: require("../../assets/service-logos/primevideo.png"),
   spotify: require("../../assets/service-logos/spotify.png"),
   tiktok: require("../../assets/service-logos/tiktok.png"),
+  universalplus: require("../../assets/service-logos/universalplus.png"),
   x: require("../../assets/service-logos/x.png"),
   youtube: require("../../assets/service-logos/youtube.png"),
   youtubemusic: require("../../assets/service-logos/youtubemusic.png"),
@@ -38,6 +43,9 @@ export function ServiceLink({
 }: ServiceLinkProps) {
   const brand = serviceBrand(service, url);
   const logo = brand.logo ? serviceLogos[brand.logo] : undefined;
+  const appearance = logoAppearance(brand.logo);
+  const tileSize = compact ? 26 : 30;
+  const glyphSize = appearance?.original || appearance?.wide ? tileSize - 4 : tileSize - 10;
 
   return (
     <Pressable
@@ -48,16 +56,19 @@ export function ServiceLink({
         flex: stretch ? 1 : undefined,
         opacity: pressed ? 0.78 : 1,
         borderWidth: 1,
-        borderColor: `${brand.color}88`,
-        borderRadius: 999,
+        borderColor: `${brand.color}33`,
+        borderRadius: SERVICE_LINK_RADIUS,
         overflow: "hidden",
       })}
     >
       <LinearGradient
-        colors={[brand.color, brand.bg]}
+        colors={serviceGradient(brand.bg)}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{
+          // Apply the radius to the native gradient itself as well as its parent.
+          borderRadius: SERVICE_LINK_RADIUS,
+          overflow: "hidden",
           minHeight: 44,
           paddingHorizontal: compact ? 10 : 12,
           paddingVertical: compact ? 4 : 6,
@@ -67,14 +78,15 @@ export function ServiceLink({
           gap: compact ? 6 : 8,
         }}
       >
-        {logo ? (
+        {logo && appearance ? (
           <View
             accessible={false}
             style={{
-              width: compact ? 30 : 34,
-              height: compact ? 30 : 34,
-              borderRadius: 9,
-              backgroundColor: brand.color,
+              width: tileSize,
+              height: tileSize,
+              borderRadius: 8,
+              overflow: "hidden",
+              backgroundColor: appearance.tile,
               alignItems: "center",
               justifyContent: "center",
               flexShrink: 0,
@@ -86,8 +98,9 @@ export function ServiceLink({
               importantForAccessibility="no"
               resizeMode="contain"
               style={{
-                width: compact ? 18 : 20,
-                height: compact ? 18 : 20,
+                width: glyphSize,
+                height: glyphSize,
+                tintColor: appearance.tint,
               }}
             />
           </View>

@@ -1,9 +1,6 @@
 name: Verificar recursos oficiales de plataformas
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: [.github/workflows/service-logo-sources.yml]
 permissions:
   contents: read
 jobs:

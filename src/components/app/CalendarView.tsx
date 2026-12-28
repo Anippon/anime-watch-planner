@@ -67,7 +67,7 @@ export function SeriesCard({ item, date }: { item: PlanItem; date: string }) {
           {fmt(hype.value)} seguidores {hype.source} · {seen} vistos
         </p>
         <div className="mt-2 flex items-center gap-2">
-          {link && streamLabel && <ServiceLink url={link.url} label={streamLabel} service={link.site} accessibilityLabel={streamLinkAccessibilityLabel(link,s.title)} compact />}
+          {link && streamLabel && <ServiceLink url={link.url} label={streamLabel} service={link.manual ? "Manual" : link.site} accessibilityLabel={streamLinkAccessibilityLabel(link,s.title)} compact />}
           <button type="button" onClick={() => openDetail(s.id)} className="min-h-10 rounded-xl px-3 text-sm font-semibold text-muted-foreground hover:bg-secondary">
             Detalles
           </button>
