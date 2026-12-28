@@ -1,0 +1,102 @@
+name: Publicar actualización OTA
+
+on:
+  workflow_dispatch:
+    inputs:
+      runtime:
+        description: "runtimeVersion fingerprint del APK base instalado"
+        required: true
+        type: string
+      note:
+        description: "Nota opcional de la actualización"
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: awp-ota-publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AWP_OTA_URL: ${{ vars.AWP_OTA_URL }}
+      AWP_OTA_CERTIFICATE_PEM: ${{ vars.AWP_OTA_CERTIFICATE_PEM }}
+      AWP_OTA_RUNTIME: ${{ inputs.runtime }}
+      AWP_OTA_PRIVATE_KEY: ${{ secrets.AWP_OTA_PRIVATE_KEY }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      EXPO_PUBLIC_LOVABLE_API_URL: ${{ vars.EXPO_PUBLIC_LOVABLE_API_URL }}
+      EXPO_PUBLIC_LOVABLE_AUTH_ISSUER: ${{ vars.EXPO_PUBLIC_LOVABLE_AUTH_ISSUER }}
+      EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID: ${{ vars.EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID }}
+      EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE: ${{ vars.EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE }}
+      EXPO_NO_DOTENV: "1"
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Configure Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+
+      - name: Configure Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.5"
+
+      - name: Validate OTA and Lovable configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in AWP_OTA_URL AWP_OTA_CERTIFICATE_PEM AWP_OTA_RUNTIME AWP_OTA_PRIVATE_KEY CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID EXPO_PUBLIC_LOVABLE_API_URL EXPO_PUBLIC_LOVABLE_AUTH_ISSUER EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "Missing required OTA publication value: $name"
+              exit 1
+            fi
+          done
+          [[ "$AWP_OTA_URL" =~ ^https://[^[:space:]?\#]+$ ]] || { echo "AWP_OTA_URL must be HTTPS without query or fragment"; exit 1; }
+          [[ "$AWP_OTA_RUNTIME" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || { echo "runtime must be the APK fingerprint"; exit 1; }
+          grep -q -- '-----BEGIN CERTIFICATE-----' <<< "$AWP_OTA_CERTIFICATE_PEM" || { echo "AWP_OTA_CERTIFICATE_PEM is not a PEM certificate"; exit 1; }
+          grep -q -- 'PRIVATE KEY' <<< "$AWP_OTA_PRIVATE_KEY" || { echo "AWP_OTA_PRIVATE_KEY is not a PEM private key"; exit 1; }
+          for name in EXPO_PUBLIC_LOVABLE_API_URL EXPO_PUBLIC_LOVABLE_AUTH_ISSUER EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE; do
+            [[ "${!name}" == https://* ]] || { echo "$name must use HTTPS"; exit 1; }
+          done
+
+      - name: Prepare public OTA certificate
+        shell: bash
+        run: |
+          set -euo pipefail
+          cert="$RUNNER_TEMP/awp-ota-cert.pem"
+          printf '%s\n' "$AWP_OTA_CERTIFICATE_PEM" > "$cert"
+          openssl x509 -in "$cert" -noout
+          echo "AWP_OTA_CERTIFICATE=$cert" >> "$GITHUB_ENV"
+
+      - name: Install Expo dependencies
+        working-directory: expo
+        run: bun install --frozen-lockfile
+
+      - name: Export the OTA update
+        working-directory: expo
+        run: bunx expo export --platform android --output-dir ../.ota-dist
+
+      - name: Read public Expo configuration
+        run: bunx expo config --json --type public > .ota-config.json
+
+      - name: Build signed OTA publication
+        run: node scripts/ota-publish.mjs .ota-dist .ota-config.json ota/public
+
+      - name: Verify publication files
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "ota/public/manifests/$AWP_OTA_RUNTIME.json"
+          test -s "ota/public/manifests/$AWP_OTA_RUNTIME.sig"
+          test -d "ota/public/files/$AWP_OTA_RUNTIME"
+
+      - name: Deploy OTA Worker to Cloudflare
+        run: bunx wrangler@4 deploy --config ota/wrangler.toml
