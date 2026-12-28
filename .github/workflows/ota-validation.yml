@@ -5,6 +5,8 @@ on:
     paths:
       - 'ota/**'
       - 'scripts/ota-publish.mjs'
+      - 'scripts/ota-certificate.mjs'
+      - 'scripts/VerifyOtaCertificate.java'
       - 'src/**'
       - 'expo/**'
       - '.github/workflows/ota-validation.yml'
@@ -27,6 +29,11 @@ jobs:
         with:
           node-version: '24'
       - run: node --test ota/ota.test.mjs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: java scripts/VerifyOtaCertificate.java expo/ota-codesign-cert.pem
       - run: bash -n scripts/build-android-debug-local-only.sh
       - uses: oven-sh/setup-bun@v2
         with:

@@ -1,6 +1,7 @@
 // Completa app.json sin credenciales en el repositorio. Ver docs/actualizaciones.md.
 const fs = require("node:fs");
 const path = require("node:path");
+const { X509Certificate } = require("node:crypto");
 
 module.exports = ({ config }) => {
   const env = process.env;
@@ -17,6 +18,10 @@ module.exports = ({ config }) => {
     const pem = fs.readFileSync(certificate, "utf8");
     if (pem.includes("PRIVATE KEY") || !pem.includes("-----BEGIN CERTIFICATE-----")) {
       throw new Error("AWP_OTA_CERTIFICATE debe ser el certificado público (PEM), nunca la clave privada");
+    }
+    const cert = new X509Certificate(pem);
+    if (cert.ca || !cert.keyUsage?.includes("1.3.6.1.5.5.7.3.3") || !cert.verify(cert.publicKey)) {
+      throw new Error("AWP_OTA_CERTIFICATE debe ser un certificado válido de firma de código Expo (Extended Key Usage: Code Signing)");
     }
   }
   // Expo resolves codeSigningCertificate relative to the project root. Convert runner temp paths first.

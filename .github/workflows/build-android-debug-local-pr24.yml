@@ -33,6 +33,8 @@ jobs:
             /expo/**
             /scripts/android-debug-apk-verification.sh
             /scripts/build-android-debug-local-only.sh
+            /scripts/ota-certificate.mjs
+            /scripts/VerifyOtaCertificate.java
             /scripts/verify-pr24-arm64-apk-abis.sh
             /scripts/test-pr24-arm64-apk-abis.sh
           sparse-checkout-cone-mode: false

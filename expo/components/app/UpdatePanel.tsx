@@ -93,6 +93,12 @@ export function UpdatePanel({ backup }: { backup: () => Promise<void> }) {
 
       <View className="gap-item rounded-card bg-background p-inset">
         <Text className="font-bold">OTA · código y recursos</Text>
+        {Updates.isEnabled && (
+          <Text className="text-[13px] text-muted-foreground">
+            {Updates.isEmbeddedLaunch ? "Código activo: incluido en la APK" : "Código activo: OTA aplicada"}
+            {Updates.updateId ? ` · ${Updates.updateId.slice(0, 8)}` : ""}
+          </Text>
+        )}
         <Text className="text-[13px] text-muted-foreground">
           {Updates.isEnabled
             ? otaStatus ?? "OTA habilitada. Las actualizaciones compatibles se descargan al abrir la app y se aplican al reiniciarla."

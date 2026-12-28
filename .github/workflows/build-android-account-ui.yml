@@ -35,6 +35,8 @@ jobs:
             /src/lib/agent-identity.server.ts
             /scripts/android-debug-apk-verification.sh
             /scripts/build-android-debug-local-only.sh
+            /scripts/ota-certificate.mjs
+            /scripts/VerifyOtaCertificate.java
             /scripts/verify-pr24-arm64-apk-abis.sh
             /scripts/test-pr24-arm64-apk-abis.sh
           sparse-checkout-cone-mode: false
@@ -67,29 +69,16 @@ jobs:
           cmdline-tools-version: "15859902"
           packages: "platforms;android-36 platforms;android-37.0 build-tools;36.0.0 build-tools;37.0.0 ndk;27.1.12297006 cmake;3.22.1"
 
-      - name: Prepare public OTA certificate
-        env:
-          OTA_URL: ${{ vars.AWP_OTA_URL }}
-          OTA_CERT: ${{ vars.AWP_OTA_CERTIFICATE_PEM }}
+      - name: Prepare and validate committed public OTA certificate
         run: |
           set -euo pipefail
-          # OTA uses the committed public certificate and default HTTPS endpoint when both overrides are absent.
-          if [[ -z "$OTA_URL" && -z "$OTA_CERT" ]]; then
-            echo "OTA overrides absent; using the configured defaults."
-            exit 0
-          fi
-          if [[ -z "$OTA_URL" || -z "$OTA_CERT" ]]; then
-            echo "Both AWP_OTA_URL and AWP_OTA_CERTIFICATE_PEM are required when OTA is enabled."
-            exit 1
-          fi
-          printf '%s\n' "$OTA_CERT" > "$RUNNER_TEMP/awp-ota-cert.pem"
-          openssl x509 -in "$RUNNER_TEMP/awp-ota-cert.pem" -noout
-          echo "AWP_OTA_CERTIFICATE=$RUNNER_TEMP/awp-ota-cert.pem" >> "$GITHUB_ENV"
+          cert="$GITHUB_WORKSPACE/expo/ota-codesign-cert.pem"
+          node scripts/ota-certificate.mjs "$cert"
+          java scripts/VerifyOtaCertificate.java "$cert"
+          echo "AWP_OTA_CERTIFICATE=$cert" >> "$GITHUB_ENV"
       - name: Build connected standalone APK and verify embedded configuration
         env:
           AWP_OTA_URL: ${{ vars.AWP_OTA_URL }}
-          AWP_VERSION_CODE: ${{ vars.AWP_VERSION_CODE }}
-          AWP_VERSION_NAME: ${{ vars.AWP_VERSION_NAME }}
           AWP_REQUIRE_LOVABLE_CONFIG: "1"
           AWP_PREFLIGHT_TYPES: "1"
           EXPO_NO_DOTENV: "1"
@@ -100,16 +89,13 @@ jobs:
         run: bash scripts/build-android-debug-local-only.sh
 
       - name: Verify installed version and embedded OTA settings panel
-        env:
-          AWP_VERSION_CODE: ${{ vars.AWP_VERSION_CODE }}
-          AWP_VERSION_NAME: ${{ vars.AWP_VERSION_NAME }}
         shell: bash
         run: |
           set -euo pipefail
           apk="expo/android/app/build/outputs/apk/debug/app-debug.apk"
           version_code="${AWP_VERSION_CODE:-$(node -p 'require("./expo/app.json").expo.android.versionCode')}"
           version_name="${AWP_VERSION_NAME:-$(node -p 'require("./expo/app.json").expo.version')}"
-          [[ "$version_code" =~ ^[0-9]+$ ]] && (( version_code >= 2 ))
+          [[ "$version_code" =~ ^[0-9]+$ ]] && (( version_code >= 3 ))
           badging="$("$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$apk")"
           grep -F "versionCode='$version_code'" <<< "$badging"
           grep -F "versionName='$version_name'" <<< "$badging"
@@ -117,7 +103,7 @@ jobs:
           import sys, zipfile
           with zipfile.ZipFile(sys.argv[1]) as z:
               bundle = z.read("assets/index.android.bundle")
-              for label in ("Buscar e instalar OTA", "APK completa", "OTA habilitada"):
+              for label in ("Buscar e instalar OTA", "APK completa", "OTA habilitada", "Código activo: OTA aplicada"):
                   if label.encode() not in bundle and label.encode("utf-16-le") not in bundle:
                       raise SystemExit("Missing embedded OTA UI: " + label)
               print("OK: OTA settings panel embedded in the APK, without requiring a first OTA.")

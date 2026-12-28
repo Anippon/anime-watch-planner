@@ -7,12 +7,14 @@ import { join } from "node:path";
 import test from "node:test";
 import { buildManifest, signBody } from "../scripts/ota-publish.mjs";
 import worker from "./worker.mjs";
+import { assertOtaCertificate } from "../scripts/ota-certificate.mjs";
 
 const dir = mkdtempSync(join(tmpdir(), "awp-ota-"));
 // Claves de un solo uso para la prueba; nunca salen de la carpeta temporal.
-const pair = (name) => {
+const pair = (name, signing = true) => {
   execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1", "-subj", "/CN=test",
-    "-keyout", join(dir, name + ".key"), "-out", join(dir, name + ".crt")], { stdio: "ignore" });
+    "-keyout", join(dir, name + ".key"), "-out", join(dir, name + ".crt"),
+    ...(signing ? ["-addext", "basicConstraints=critical,CA:FALSE", "-addext", "keyUsage=critical,digitalSignature", "-addext", "extendedKeyUsage=codeSigning"] : [])], { stdio: "ignore" });
   return { key: readFileSync(join(dir, name + ".key"), "utf8"), cert: readFileSync(join(dir, name + ".crt"), "utf8") };
 };
 const a = pair("a"), b = pair("b");
@@ -62,4 +64,13 @@ test("el servidor solo entrega manifiestos firmados de la versión pedida", asyn
   assert.equal((await ask({ "expo-platform": "ios", "expo-runtime-version": "abc123" })).status, 400);
   assert.equal((await ask({}, "/files/abc123/x")).status, 200);
   assert.equal((await ask({}, "/manifest", "POST")).status, 405);
+});
+
+
+test("rechaza antes de firmar un certificado sin usos X509 de firma de código", () => {
+  const legacy = pair("invalid-legacy", false);
+  assert.throws(() => assertOtaCertificate(legacy.cert));
+  assert.throws(() => signBody(JSON.stringify(make()), legacy.key, legacy.cert));
+  const active = readFileSync(new URL("../expo/ota-codesign-cert.pem", import.meta.url), "utf8");
+  assertOtaCertificate(active);
 });

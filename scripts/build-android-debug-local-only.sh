@@ -128,6 +128,8 @@ if grep -q 'PRIVATE KEY' "$ota_cert" || ! grep -q -- '-----BEGIN CERTIFICATE----
   echo "ERROR [ota-config]: AWP_OTA_CERTIFICATE must be a PEM public certificate and must not contain a private key." >&2
   exit 2
 fi
+node "$repo_root/scripts/ota-certificate.mjs" "$ota_cert"
+java "$repo_root/scripts/VerifyOtaCertificate.java" "$ota_cert"
 if [[ -n "${AWP_VERSION_CODE:-}" && ! "$AWP_VERSION_CODE" =~ ^[1-9][0-9]{0,8}$ ]]; then
   echo "ERROR [version-config]: AWP_VERSION_CODE must be a positive integer." >&2
   exit 2
@@ -236,8 +238,8 @@ PY
 run_clean "$expo_dir/android/gradlew" -p "$expo_dir/android" \
   -PreactNativeArchitectures=arm64-v8a assembleRelease --no-daemon
 release_apk="$expo_dir/android/app/build/outputs/apk/release/app-release.apk"
-run_clean python3 - "$release_apk" "$lovable_mode" "$ota_mode" "$temp_dir/ota-runtime.txt" <<'PY'
-import os, re, sys, zipfile
+run_clean python3 - "$release_apk" "$lovable_mode" "$ota_mode" "$temp_dir/ota-runtime.txt" "$temp_dir/ota-embedded-cert.pem" <<'PY'
+import os, re, ssl, sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as z:
     bundles = [i for i in z.infolist() if i.filename == "assets/index.android.bundle" and i.file_size > 10000]
     if len(bundles) != 1:
@@ -256,6 +258,21 @@ with zipfile.ZipFile(sys.argv[1]) as z:
         manifest = z.read("AndroidManifest.xml")
         if url.encode("utf-8") not in manifest and url.encode("utf-16-le") not in manifest:
             raise SystemExit("OTA URL is not present in the compiled AndroidManifest")
+        # Inspect the actual compiled native manifest, not just app.config.js.
+        # Android binary XML stores PEM strings in a UTF-8 or UTF-16 string pool.
+        begin, end = "-----BEGIN CERTIFICATE-----", "-----END CERTIFICATE-----"
+        candidates = []
+        for encoding in ("utf-8", "utf-16-le"):
+            start = manifest.find(begin.encode(encoding))
+            if start >= 0:
+                finish = manifest.find(end.encode(encoding), start)
+                if finish >= 0:
+                    candidates.append(manifest[start:finish + len(end.encode(encoding))].decode(encoding))
+        expected = ssl.PEM_cert_to_DER_cert(open(os.environ["AWP_OTA_CERTIFICATE"]).read())
+        if len(candidates) != 1 or ssl.PEM_cert_to_DER_cert(candidates[0]) != expected:
+            raise SystemExit("Compiled AndroidManifest OTA certificate does not match the verified certificate")
+        with open(sys.argv[5], "w") as out:
+            out.write(candidates[0] + "\n")
         with open(sys.argv[4], "w") as out:
             out.write(runtime)
         print("OK [ota-config]: update URL embedded; runtime", runtime)
@@ -267,6 +284,7 @@ with zipfile.ZipFile(sys.argv[1]) as z:
                 raise SystemExit("Missing compiled Lovable configuration: " + name)
             print("OK [embedded-config]:", name)
 PY
+java "$repo_root/scripts/VerifyOtaCertificate.java" "$temp_dir/ota-embedded-cert.pem" "$ota_cert"
 mkdir -p "$expo_dir/android/app/build/outputs/apk/debug"
 cp "$release_apk" "$expo_dir/android/app/build/outputs/apk/debug/app-debug.apk"
 

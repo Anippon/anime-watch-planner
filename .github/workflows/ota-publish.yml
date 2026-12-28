@@ -29,10 +29,7 @@ jobs:
     timeout-minutes: 20
     env:
       AWP_OTA_URL: ${{ vars.AWP_OTA_URL }}
-      AWP_OTA_CERTIFICATE_PEM: ${{ vars.AWP_OTA_CERTIFICATE_PEM }}
       AWP_OTA_RUNTIME: ${{ inputs.runtime }}
-      AWP_VERSION_CODE: ${{ vars.AWP_VERSION_CODE }}
-      AWP_VERSION_NAME: ${{ vars.AWP_VERSION_NAME }}
       AWP_OTA_PRIVATE_KEY: ${{ secrets.AWP_OTA_PRIVATE_KEY }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -88,7 +85,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for name in AWP_OTA_URL AWP_OTA_CERTIFICATE_PEM AWP_OTA_RUNTIME AWP_OTA_PRIVATE_KEY CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID EXPO_PUBLIC_LOVABLE_API_URL EXPO_PUBLIC_LOVABLE_AUTH_ISSUER EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE; do
+          for name in AWP_OTA_URL AWP_OTA_RUNTIME AWP_OTA_PRIVATE_KEY CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID EXPO_PUBLIC_LOVABLE_API_URL EXPO_PUBLIC_LOVABLE_AUTH_ISSUER EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE; do
             if [[ -z "${!name:-}" ]]; then
               echo "Missing required OTA publication value: $name"
               exit 1
@@ -96,19 +93,24 @@ jobs:
           done
           [[ "$AWP_OTA_URL" =~ ^https://[^[:space:]?\#]+$ ]] || { echo "AWP_OTA_URL must be HTTPS without query or fragment"; exit 1; }
           [[ "$AWP_OTA_RUNTIME" =~ ^[A-Za-z0-9._-]{1,64}$ ]] || { echo "runtime must be the APK fingerprint"; exit 1; }
-          grep -q -- '-----BEGIN CERTIFICATE-----' <<< "$AWP_OTA_CERTIFICATE_PEM" || { echo "AWP_OTA_CERTIFICATE_PEM is not a PEM certificate"; exit 1; }
           grep -q -- 'PRIVATE KEY' <<< "$AWP_OTA_PRIVATE_KEY" || { echo "AWP_OTA_PRIVATE_KEY is not a PEM private key"; exit 1; }
           for name in EXPO_PUBLIC_LOVABLE_API_URL EXPO_PUBLIC_LOVABLE_AUTH_ISSUER EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE; do
             [[ "${!name}" == https://* ]] || { echo "$name must use HTTPS"; exit 1; }
           done
 
-      - name: Prepare public OTA certificate
+      - name: Configure Java for Expo Android certificate verification
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Prepare and validate committed public OTA certificate
         shell: bash
         run: |
           set -euo pipefail
-          cert="$RUNNER_TEMP/awp-ota-cert.pem"
-          printf '%s\n' "$AWP_OTA_CERTIFICATE_PEM" > "$cert"
-          openssl x509 -in "$cert" -noout
+          cert="$GITHUB_WORKSPACE/expo/ota-codesign-cert.pem"
+          node scripts/ota-certificate.mjs "$cert"
+          java scripts/VerifyOtaCertificate.java "$cert"
           echo "AWP_OTA_CERTIFICATE=$cert" >> "$GITHUB_ENV"
 
       - name: Install Expo dependencies
@@ -204,7 +206,7 @@ jobs:
           grep -Eiq '^expo-signature:[[:space:]]*sig="[^"]+",[[:space:]]*keyid="main",[[:space:]]*alg="rsa-v1_5-sha256"' "$headers"
           node - "$response" "$AWP_OTA_RUNTIME" <<'NODE'
           const fs = require("node:fs");
-          const { verify, X509Certificate } = require("node:crypto");
+          const { createHash, verify, X509Certificate } = require("node:crypto");
           const [file, runtime] = process.argv.slice(2);
           const body = fs.readFileSync(file);
           const manifest = JSON.parse(body);
@@ -218,5 +220,18 @@ jobs:
           if (!manifest.launchAsset?.url?.startsWith(process.env.AWP_OTA_URL + "/files/" + runtime + "/")) {
             throw new Error("Worker returned a launch bundle outside the published runtime");
           }
-          console.log("OK [ota-live]: Worker serves a signed manifest and bundle for", runtime);
+          (async () => {
+            const prefix = process.env.AWP_OTA_URL.replace(/\/+$/, "") + "/files/" + runtime + "/" + manifest.id + "/";
+            const assets = [manifest.launchAsset, ...manifest.assets];
+            for (let i = 0; i < assets.length; i += 8) {
+              await Promise.all(assets.slice(i, i + 8).map(async asset => {
+                if (!asset.url.startsWith(prefix)) throw new Error("Unexpected live OTA asset URL");
+                const response = await fetch(asset.url, { redirect: "error" });
+                if (!response.ok) throw new Error("Live OTA asset unavailable: " + response.status);
+                const digest = createHash("sha256").update(Buffer.from(await response.arrayBuffer())).digest("base64url");
+                if (digest !== asset.hash) throw new Error("Live OTA asset hash mismatch");
+              }));
+            }
+            console.log("OK [ota-live]: signed manifest", manifest.id, "runtime", runtime, "verified assets:", assets.length);
+          })().catch(error => { console.error(error); process.exitCode = 1; });
           NODE

@@ -2,7 +2,7 @@
   "expo": {
     "name": "Mi anime",
     "slug": "pb8f937b5a39d45c3936d828d67daa53a",
-    "version": "1.0.1",
+    "version": "1.0.2",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
@@ -36,7 +36,7 @@
     ],
     "android": {
       "package": "app.animewatchplanner.rmzg3s",
-      "versionCode": 2
+      "versionCode": 3
     }
   }
 }

@@ -2,9 +2,10 @@
 //   cd expo && bunx expo export --platform android && bunx expo config --json --type public > /tmp/expo-config.json
 //   AWP_OTA_URL=https://… AWP_OTA_RUNTIME=<huella del resumen del APK> AWP_OTA_CERTIFICATE=cert.pem \
 //   AWP_OTA_PRIVATE_KEY="$(cat clave.pem)" node scripts/ota-publish.mjs expo/dist /tmp/expo-config.json ota/public
-import { X509Certificate, createHash, createPrivateKey, createPublicKey, createSign, randomUUID } from "node:crypto";
+import { createHash, createPrivateKey, createPublicKey, createSign, randomUUID } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { assertOtaCertificate } from "./ota-certificate.mjs";
 
 const TYPES = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", svg: "image/svg+xml",
   ttf: "font/ttf", otf: "font/otf", json: "application/json", mp3: "audio/mpeg", mp4: "video/mp4", db: "application/octet-stream" };
@@ -42,7 +43,7 @@ export function signBody(body, privateKeyPem, certificatePem) {
   const key = createPrivateKey(privateKeyPem);
   if (key.asymmetricKeyType !== "rsa") throw new Error("La clave de firma OTA debe ser RSA");
   const spki = (k) => k.export({ type: "spki", format: "der" });
-  if (!spki(createPublicKey(key)).equals(spki(new X509Certificate(certificatePem).publicKey))) {
+  if (!spki(createPublicKey(key)).equals(spki(assertOtaCertificate(certificatePem).publicKey))) {
     throw new Error("La clave privada no corresponde al certificado incluido en la app");
   }
   const sig = createSign("RSA-SHA256").update(body).sign(key, "base64");
