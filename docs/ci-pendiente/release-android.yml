@@ -48,8 +48,14 @@ jobs:
     with:
       version_name: ${{ inputs.version_name }}
       version_code: ${{ inputs.version_code }}
-  sign-and-draft:
+  qa:
     needs: build
+    uses: ./.github/workflows/qa-regression.yml
+    with:
+      run_android: true
+      release_artifact: true
+  sign-and-draft:
+    needs: [build, qa]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     environment: release
@@ -70,6 +76,12 @@ jobs:
         with:
           name: apk-sin-firma-de-distribucion
           path: unsigned
+      - name: Verify exact APK passed native QA
+        env:
+          TESTED_SHA256: ${{ needs.qa.outputs.candidate_sha256 }}
+        run: |
+          [[ "$TESTED_SHA256" =~ ^[a-f0-9]{64}$ ]]
+          printf '%s  %s\n' "$TESTED_SHA256" unsigned/app-release.apk | sha256sum -c -
       - name: Firmar y verificar el APK
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -109,4 +121,4 @@ jobs:
           node scripts/sign-update-manifest.mjs out/awp-update.json
           gh release create "v$VERSION_NAME" "$APK" out/awp-update.json --draft --target "$GITHUB_SHA" \
             --title "Mi anime $VERSION_NAME" \
-            --notes "Compilación $VERSION_CODE. Borrador: probar en Android, actualizando sobre la versión instalada, antes de publicar."
+            --notes "Compilación $VERSION_CODE. QA virtual de candidato aprobada. Borrador: realizar aceptación Google/IA y actualizar en Android ARM sobre la versión instalada antes de publicar."
