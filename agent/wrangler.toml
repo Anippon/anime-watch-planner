@@ -6,6 +6,10 @@ keep_vars = true
 workers_dev = true
 preview_urls = false
 
+# Public application backend used solely to validate an existing signed-in session.
+[vars]
+LOVABLE_IDENTITY_URL = "https://project--b8f937b5-a39d-45c3-936d-828d67daa53a-dev.lovable.app/api/public/agent-identity"
+
 [ai]
 binding = "AI"
 

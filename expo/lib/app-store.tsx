@@ -7,7 +7,7 @@ import { readDisk, writePublicDisk } from "./disk";
 import { fetchTracks } from "./sources";
 import { getNetworkMode, networkReady, subscribeNetworkMode } from "./network-policy";
 import { queueLibraryTranslations, startBackgroundDownload } from "./background-download";
-import { idleTranslationQueue, resumeTranslationQueue, setTranslationSettings } from "./translate";
+import { idleTranslationQueue, resumeTranslationQueue, setTranslationSettings, translationSettings } from "./translate";
 import { LAST_KEY_POINTER, registerBackgroundSync } from "./background-sync";
 import { enableMalOfficial } from "./mal-transport";
 import { deviceOffline, subscribeConnectivity, useConnectivity } from "./connectivity";
@@ -184,7 +184,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       } else {
         const merged = reconcile(current.base, current.local, remote);
         if (JSON.stringify(remote) !== JSON.stringify(merged)) {
-          await saveState({ state: JSON.parse(JSON.stringify(merged)) as Record<string,unknown> });
+          await saveState({ state: { ...JSON.parse(JSON.stringify(merged)), __expectedOwner: account } as Record<string,unknown> });
         }
         if (tag !== generation.current) return;
         const latest = record.current;
@@ -260,7 +260,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ? backup ?? snapshot(normalize((await getState()).state))
           : snapshot(normalize((await readJson<unknown>(K.local,null)) ?? (await getStarter()).state));
         if (tag !== generation.current) return;
-        const doc = { ...loaded, local:normalize(loaded.local), base:normalize(loaded.base) };
+        let doc = { ...loaded, local:normalize(loaded.local), base:normalize(loaded.base) };
+        // Migrate the previous device preference only when its owner pointer
+        // proves that the same profile was last in use. Never import from a
+        // different account or apply guest state to a signed-in account.
+        const lastKey = await AsyncStorage.getItem(LAST_KEY_POINTER).catch(() => null);
+        if(lastKey===storageKey && !doc.local.personalPreferences?.translation && (!account || backup)){
+          const prior = await translationSettings();
+          doc = { ...doc, local: { ...doc.local, personalPreferences: { ...doc.local.personalPreferences, translation: prior } }, pending: !!account || doc.pending };
+        }
+        if (tag !== generation.current) return;
         setLive(cached.data);
         setMal(malCache);
         liveRef.current=cached.data;

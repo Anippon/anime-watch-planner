@@ -141,7 +141,8 @@ export async function askAgent(work:AgentWork,task:AgentTask,text:string,preferr
   if(!key)throw new Error("La adaptación no tiene identificadores exactos válidos.");
   const evidence=work.evidence.slice(0,6).map(e=>({source:e.source.slice(0,80),text:e.text.slice(0,900)}));
   const raw=await request<AgentProposal & {persisted?:boolean;receipt?:SavedProposal["receipt"]}>(access,"/v1/review",{title:work.title.slice(0,250),adaptation:work.adaptation.slice(0,300),ids:work.ids,evidence,task,text:text.slice(0,5000),preferred});
-  const result=validateAgentProposal(raw);
+  const {persisted: _persisted, receipt: _receipt, ...proposal}=raw;
+  const result=validateAgentProposal(proposal);
   const saved:SavedProposal={proposal:result,task,sourceLabels:result.evidenceLabels,adaptation:work.adaptation,question:text.slice(0,5000),...(owner!==null&&raw.persisted!==true?{unsynced:true,receipt:raw.receipt}:{})};
   const local=await putCacheVerified(scoped(owner,key),saved);
   return {saved,persisted:owner===null?local:raw.persisted===true,local};
