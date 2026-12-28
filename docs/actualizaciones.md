@@ -145,14 +145,16 @@ Pruebas: `node --test ota/ota.test.mjs`. Nada de esto se ha desplegado ni probad
 
 ## OTA coordinada con Lovable en `main`
 
-El workflow `.github/workflows/ota-publish.yml` quedó en `main`. Genera la actualización desde la carpeta Expo, conserva la configuración pública de Lovable, firma el manifiesto con la clave privada fuera del repositorio y despliega `ota/` al Worker de Cloudflare. No publica si falta una variable, el certificado, la clave o la configuración de Lovable.
+El workflow `.github/workflows/ota-publish.yml` genera el bundle desde la misma fuente de Expo, conserva las variables públicas de Lovable, firma el manifiesto fuera del repositorio y despliega los archivos al Worker de Cloudflare. El workflow de arranque `.github/workflows/ota-bootstrap.yml` publica el Worker sin compilar ni publicar una APK.
 
-Configuración necesaria antes de ejecutar «Publicar actualización OTA»:
+La infraestructura quedó configurada en GitHub:
 
-- Ya existentes: las cuatro variables públicas `EXPO_PUBLIC_LOVABLE_*`.
-- Faltantes para activar OTA: variables públicas `AWP_OTA_URL`, `AWP_OTA_CERTIFICATE_PEM`, `CLOUDFLARE_ACCOUNT_ID`; secretos `AWP_OTA_PRIVATE_KEY` y `CLOUDFLARE_API_TOKEN`.
-- El certificado público y la clave privada forman un par; no se debe reutilizar una clave cuyo certificado no esté incluido en el APK base.
-- El input `runtime` debe ser exactamente el fingerprint del APK base que ya tiene OTA activada.
-- El APK base debe compilarse nuevamente con `AWP_OTA_URL` y `AWP_OTA_CERTIFICATE_PEM`; una APK anterior con OTA desactivada no puede recibir actualizaciones OTA.
+- Las cuatro variables públicas `EXPO_PUBLIC_LOVABLE_*` ya estaban configuradas.
+- Variables OTA: `AWP_OTA_URL`, `AWP_OTA_CERTIFICATE_PEM` y `CLOUDFLARE_ACCOUNT_ID`.
+- Secretos OTA: `AWP_OTA_PRIVATE_KEY` y `CLOUDFLARE_API_TOKEN`.
+- `ota/public/.gitkeep` mantiene el directorio de assets requerido por Wrangler vacío hasta que exista un bundle para publicar.
+- El certificado público y la clave privada corresponden; la clave privada permanece como secreto y fuera del repositorio.
 
-El código, el worker, las pruebas y el workflow permanecen en `main`, para que la versión web de Lovable y la APK Expo compartan la misma fuente y los mismos contratos. La activación real sigue pendiente de configurar el Worker y la firma en GitHub; no se guardan claves privadas ni certificados generados en el repositorio.
+El Worker de arranque se publica mediante Actions y expone el endpoint configurado en `AWP_OTA_URL`. El despliegue de arranque no contiene actualizaciones ni activa OTA en instalaciones existentes. `app.config.js` solo habilita `expo-updates` cuando `AWP_OTA_URL` y `AWP_OTA_CERTIFICATE_PEM` se incluyen en una compilación nativa. Por instrucción del usuario no se genera APK base. La app actualmente instalada, compilada con OTA desactivada, no puede recibir bundles OTA.
+
+Para publicar bundles posteriormente, el input `runtime` de «Publicar actualización OTA» debe ser exactamente el fingerprint de una compilación nativa que ya lleve OTA habilitada y el mismo certificado. Un cambio nativo seguirá requiriendo una nueva compilación. El código fuente, la integración OTA y las variables públicas de Lovable permanecen en `main`.
