@@ -19,6 +19,8 @@ module.exports = ({ config }) => {
       throw new Error("AWP_OTA_CERTIFICATE debe ser el certificado público (PEM), nunca la clave privada");
     }
   }
+  // Expo resolves codeSigningCertificate relative to the project root. Convert runner temp paths first.
+  const certificatePath = path.isAbsolute(certificate) ? path.relative(__dirname, certificate) : certificate;
   return {
     ...config,
     version: env.AWP_VERSION_NAME || config.version,
@@ -31,7 +33,7 @@ module.exports = ({ config }) => {
           url,
           checkAutomatically: "ON_LOAD",
           fallbackToCacheTimeout: 0,
-          codeSigningCertificate: certificate,
+          codeSigningCertificate: certificatePath,
           codeSigningMetadata: { keyid: "main", alg: "rsa-v1_5-sha256" },
         }
       : { enabled: false },
