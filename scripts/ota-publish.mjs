@@ -64,7 +64,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   const manifest = buildManifest({ dist, runtimeVersion, baseUrl: need("AWP_OTA_URL"), expoConfig: JSON.parse(readFileSync(configFile, "utf8")) });
   const history = JSON.parse(readFileSync(new URL("../expo/ota-history.json", import.meta.url), "utf8"));
   const latest = history[0];
-  if (latest && Array.isArray(latest.changes)) manifest.metadata.awpReleaseNotes = [latest.version, ...latest.changes.map(change => "• " + change)].join("\n");
+  if (latest && Array.isArray(latest.changes)) {
+    const bytes = manifest.metadata.awpDownloadBytes;
+    const sizeNote = `Peso de archivos OTA: ${(bytes / 1_000_000).toFixed(2)} MB (${bytes.toLocaleString("es-CL")} bytes).`;
+    manifest.metadata.awpReleaseNotes = [latest.version, sizeNote, ...latest.changes.map(change => "• " + change)].join("\n");
+  }
   const body = JSON.stringify(manifest);
   const signature = signBody(body, need("AWP_OTA_PRIVATE_KEY"), readFileSync(need("AWP_OTA_CERTIFICATE"), "utf8"));
   mkdirSync(join(out, "manifests"), { recursive: true });
