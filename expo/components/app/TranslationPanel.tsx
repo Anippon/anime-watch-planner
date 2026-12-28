@@ -1,3 +1,4 @@
+import { useStore } from "@/lib/app-store";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Linking, View } from "react-native";
 
@@ -18,6 +19,7 @@ const Note = ({ children }: { children: string }) => <Text className="text-[13px
 /** Ajustes → Idioma: traductor local, modelos, cola de la biblioteca, respaldo en línea y estado del guardado. */
 export function TranslationPanel() {
   const toast = useToast();
+  const { update } = useStore();
   const [info, setInfo] = useState<TranslationOverview>();
   const [queue, setQueue] = useState<QueueStatus>(queueStatus());
   const [models, setModels] = useState<Models>();
@@ -36,7 +38,13 @@ export function TranslationPanel() {
   }, [refresh]);
 
   const s = info?.settings;
-  const set = (next: Parameters<typeof setTranslationSettings>[0]) => void setTranslationSettings(next).then(() => { if (next.auto) void resumeTranslationQueue(); return refresh(); });
+  const remember = (next: Parameters<typeof setTranslationSettings>[0]) => update(state => ({
+    ...state, personalPreferences: { ...state.personalPreferences, translation: { ...state.personalPreferences?.translation, ...next } },
+  }));
+  const set = (next: Parameters<typeof setTranslationSettings>[0]) => {
+    remember(next);
+    void setTranslationSettings(next).then(() => { if (next.auto) void resumeTranslationQueue(); return refresh(); });
+  };
   const missing = models ? (["es", "ja"] as const).filter((l) => models[l] === "missing" || models[l] === "failed") : [];
   const downloading = !!models && (models.es === "downloading" || models.ja === "downloading");
   const ready = models ? (["es", "ja"] as const).filter((l) => models[l] === "installed").length : 0;
@@ -76,8 +84,8 @@ export function TranslationPanel() {
       <Note>{`${queueText} · ${queue.pending.toLocaleString("es-CL")} pendientes · ${queue.done.toLocaleString("es-CL")} traducidas en esta sesión${queue.failed ? ` · ${queue.failed} descartadas tras 3 intentos` : ""}.`}</Note>
       {queue.message && queue.state !== "running" ? <Note>{queue.message}</Note> : null}
       <View className="flex-row flex-wrap gap-inline">
-        {queue.state === "running" ? <Button variant="tinted" onPress={() => void pauseTranslationQueue().then(refresh)}>Pausar</Button>
-          : queue.pending ? <Button variant="tinted" onPress={() => void continueTranslationQueue().then(refresh)}>{queue.state === "paused" ? "Reanudar" : "Traducir ahora"}</Button> : null}
+        {queue.state === "running" ? <Button variant="tinted" onPress={() => { remember({queuePaused:true}); void pauseTranslationQueue().then(refresh); }}>Pausar</Button>
+          : queue.pending ? <Button variant="tinted" onPress={() => { remember({queuePaused:false}); void continueTranslationQueue().then(refresh); }}>{queue.state === "paused" ? "Reanudar" : "Traducir ahora"}</Button> : null}
         {queue.pending ? <Button variant="ghost" onPress={() => void cancelTranslationQueue().then(refresh)}>Cancelar pendientes</Button> : null}
       </View>
 
@@ -95,3 +103,4 @@ export function TranslationPanel() {
     </View>
   );
 }
+

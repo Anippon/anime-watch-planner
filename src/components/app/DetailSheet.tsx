@@ -1,10 +1,16 @@
 import { asSeries } from "@/lib/franchise";
 import { Connections } from "@/components/app/Connections";
-import { hasMusic, seasonFor, seasonMedia } from "@/lib/artwork";
+import { exactArtworkIds, exactSeasonArtwork, hasExactRootArtwork, hasMusic, seasonFor, seasonMedia, seasons } from "@/lib/artwork";
+import { artworkCandidate, type ArtworkCandidate } from "@/lib/work-media";
 import { AnimeProfile } from "@/components/app/AnimeProfile";
+import { AiringCountdown } from "@/components/app/AiringCountdown";
+import { ServiceLink } from "@/components/app/ServiceLink";
+import { WorkArtworkGallery } from "@/components/app/WorkArtworkGallery";
+import { WorkTitle } from "@/components/app/WorkTitle";
+import { useWorkArtwork } from "@/components/app/useWorkArtwork";
 import { replacement, changeSlot } from "@/lib/replacement";
 import { displayTracks } from "@/lib/credits";
-import { ExternalLink, Music, Pencil, Play, Trash2, Users } from "lucide-react";
+import { ExternalLink, Music, Pencil, Trash2, Users } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -16,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, PLATFORMS, shortDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
 import { place } from "@/lib/season";
 import { fetchTracks, savedTracks } from "@/lib/sources";
+import { officialPictures } from "@/lib/profile";
 import { useStore } from "@/lib/store";
 import type { Block, MalInfo, Series, Status } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -24,12 +31,6 @@ import { Badge, Cover, fmt } from "./parts";
 
 const STATUS_ES: Record<string, string> = { NOT_YET_RELEASED: "Anunciado", RELEASING: "En emisión", FINISHED: "Finalizado", CANCELLED: "Cancelado", HIATUS: "En pausa" };
 const KIND_ES: Record<Series["kind"], string> = { simulcast: "Simulcast", finalizado: "Serie finalizada", liveaction: "Live action" };
-const STREAM_ACCENTS: Record<string,string> = {
-  Crunchyroll:"#F47521", Netflix:"#E50914", "Amazon Prime Video":"#00A8E1",
-  "Disney+":"#8394FF", "HBO Max":"#A78BFA", "Paramount+":"#77BDF2",
-  "Apple TV+":"#CCCCCC", "Universal+":"#84C6D7", HIDIVE:"#00B8DF",
-};
-
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="min-w-0">
@@ -188,17 +189,51 @@ export function DetailSheet({ date }: { date: string }) {
   const { state, ctx, today, update, detailId, openDetail, patchSeries } = useStore();
   const [rating, setRating] = useState(false);
   const [selectedPart,selectPart] = useState<number>();
-  const [artIndex,selectArt] = useState(0);
+  const [previewUrl,setPreviewUrl] = useState<string | null>(null);
+  const [malPictures,setMalPictures] = useState<{ id:number; urls:string[] } | null>(null);
   const [editing, setEditing] = useState(false);
   const film = state.films.find(x=>x.id===detailId);
   const s = useMemo(()=>film && state ? asSeries(film,state,ctx.live) : state.series.find(x=>x.id===detailId),[film,state,ctx.live,detailId]);
   useEffect(() => {
     setEditing(false);
     selectPart(undefined);
-    selectArt(0);
+    setPreviewUrl(null);
   }, [detailId,date]);
   const ani = s?.anilistId ?? null;
   const mid = s?.malId ?? (ani ? ctx.live[ani]?.malId : null) ?? null;
+  const baseLive = s ? liveOf(s, ctx) : undefined;
+  const watchedEps = s ? state.watched[s.id] ?? [] : [];
+  const progress = Math.max(0,...watchedEps)+1;
+  const episode = s ? episodeFor(s,date,baseLive)?.ep ?? progress : 1;
+  const part = s ? selectedPart ?? seasonFor(s,episode) : 0;
+  const partMeta = s ? seasons(s)[part] : undefined;
+  const live = s
+    ? part===0 ? seasonMedia(s,ctx.live,part) ?? baseLive : partMeta?.anilistId ? ctx.live[partMeta.anilistId] : undefined
+    : undefined;
+  const artworkIds=s?exactArtworkIds(s,ctx.live,part):{anilistId:null,malId:null};
+  const artLive=s?exactSeasonArtwork(s,ctx.live,part):undefined;
+  const galleryMalId = artworkIds.malId;
+  const artworkCandidates = [
+    artLive?.cover,
+    ...(artLive?.previousCovers ?? []),
+    ...(s && hasExactRootArtwork(s,part) ? [s.cover] : []),
+    ...(malPictures?.id===galleryMalId?malPictures.urls:[]),
+  ].map((url) => artworkCandidate(url,artworkIds)).filter((image): image is ArtworkCandidate => !!image);
+  const artwork = useWorkArtwork(artworkIds,artworkCandidates);
+  const picture=previewUrl&&artwork.images.some(image=>image.url===previewUrl)?previewUrl:artwork.selectedUrl;
+  useEffect(() => {
+    if (!galleryMalId) {
+      setMalPictures(null);
+      return;
+    }
+    let active = true;
+    void officialPictures(galleryMalId).then((pictures) => {
+      if (active) setMalPictures({id:galleryMalId,urls:pictures});
+    }).catch(() => {
+      if (active) setMalPictures({id:galleryMalId,urls:[]});
+    });
+    return () => { active = false; };
+  }, [galleryMalId]);
   const key = mid ?? -(ani ?? 0);
   const cached = ctx.mal[key];
   const [detail, setDetail] = useState<{ key: number; data: MalInfo }>();
@@ -226,15 +261,7 @@ export function DetailSheet({ date }: { date: string }) {
     return () => { active = false; };
   }, [key, checked, ttl, attempt, mid, ani, songs, complete]);
   if (!s) return null;
-  const baseLive = liveOf(s, ctx);
-  const watchedEps = state.watched[s.id] ?? [];
-  const progress = Math.max(0,...watchedEps)+1;
-  const episode = episodeFor(s,date,baseLive)?.ep ?? progress;
-  const part = selectedPart ?? seasonFor(s,episode);
-  const live = seasonMedia(s,ctx.live,part) ?? (part === 0 ? baseLive : undefined);
-  const posters = [...new Set([live?.cover,...(live?.previousCovers ?? []),part===0 ? s.cover : null].filter((u):u is string=>!!u))];
-  const picture = posters[artIndex] ?? posters[0] ?? null;
-  const chooseSeason = (index:number) => {selectPart(index);selectArt(0);};
+  const chooseSeason = (index:number) => {selectPart(index);setPreviewUrl(null);};
   const mal = part === 0 ? malOf(s, ctx) : live?.malId ? ctx.mal[live.malId] : undefined;
   const hype = hypeOf(s, ctx);
   const info = episodeFor(s, date, baseLive);
@@ -268,10 +295,14 @@ export function DetailSheet({ date }: { date: string }) {
             <Cover src={picture} title={s.title} className="h-32 w-24" />
             <div className="min-w-0">
               <Badge tone="warn">{s.platform}</Badge>
-              <DialogTitle className="mt-1 text-xl leading-snug">{s.title}</DialogTitle>
+              <DialogTitle className="mt-1 text-xl leading-snug"><WorkTitle romaji={artLive?.titleRomaji} english={artLive?.titleEnglish} fallback={s.title} primaryClassName="font-bold leading-snug" secondaryClassName="block text-sm font-normal text-muted-foreground" /></DialogTitle>
               <DialogDescription>
                 {[s.category, s.premiere ? (s.kind === "finalizado" ? `la empiezo el ${shortDate(s.premiere)}` : `estrena ${shortDate(s.premiere)}`) : s.premiereNote].filter(Boolean).join(" · ")}
               </DialogDescription>
+              {live?.schedule?.find((airing) => airing.at > Date.now() / 1000) && (() => {
+                const airing = live.schedule.find((candidate) => candidate.at > Date.now() / 1000)!;
+                return <AiringCountdown at={airing.at} episode={airing.episode} header />;
+              })()}
               <p className="mt-1 text-sm text-muted-foreground">{film ? (film.watched ? "Vista" : "Pendiente") : <>{total ? `${total} episodios` : "Episodios por confirmar"} · {seen.length} vistos</>}</p>
             </div>
           </div>
@@ -332,7 +363,18 @@ export function DetailSheet({ date }: { date: string }) {
             {live && live.genres.length > 0 && (
               <div className="flex flex-wrap gap-1.5">{live.genres.map((g) => <Badge key={g}>{g}</Badge>)}</div>
             )}
-            {posters.length > 1 && <Button size="sm" variant="outline" onClick={()=>selectArt(i=>(i+1)%posters.length)}>Portada {artIndex+1} de {posters.length} · Ver otra</Button>}
+            <WorkArtworkGallery
+              images={artwork.images}
+              title={live?.titleRomaji || live?.titleEnglish || s.title}
+              selectedUrl={picture}
+              favoriteUrl={artwork.favoriteUrl}
+              rotateDaily={artwork.rotateDaily}
+              onSelect={setPreviewUrl}
+              onToggleFavorite={() => {
+                if (picture) void artwork.setFavorite(artwork.favoriteUrl === picture ? null : picture);
+              }}
+              onToggleRotation={() => void artwork.setRotateDaily(!artwork.rotateDaily)}
+            />
             {s.kind !== "liveaction" && <AnimeProfile season={part} choose={chooseSeason} key={s.id} s={s} fallbackMal={live?.malId}/>}
             {s.notes && <p className="text-sm text-muted-foreground">{s.notes}</p>}
 
@@ -382,16 +424,9 @@ export function DetailSheet({ date }: { date: string }) {
             <section className="border-t pt-4">
               <h3 className="mb-2 font-bold">Streaming</h3>
               <div className="flex flex-wrap gap-2">
-                {links.map((l) => {
-                  const accent=l.manual?"#C8CDD8":STREAM_ACCENTS[l.site]??"#C8CDD8";
-                  const label=streamLinkLabel(l);
-                  return <a key={l.site} aria-label={streamLinkAccessibilityLabel(l,s.title)} href={l.url} target="_blank" rel="noreferrer"
-                    className="inline-flex min-h-11 items-center gap-2 rounded-xl border px-4 text-sm font-bold text-white transition-opacity hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
-                    style={{backgroundImage:"linear-gradient(135deg, #30313F 0%, #17181F 100%)",borderColor:accent,boxShadow:"0 2px 8px rgba(0,0,0,.28)"}}>
-                    <Play className="size-4 fill-current" style={{color:accent}} />
-                    <span style={{textShadow:"0 1px 2px rgba(0,0,0,.9)"}}>{label}</span>
-                  </a>;
-                })}
+                {links.map((link) => (
+                  <ServiceLink key={link.site} url={link.url} service={link.site} label={streamLinkLabel(link)} accessibilityLabel={streamLinkAccessibilityLabel(link,s.title)} />
+                ))}
               </div>
               <p className="mt-2 text-xs text-muted-foreground">En el teléfono se abre la app de la plataforma si la tienes instalada.</p>
             </section>

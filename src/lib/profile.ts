@@ -31,6 +31,27 @@ const memory = new Map<string,Cached<unknown>>();
 const inflight = new Map<string,Promise<unknown>>();
 const DAY = 86400000;
 
+type MalArtworkReply = { configured: boolean; items: { id: number; pictures: string[] }[] };
+
+/** MAL's official same-work gallery, requested only when a detail screen is opened and cached on-device. */
+export function officialPictures(id: number, onOld?: (pictures: string[]) => void) {
+  if (!Number.isSafeInteger(id) || id <= 0) return Promise.resolve([] as string[]);
+  return cached<string[]>(
+    `mal-artwork-v1:${id}`,
+    (pictures, age) => pictures.length ? age < 7 * DAY : age < 30 * 60 * 1000,
+    async () => {
+      const input = encodeURIComponent(JSON.stringify({ ids: [id] }));
+      const response = await fetch(`/api/public/mal?input=${input}`, { headers: { accept: "application/json" } });
+      if (!response.ok) throw new Error("No se pudo consultar la galería oficial de MyAnimeList.");
+      const result = await response.json() as MalArtworkReply;
+      if (!result.configured) return [];
+      const item = result.items.find((entry) => entry.id === id);
+      return [...new Set((item?.pictures ?? []).filter((url) => /^https:\/\/cdn\.myanimelist\.net\//i.test(url)))].slice(0, 10);
+    },
+    onOld,
+  );
+}
+
 async function cached<T>(key:string, valid:(v:T, age:number)=>boolean, fetcher:()=>Promise<T>, onOld?:(value:T)=>void):Promise<T> {
   const hit = (memory.get(key) as Cached<T>|undefined) ?? await readDisk<Cached<T>>(key);
   if (hit) {

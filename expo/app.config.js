@@ -1,0 +1,33 @@
+// Completa app.json sin credenciales en el repositorio. Ver docs/actualizaciones.md.
+const fs = require("node:fs");
+
+module.exports = ({ config }) => {
+  const env = process.env;
+  const code = Number(env.AWP_VERSION_CODE || config.android?.versionCode || 1);
+  if (!Number.isSafeInteger(code) || code < 1) throw new Error("AWP_VERSION_CODE debe ser un entero positivo");
+
+  // OTA solo con servidor HTTPS y certificado de firma; a medias es un error, no un modo sin firma.
+  const url = env.AWP_OTA_URL, certificate = env.AWP_OTA_CERTIFICATE;
+  if (url || certificate) {
+    if (!url?.startsWith("https://") || !certificate || !fs.existsSync(certificate)) {
+      throw new Error("La actualización OTA requiere AWP_OTA_URL (https) y AWP_OTA_CERTIFICATE (archivo existente)");
+    }
+  }
+  return {
+    ...config,
+    version: env.AWP_VERSION_NAME || config.version,
+    android: { ...config.android, versionCode: code },
+    // Una actualización JavaScript solo llega a un APK con el mismo código nativo.
+    runtimeVersion: { policy: "fingerprint" },
+    updates: url
+      ? {
+          enabled: true,
+          url,
+          checkAutomatically: "ON_LOAD",
+          fallbackToCacheTimeout: 0,
+          codeSigningCertificate: certificate,
+          codeSigningMetadata: { keyid: "main", alg: "rsa-v1_5-sha256" },
+        }
+      : { enabled: false },
+  };
+};

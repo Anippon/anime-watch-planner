@@ -1,6 +1,7 @@
-import { poster } from "@/lib/artwork";
+import { exactArtworkIds, exactSeasonArtwork, hasExactRootArtwork, seasonFor, seasonMedia, seasons } from "@/lib/artwork";
+import { artworkCandidate, type ArtworkCandidate } from "@/lib/work-media";
 import { extraItems } from "@/lib/catchup";
-import { CalendarDays, ChevronLeft, ChevronRight, Clapperboard, Play, Star } from "lucide-react";
+import { CalendarDays, ChevronLeft, ChevronRight, Clapperboard, Star } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useWebMCP } from "use-webmcp-tool";
 
@@ -11,12 +12,25 @@ import {
 import { useStore } from "@/lib/store";
 import { cn } from "@/lib/utils";
 
-import { Badge, CheckBox, Cover, fmt } from "./parts";
+import { AiringCountdown } from "./AiringCountdown";
+import { ServiceLink } from "./ServiceLink";
+import { WorkArtworkCover } from "./WorkArtworkCover";
+import { WorkTitle } from "./WorkTitle";
+import { Badge, CheckBox, fmt } from "./parts";
 
 export function SeriesCard({ item, date }: { item: PlanItem; date: string }) {
   const { state, ctx, today, toggleWatched, openDetail } = useStore();
   const { series: s, info } = item;
-  const live = liveOf(s, ctx);
+  const rootLive = liveOf(s, ctx);
+  const partIndex = seasonFor(s, info.ep ?? 1);
+  const part = seasons(s)[partIndex];
+  const live = partIndex === 0
+    ? seasonMedia(s, ctx.live, partIndex) ?? rootLive
+    : part?.anilistId ? ctx.live[part.anilistId] : undefined;
+  const artworkIds=exactArtworkIds(s,ctx.live,partIndex);
+  const artLive=exactSeasonArtwork(s,ctx.live,partIndex);
+  const artworkCandidates=[artLive?.cover,...(artLive?.previousCovers??[])]
+    .map(url=>artworkCandidate(url,artworkIds)).filter((image):image is ArtworkCandidate=>!!image);
   const hype = hypeOf(s, ctx);
   const link = streamLinks(s, live)[0];
   const streamLabel = link ? streamLinkLabel(link) : null;
@@ -24,7 +38,7 @@ export function SeriesCard({ item, date }: { item: PlanItem; date: string }) {
   const future = date > today;
   return (
     <article className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-3 rounded-2xl border bg-card p-3">
-      <Cover src={poster(s, ctx.live, info.ep ?? 1)} title={s.title} className="h-28 w-20" />
+      <WorkArtworkCover ids={artworkIds} candidates={artworkCandidates} fallbackUrl={hasExactRootArtwork(s,partIndex) ? s.cover : null} title={s.title} className="h-28 w-20" />
       <div className="min-w-0">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <Badge tone="warn">{s.platform}</Badge>
@@ -35,7 +49,7 @@ export function SeriesCard({ item, date }: { item: PlanItem; date: string }) {
           )}
           {s.premiere && s.kind !== "finalizado" && <span className="text-xs text-muted-foreground">Estrena {shortDate(s.premiere)}</span>}
         </div>
-        <h3 className="mt-1 font-bold leading-snug">{s.title}</h3>
+        <WorkTitle romaji={artLive?.titleRomaji} english={artLive?.titleEnglish} fallback={s.title} className="mt-1" primaryClassName="font-bold leading-snug" secondaryClassName="truncate text-xs text-muted-foreground" />
         <p className="truncate text-sm text-muted-foreground">{[s.studio, s.category].filter(Boolean).join(" · ")}</p>
         {info.delayed ? (
           <p className="text-sm font-semibold text-warning">Retrasado esta semana{info.nextAir ? ` · vuelve el ${shortDate(info.nextAir)}` : ""}</p>
@@ -45,15 +59,15 @@ export function SeriesCard({ item, date }: { item: PlanItem; date: string }) {
             {info.partName ? ` · ${info.partName} ep. ${info.partEp}/${info.partTotal}` : ""} · {info.estimated ? "previsto" : "confirmado"}
           </p>
         )}
+        {live?.schedule?.find((airing) => airing.at > Date.now() / 1000) && (() => {
+          const airing = live.schedule.find((candidate) => candidate.at > Date.now() / 1000)!;
+          return <AiringCountdown at={airing.at} episode={airing.episode} compact />;
+        })()}
         <p className="text-xs text-muted-foreground">
           {fmt(hype.value)} seguidores {hype.source} · {seen} vistos
         </p>
         <div className="mt-2 flex items-center gap-2">
-          {link && streamLabel && (
-            <a href={link.url} target="_blank" rel="noreferrer" aria-label={streamLinkAccessibilityLabel(link,s.title)} className="inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground">
-              <Play className="size-4 fill-current" /> {streamLabel}
-            </a>
-          )}
+          {link && streamLabel && <ServiceLink url={link.url} label={streamLabel} service={link.site} accessibilityLabel={streamLinkAccessibilityLabel(link,s.title)} compact />}
           <button type="button" onClick={() => openDetail(s.id)} className="min-h-10 rounded-xl px-3 text-sm font-semibold text-muted-foreground hover:bg-secondary">
             Detalles
           </button>
@@ -235,25 +249,22 @@ export function CalendarView({ date, onDate }: { date: string; onDate: (d: strin
             <h3>Viernes de película</h3>
             <span className="text-muted-foreground">Toca: {FILM_LABEL[slot.type]}</span>
           </div>
-          {slot.film ? (
-            <article className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border bg-card p-3">
-              <Cover src={(slot.film.anilistId ? ctx.live[slot.film.anilistId]?.cover : null) ?? slot.film.cover} title={slot.film.title} className="h-24 w-16" />
+          {slot.film ? (() => {
+            const film=slot.film!;
+            const live=film.anilistId?ctx.live[film.anilistId]:undefined;
+            const ids={anilistId:film.anilistId??null,malId:film.malId??live?.malId??null};
+            const candidates=[live?.cover,...(live?.previousCovers??[])].map(url=>artworkCandidate(url,ids)).filter((image):image is ArtworkCandidate=>!!image);
+            return <article className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-2xl border bg-card p-3">
+              <WorkArtworkCover ids={ids} candidates={candidates} fallbackUrl={film.cover} title={film.title} className="h-24 w-16" />
               <div className="min-w-0">
-                <Badge tone="warn">{slot.film.platform}</Badge>
-                <button onClick={()=>slot.film && openDetail(slot.film.id)} className="mt-1 block text-left font-bold leading-snug underline">{slot.film.title}</button>
-                <p className="truncate text-sm text-muted-foreground">{[slot.film.studio, slot.film.director].filter(Boolean).join(" · ")}</p>
-                <a href={slot.film.url ?? openUrl(slot.film.platform, slot.film.title)} target="_blank" rel="noreferrer" className="mt-2 inline-flex min-h-10 items-center gap-1.5 rounded-xl bg-primary px-3 text-sm font-bold text-primary-foreground">
-                  <Play className="size-4 fill-current" /> Buscar
-                </a>
+                <Badge tone="warn">{film.platform}</Badge>
+                <button onClick={()=>openDetail(film.id)} className="mt-1 block text-left underline"><WorkTitle romaji={live?.titleRomaji} english={live?.titleEnglish} fallback={film.title} primaryClassName="font-bold leading-snug" secondaryClassName="truncate text-xs text-muted-foreground"/></button>
+                <p className="truncate text-sm text-muted-foreground">{[film.studio, film.director].filter(Boolean).join(" · ")}</p>
+                <div className="mt-2"><ServiceLink url={film.url??openUrl(film.platform,film.title)} service={film.platform} label={`${film.url?"Abrir en":"Buscar en"} ${film.platform}`} accessibilityLabel={`${film.url?"Abrir":"Buscar"} ${film.title} en ${film.platform}`} compact /></div>
               </div>
-              <CheckBox
-                checked={slot.film.watched}
-                disabled={future}
-                label={`Visto: ${slot.film.title}`}
-                onToggle={() => slot.film && patchFilm(slot.film.id, slot.film.watched ? { watched: false, date: null } : { watched: true, date })}
-              />
-            </article>
-          ) : (
+              <CheckBox checked={film.watched} disabled={future} label={`Visto: ${film.title}`} onToggle={() => patchFilm(film.id, film.watched ? { watched: false, date: null } : { watched: true, date })} />
+            </article>;
+          })() : (
             <p className="flex items-center gap-3 rounded-2xl border border-dashed bg-card p-4 text-sm text-muted-foreground">
               <Clapperboard className="size-5 shrink-0" /> No hay nada en la cola de {FILM_LABEL[slot.type].toLowerCase()}. Agrega una desde Colección.
             </p>

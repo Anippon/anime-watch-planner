@@ -1,0 +1,45 @@
+name: PR24 apksigner diagnostic
+on:
+  push:
+    branches:
+      - replit/update-infrastructure
+    paths:
+      - .github/workflows/verify-android-debug-apksigner-pr24.yml
+      - scripts/android-debug-apk-verification.sh
+      - scripts/test-android-debug-apk-verification.sh
+      - scripts/test-android-debug-apksigner-real.sh
+permissions:
+  contents: read
+concurrency:
+  group: pr24-apksigner-diagnostic
+  cancel-in-progress: false
+jobs:
+  verify-apksigner-output:
+    if: github.ref == 'refs/heads/replit/update-infrastructure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out PR24 sources without a persisted token
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Configure Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+      - name: Configure Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Install pinned Build Tools 37 and Android platform
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          cmdline-tools-version: "15859902"
+          packages: "platforms;android-37.0 build-tools;37.0.0"
+      - name: Run parser regression cases
+        run: bash scripts/test-android-debug-apk-verification.sh
+      - name: Sign a temporary minimal APK and test real Build Tools 37 output
+        run: bash scripts/test-android-debug-apksigner-real.sh

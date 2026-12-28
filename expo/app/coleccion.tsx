@@ -3,7 +3,9 @@ import { FlatList,Pressable,View } from "react-native";
 import { useRouter } from "expo-router";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
-import { Cover } from "@/components/app/parts";
+import { WorkArtworkCover } from "@/components/app/WorkArtworkCover";
+import { WorkTitle } from "@/components/app/WorkTitle";
+import { artworkCandidate, type ArtworkCandidate } from "@/lib/work-media";
 import { useStore } from "@/lib/app-store";
 import { FILM_ORDER,FILM_LABEL,linkedFridays,shortDate } from "@/lib/schedule";
 import type { FilmType } from "@/lib/types";
@@ -26,9 +28,14 @@ export default function Collection(){
     </View>
     <FlatList data={rows} keyExtractor={f=>f.id} contentContainerStyle={{padding:16,gap:8,paddingBottom:24}}
       ListEmptyComponent={<Text className="text-muted-foreground">No hay obras de este tipo en tu colección.</Text>}
-      renderItem={({item:f})=><Pressable className="flex-row gap-item bg-card rounded-card p-item" onPress={()=>router.push({pathname:"/serie/[id]",params:{id:f.id}})}>
-        <Cover src={(f.anilistId?ctx.live[f.anilistId]?.cover:null)??f.cover} title={f.title} className="w-[60px] h-[88px]"/>
-        <View className="flex-1 justify-center gap-inline"><Text className="font-bold">{f.title} ›</Text><Text>{FILM_LABEL[f.type]} · {f.watched?"Visto":"Pendiente"}</Text>{dates.has(f.id)?<Text className="text-primary">Previsto: {shortDate(dates.get(f.id)!)}</Text>:f.date?<Text className="text-muted-foreground">{shortDate(f.date)}</Text>:null}</View>
-      </Pressable>}/>
+      renderItem={({item:f})=>{
+        const live=f.anilistId?ctx.live[f.anilistId]:undefined;
+        const ids={anilistId:f.anilistId??null,malId:f.malId??live?.malId??null};
+        const images=[live?.cover,...(live?.previousCovers??[])].map(url=>artworkCandidate(url,ids)).filter((image):image is ArtworkCandidate=>!!image);
+        return <Pressable className="flex-row gap-item bg-card rounded-card p-item" onPress={()=>router.push({pathname:"/serie/[id]",params:{id:f.id}})}>
+          <WorkArtworkCover ids={ids} candidates={images} fallbackUrl={f.cover} title={f.title} className="w-[60px] h-[88px]"/>
+          <View className="flex-1 justify-center gap-inline"><WorkTitle romaji={live?.titleRomaji} english={live?.titleEnglish} fallback={`${f.title} ›`} primaryClassName="font-bold" secondaryClassName="text-[12px] text-muted-foreground"/><Text>{FILM_LABEL[f.type]} · {f.watched?"Visto":"Pendiente"}</Text>{dates.has(f.id)?<Text className="text-primary">Previsto: {shortDate(dates.get(f.id)!)}</Text>:f.date?<Text className="text-muted-foreground">{shortDate(f.date)}</Text>:null}</View>
+        </Pressable>;
+      }}/>
   </View>;
 }

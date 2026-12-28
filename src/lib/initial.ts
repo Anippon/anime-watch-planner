@@ -1,3 +1,4 @@
+import { normalizeAccountPreferences } from "./account-preferences";
 import { connectFilm } from "./franchise";
 import { SEED_MOVIES, SEED_SERIES } from "@/data/seed";
 
@@ -47,5 +48,6 @@ export function normalizeState(raw: unknown): UserState {
     ratings: r.ratings && typeof r.ratings === "object" && !Array.isArray(r.ratings) ? r.ratings : {},
     notificationSettings: { ...DEFAULT_NOTIFICATION_SETTINGS, ...(r.notificationSettings && typeof r.notificationSettings === "object" ? r.notificationSettings : {}) },
     catchUp: normalizeCatchUp(r.catchUp),
+    personalPreferences: normalizeAccountPreferences(r.personalPreferences),
   };
 }
