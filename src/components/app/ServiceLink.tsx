@@ -58,7 +58,7 @@ export function ServiceLink({
             backgroundColor: brand.color,
           }}
         >
-          {logo ? <img
+          <img
             src={logo}
             alt=""
             className="object-contain"
