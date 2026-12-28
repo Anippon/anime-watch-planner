@@ -225,3 +225,8 @@ export function changePortableArtwork(prefs: AccountPreferences | undefined, ids
   for (const key of keys) artwork[key] = item;
   return { ...prefs, artwork };
 }
+
+// Select the earliest confirmed future airing without mutating cached schedules.
+export function nextConfirmedAiring(schedule: readonly {at:number;episode:number}[] | undefined, now = Date.now()) {
+  return (schedule ?? []).filter(e => Number.isFinite(e.at) && e.at > now / 1000 && Number.isSafeInteger(e.episode) && e.episode > 0).sort((a,b)=>a.at-b.at)[0];
+}

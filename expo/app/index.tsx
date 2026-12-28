@@ -22,7 +22,7 @@ import {
 import type { Film, FilmType } from "@/lib/types";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
-import { artworkCandidate, type ArtworkCandidate } from "@/lib/work-media";
+import { nextConfirmedAiring, artworkCandidate, type ArtworkCandidate } from "@/lib/work-media";
 import { cn } from "@/lib/utils";
 
 type Row =
@@ -228,6 +228,7 @@ export default function HomeScreen() {
     const images = [artLive?.cover,...(artLive?.previousCovers ?? [])].map((url) => artworkCandidate(url,ids)).filter((image): image is ArtworkCandidate => !!image);
     const hype = hypeOf(s, ctx);
     const links = streamLinks(s, live);
+    const airing = nextConfirmedAiring(live?.schedule);
     return (
       <View className="gap-inline rounded-card bg-card p-item">
         <View className="flex-row gap-item">
@@ -247,10 +248,7 @@ export default function HomeScreen() {
                   {info.partName ? ` · ${info.partName} ${info.partEp}/${info.partTotal}` : ""} · {info.estimated ? "previsto" : "confirmado"}
                 </Text>
               )}
-              {live?.schedule?.find((airing) => airing.at > Date.now() / 1000) ? (() => {
-                const airing = live.schedule.find((candidate) => candidate.at > Date.now() / 1000)!;
-                return <AiringCountdown at={airing.at} episode={airing.episode} compact />;
-              })() : null}
+              {s.kind === "simulcast" ? (airing ? <AiringCountdown at={airing.at} episode={airing.episode} compact /> : <Text className="text-[12px] text-muted-foreground">Próxima emisión: horario por confirmar</Text>) : null}
               <Text className="text-[13px] text-muted-foreground">
                 {fmt(hype.value)} seguidores {hype.source}
               </Text>

@@ -30,7 +30,7 @@ import { place } from "@/lib/season";
 import { savedTracks, songRatingIds } from "@/lib/sources";
 import type { Status } from "@/lib/types";
 import { readRating, scoreColor } from "@/lib/ratings";
-import { artworkCandidate, type ArtworkCandidate } from "@/lib/work-media";
+import { nextConfirmedAiring, artworkCandidate, type ArtworkCandidate } from "@/lib/work-media";
 import { officialAnime } from "@/lib/mal-source";
 
 function Fact({ label, value }: { label: string; value: string }) {
@@ -109,7 +109,7 @@ export default function SeriesScreen() {
   const mal = part === 0 ? malOf(s, ctx) : live?.malId ? ctx.mal[live.malId] : undefined;
   const hype = hypeOf(s, ctx);
   const info = episodeFor(s, today, baseLive);
-  const upcoming=live?.schedule.find(e=>e.at>Date.now()/1000);
+  const upcoming=nextConfirmedAiring(live?.schedule);
   // Agent input must never inherit the root ID for a different season.
   const exactAni=s.parts.length?seasonPart?.anilistId:s.anilistId;
   const exactMal=s.parts.length?seasonPart?.malId:s.malId;
@@ -151,7 +151,7 @@ export default function SeriesScreen() {
           <Text className="text-[15px] text-muted-foreground">
             {film ? (film.watched ? "Vista" : "Pendiente") : (total ? `${total} episodios` : "Episodios por confirmar")+" · "+(state.watched[s.id] ?? []).length+" vistos"}
           </Text>
-          {s.kind==="simulcast" && upcoming?<AiringCountdown {...upcoming} header/>:null}
+          {s.kind==="simulcast" ? (upcoming ? <AiringCountdown {...upcoming} header/> : <Text className="text-[12px] text-muted-foreground">Próxima emisión: horario por confirmar</Text>) : null}
         </View>
       </View>
       <View className="flex-row flex-wrap gap-stack">

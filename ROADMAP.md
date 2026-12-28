@@ -748,3 +748,5 @@ Porcentajes sin cambios. Nada validado en Android.
 - [P] GitHub Actions 52227272078: OTA unit tests, bash syntax, TypeScript web y Vitest aprobados en 5bafbc7. No equivale a validación Android.
 - [C] ed36654: compilación manual desde main con URL y certificado público OTA obligatorios; requiere configurar variables y verificar firma Android.
 - [Pend] Cloudflare, certificado definitivo, publicación firmada, prueba OTA real y regresiones visuales.
+
+- [C] Calendario y ficha Android: seleccionar emisión futura confirmada más próxima, mostrar horario por confirmar si falta. Validación Android pendiente.
