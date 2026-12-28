@@ -7,7 +7,7 @@ export type AgentConfig = {version:1;checkedAt:string;models:AgentModel[];provid
 export type AgentWork = {title:string;adaptation:string;ids:{mal?:number;anilist?:number};evidence:{source:string;text:string}[];synopsis?:string};
 export type AgentTask = "audit"|"translate"|"question";
 export type AgentProposal = {status:"proposal";reply:string;uncertainty:string;evidenceIndices:number[];model:{provider:string;id:string};remaining:number;checkedAt:string;sourceStatus:string;evidenceLabels:string[]};
-export type SavedProposal = {proposal:AgentProposal;task:AgentTask;sourceLabels:string[];adaptation:string};
+export type SavedProposal = {proposal:AgentProposal;task:AgentTask;sourceLabels:string[];adaptation:string;question?:string;unsynced?:boolean;receipt?:{id:string;value:unknown;signature:string}};
 const object=(v:unknown):v is Record<string,unknown>=>typeof v==="object"&&v!==null&&!Array.isArray(v);
 const string=(v:unknown,max:number):v is string=>typeof v==="string"&&v.length<=max;
 const nonempty=(v:unknown,max:number):v is string=>string(v,max)&&v.trim().length>0;

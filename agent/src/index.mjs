@@ -1,9 +1,12 @@
+import {accountIdentity,accountStorage,accountOperation,proposalKey,validProposalKey,signedProposal,validateReceipt} from "./account.mjs";
 import { VERSION, DIRECT, buildCatalog, chooseModels, validateInput, parseProposal, quotaNextForProvider, quotaPolicy, validQuotaPolicy, providerEndpoint, requestBody } from './core.mjs';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
 const error=(code,status)=>json({error:code},status);
 async function authorized(req,env) {
+  return matchingCode(req.headers.get('Authorization')||'',env);
+}
+async function matchingCode(provided,env) {
   const expected=env.AGENT_ACCESS_TOKEN;
-  const provided=req.headers.get('Authorization')||'';
   if(typeof expected!=='string'||expected.length<32||provided.length>300||!provided.startsWith('Bearer '))return false;
   const encoder=new TextEncoder();
   const [a,b]=await Promise.all([crypto.subtle.digest('SHA-256',encoder.encode(provided.slice(7))),crypto.subtle.digest('SHA-256',encoder.encode(expected))]);
@@ -117,6 +120,11 @@ export class AgentQuota {
   constructor(ctx,env){this.ctx=ctx;this.env=env;}
   async fetch(req){
     if(req.method!=='POST')return error('METHOD',405);
+    const path=new URL(req.url).pathname;
+    if(path.startsWith('/account/')){
+      try{return json(accountOperation(this.ctx.storage,path.slice(9),await readBounded(req,32000)));}
+      catch{return error('INVALID_ACCOUNT_OPERATION',400);}
+    }
     let reservation;try{reservation=await readBounded(req,4000);}catch{return error('INVALID_QUOTA',400);}
     const {policy,provider}=reservation??{};
     if(!validQuotaPolicy(policy)||!policy.byProvider.some(p=>p.provider===provider))return error('INVALID_QUOTA',400);
@@ -134,8 +142,42 @@ export class AgentQuota {
 // Dependency injection makes tests deterministic and never calls real APIs with secrets.
 export function createHandler(fetcher=(url,init)=>globalThis.fetch(url,init)) {
   return async (req,env)=>{
-    const path=new URL(req.url).pathname;
-    if(!await authorized(req,env))return error('UNAUTHORIZED',401);
+    const url=new URL(req.url),path=url.pathname;
+    let identity;
+    if(req.headers.get('X-Agent-Auth')==='account'){
+      identity=await accountIdentity(req,env,fetcher);
+      if(identity.code)return error(identity.code,identity.status);
+      try{
+        if(path==='/v1/account'&&req.method==='GET')return json(await accountStorage(env,identity,'status'));
+        if(path==='/v1/account/link'&&req.method==='POST'){
+          let code;try{({code}=await readBounded(req,1000));}catch{return error('INVALID_INPUT',400);}
+          if(typeof code!=='string'||!await matchingCode('Bearer '+code,env))return error('UNAUTHORIZED',401);
+          return json(await accountStorage(env,identity,'link'));
+        }
+        if(path==='/v1/account/unlink'&&req.method==='POST')return json(await accountStorage(env,identity,'unlink'));
+        if(path==='/v1/account/proposal'){
+          const key=url.searchParams.get('key');
+          if(!validProposalKey(key))return error('INVALID_INPUT',400);
+          if(req.method==='GET')return json(await accountStorage(env,identity,'latest',{key}));
+          if(req.method==='DELETE')return json(await accountStorage(env,identity,'delete',{key}));
+          if(req.method==='POST'){
+            let receipt;try{receipt=await readBounded(req,32000);}catch{return error('INVALID_INPUT',400);}
+            if(!await validateReceipt(env,identity.userId,key,receipt))return error('INVALID_INPUT',400);
+            return json(await accountStorage(env,identity,'put',{key,id:receipt.id,value:receipt.value}));
+          }
+          return error('METHOD',405);
+        }
+        if(path==='/v1/account/history'&&req.method==='GET'){
+          const key=url.searchParams.get('key'),before=Number(url.searchParams.get('before')??Number.MAX_SAFE_INTEGER);
+          if(!validProposalKey(key)||!Number.isSafeInteger(before)||before<1)return error('INVALID_INPUT',400);
+          return json(await accountStorage(env,identity,'history',{key,before}));
+        }
+        if(!(await accountStorage(env,identity,'status')).linked)return error('ACCOUNT_NOT_LINKED',403);
+      }catch{return error('ACCOUNT_NOT_READY',503);}
+    }else{
+      if(path==='/v1/account'||path.startsWith('/v1/account/'))return error('ACCOUNT_AUTH_REQUIRED',401);
+      if(!await authorized(req,env))return error('UNAUTHORIZED',401);
+    }
     const modern=req.headers.get('X-Agent-Quota-Protocol')==='2';
     if(path==='/v1/config'&&req.method==='GET'){
       const {routerOrigin:_internal,...cat}=await catalogue(env,fetcher);
@@ -167,7 +209,22 @@ export function createHandler(fetcher=(url,init)=>globalThis.fetch(url,init)) {
         return error('FREE_QUOTA_REACHED',429);
       }
       attempts++;
-      try{const result=await invoke(model,input,env,fetcher,routerOrigin);return json({...result,model:{provider:model.provider,id:model.id},remaining:count.remaining,sourceStatus:external.status,evidenceLabels:result.evidenceIndices.map(i=>input.evidence[i].source),checkedAt:new Date().toISOString()});}catch{/* no provider content or secrets in logs; try the next strictly allowed model */}
+      try{
+        const result=await invoke(model,input,env,fetcher,routerOrigin);
+        const proposal={...result,model:{provider:model.provider,id:model.id},remaining:count.remaining,sourceStatus:external.status,evidenceLabels:result.evidenceIndices.map(i=>input.evidence[i].source),checkedAt:new Date().toISOString()};
+        // Persist once; storage failure must never trigger another paid/quota-consuming inference.
+        if(identity){
+          const key=proposalKey(input.ids,input.adaptation);
+          if(key){
+            let persisted=false,receipt;
+            const id=crypto.randomUUID(),value={proposal,task:input.task,sourceLabels:proposal.evidenceLabels,adaptation:input.adaptation,question:input.text};
+            try{persisted=(await accountStorage(env,identity,'put',{key,id,value})).persisted===true;}catch{/* report explicitly, do not retry a model */}
+            if(!persisted)try{receipt=await signedProposal(env,identity.userId,key,id,value);}catch{/* no unsigned imports */}
+            return json({...proposal,persisted,...(receipt?{receipt}:{})});
+          }
+        }
+        return json(proposal);
+      }catch{/* no provider content or secrets in logs; try the next strictly allowed model */}
     }
     return attempts?error('PROVIDERS_UNAVAILABLE',503):error('FREE_QUOTA_REACHED',429);
   };

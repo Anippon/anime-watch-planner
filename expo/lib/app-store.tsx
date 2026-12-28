@@ -1,3 +1,4 @@
+import { normalizeAccountPreferences, DEFAULT_PORTABLE_TRANSLATION } from "./account-preferences";
 import { autoConnect } from "./franchise";
 import { connectFilm } from "./franchise";
 import { seasons } from "./artwork";
@@ -6,7 +7,7 @@ import { readDisk, writePublicDisk } from "./disk";
 import { fetchTracks } from "./sources";
 import { getNetworkMode, networkReady, subscribeNetworkMode } from "./network-policy";
 import { queueLibraryTranslations, startBackgroundDownload } from "./background-download";
-import { idleTranslationQueue, resumeTranslationQueue } from "./translate";
+import { idleTranslationQueue, resumeTranslationQueue, setTranslationSettings, translationSettings } from "./translate";
 import { LAST_KEY_POINTER, registerBackgroundSync } from "./background-sync";
 import { enableMalOfficial } from "./mal-transport";
 import { deviceOffline, subscribeConnectivity, useConnectivity } from "./connectivity";
@@ -74,6 +75,7 @@ function normalize(raw: unknown): UserState {
     ratings: r.ratings ?? {},
     notificationSettings: { ...DEFAULT_NOTIFICATION_SETTINGS, ...(r.notificationSettings ?? {}) },
     catchUp: normalizeCatchUp(r.catchUp),
+    personalPreferences: normalizeAccountPreferences(r.personalPreferences),
   };
 }
 async function readJson<T>(key: string, fallback: T): Promise<T> {
@@ -135,6 +137,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState(false);
   const [diskError, setDiskError] = useState(false);
   const [owner, setOwner] = useState("");
+  const prefs = state?.personalPreferences?.translation;
+  useEffect(() => {
+    if (!mode || owner !== storageKey || !state) return;
+    const next = { ...DEFAULT_PORTABLE_TRANSLATION, ...prefs };
+    void setTranslationSettings(next).then(() => {
+      if (!next.auto || next.queuePaused) return idleTranslationQueue();
+      return resumeTranslationQueue();
+    }).catch(() => undefined);
+  }, [mode, owner, storageKey, !!state, prefs?.auto, prefs?.fallback, prefs?.queuePaused]);
   const persist = useCallback((doc: Snapshot) => {
     const tag = generation.current;
     const raw = JSON.stringify(account ? doc : doc.local);
@@ -173,7 +184,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       } else {
         const merged = reconcile(current.base, current.local, remote);
         if (JSON.stringify(remote) !== JSON.stringify(merged)) {
-          await saveState({ state: JSON.parse(JSON.stringify(merged)) as Record<string,unknown> });
+          await saveState({ state: { ...JSON.parse(JSON.stringify(merged)), __expectedOwner: account } as Record<string,unknown> });
         }
         if (tag !== generation.current) return;
         const latest = record.current;
@@ -249,7 +260,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ? backup ?? snapshot(normalize((await getState()).state))
           : snapshot(normalize((await readJson<unknown>(K.local,null)) ?? (await getStarter()).state));
         if (tag !== generation.current) return;
-        const doc = { ...loaded, local:normalize(loaded.local), base:normalize(loaded.base) };
+        let doc = { ...loaded, local:normalize(loaded.local), base:normalize(loaded.base) };
+        // Migrate the previous device preference only when its owner pointer
+        // proves that the same profile was last in use. Never import from a
+        // different account or apply guest state to a signed-in account.
+        const lastKey = await AsyncStorage.getItem(LAST_KEY_POINTER).catch(() => null);
+        if(lastKey===storageKey && !doc.local.personalPreferences?.translation && (!account || backup)){
+          const prior = await translationSettings();
+          doc = { ...doc, local: { ...doc.local, personalPreferences: { ...doc.local.personalPreferences, translation: prior } }, pending: !!account || doc.pending };
+        }
+        if (tag !== generation.current) return;
         setLive(cached.data);
         setMal(malCache);
         liveRef.current=cached.data;
@@ -260,7 +280,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         void AsyncStorage.setItem(LAST_KEY_POINTER, storageKey).catch(() => undefined);
         void registerBackgroundSync();
         // Traducción de la biblioteca: funciona sin red con los textos ya guardados y reanuda lo pendiente de la sesión anterior.
-        void queueLibraryTranslations(doc.local, cached.data).catch(() => undefined);
+        void setTranslationSettings({ ...DEFAULT_PORTABLE_TRANSLATION, ...doc.local.personalPreferences?.translation }).then(() => {
+          if (tag === generation.current) return queueLibraryTranslations(doc.local, cached.data);
+        }).catch(() => undefined);
         // La base histórica y las imágenes conocidas se preparan después de mostrar el calendario.
         // Nunca bloquea el primer render ni reemplaza datos guardados si la red falla.
         if (mode === "account"){lastBackground=Date.now();void startBackgroundDownload(doc.local,cached.data);}

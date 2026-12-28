@@ -1,4 +1,5 @@
-import type { UserState } from "./types";
+import { mergeAccountPreferences } from "./account-preferences";
+import type { UserState, RatingValue } from "./types";
 
 export interface Snapshot { base: UserState; local: UserState; pending: boolean }
 const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -6,8 +7,10 @@ const equal = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b
 // Solo aplicar las claves editadas en este dispositivo desde el último guardado confirmado.
 function fields<T extends object>(old: T, local: T, remote: T): T {
   const out = { ...remote };
-  for (const k of Object.keys(local) as (keyof T)[]) {
-    if (!equal(local[k], old[k])) out[k] = local[k];
+  for (const k of new Set([...Object.keys(old), ...Object.keys(local)]) as Set<keyof T>) {
+    if (!equal(local[k], old[k])) {
+      if (local[k] === undefined) delete out[k]; else out[k] = local[k];
+    }
   }
   return out;
 }
@@ -27,6 +30,16 @@ function items<T extends { id: string }>(base: T[], local: T[], remote: T[]): T[
   return merged;
 }
 
+function mergeRatings(base: UserState["ratings"], local: UserState["ratings"], remote: UserState["ratings"]): Record<string, RatingValue> {
+  const out = { ...remote };
+  for (const key of new Set([...Object.keys(base ?? {}), ...Object.keys(local ?? {})])) {
+    const before=base?.[key], after=local?.[key], other=remote?.[key];
+    if (equal(before,after)) continue;
+    if (!after) { delete out[key]; continue; }
+    out[key] = before && other ? { ...fields(before,after,other), categories: fields(before.categories??{},after.categories??{},other.categories??{}) } : after;
+  }
+  return out;
+}
 export function reconcile(base: UserState, local: UserState, remote: UserState): UserState {
   const watched = { ...remote.watched };
   for (const id of new Set([...Object.keys(base.watched), ...Object.keys(local.watched)])) {
@@ -43,9 +56,10 @@ export function reconcile(base: UserState, local: UserState, remote: UserState):
     films: items(base.films, local.films, remote.films),
     settings: fields(base.settings, local.settings, remote.settings),
     lastSeasonCheck: local.lastSeasonCheck === base.lastSeasonCheck ? remote.lastSeasonCheck : local.lastSeasonCheck,
-    ratings: equal(local.ratings, base.ratings) ? remote.ratings : { ...(remote.ratings ?? {}), ...(local.ratings ?? {}) },
-    notificationSettings: equal(local.notificationSettings, base.notificationSettings) ? remote.notificationSettings : local.notificationSettings,
+    ratings: mergeRatings(base.ratings,local.ratings,remote.ratings),
+    notificationSettings: base.notificationSettings && local.notificationSettings && remote.notificationSettings ? fields(base.notificationSettings,local.notificationSettings,remote.notificationSettings) : equal(local.notificationSettings, base.notificationSettings) ? remote.notificationSettings : local.notificationSettings,
     // El plan temporal es un solo documento: gana el del teléfono solo si se cambió aquí.
+    personalPreferences: mergeAccountPreferences(base.personalPreferences, local.personalPreferences, remote.personalPreferences),
     catchUp: equal(local.catchUp ?? null, base.catchUp ?? null) ? remote.catchUp ?? null : local.catchUp ?? null,
   };
 }
