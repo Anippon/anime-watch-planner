@@ -1,0 +1,61 @@
+appId: app.animewatchplanner.rmzg3s
+name: Guest critical navigation and restart
+---
+- launchApp:
+    clearState: true
+- extendedWaitUntil:
+    visible: "Seguir sin cuenta"
+    timeout: 30000
+- assertVisible: "Iniciar sesión"
+- takeScreenshot: 01-welcome
+- tapOn:
+    text: "Seguir sin cuenta"
+    retryTapIfNoChange: false
+- extendedWaitUntil:
+    visible: "Tu semana de anime"
+    timeout: 15000
+- takeScreenshot: 02-calendar
+- tapOn:
+    text: "Banca"
+    retryTapIfNoChange: false
+- assertVisible: "Explorar catálogo"
+- takeScreenshot: 03-banca
+- tapOn:
+    text: "Pendientes"
+    retryTapIfNoChange: false
+- assertVisible: "Ponerme al día"
+- tapOn:
+    text: "Colección"
+    retryTapIfNoChange: false
+- assertVisible: "Películas, OVA, ONA y especiales"
+- tapOn:
+    text: "Catálogo"
+    retryTapIfNoChange: false
+- assertVisible: "Por personajes"
+- takeScreenshot: 04-catalog
+- tapOn:
+    text: "Por personajes"
+    retryTapIfNoChange: false
+- assertVisible: "Buscar anime por personajes"
+- tapOn:
+    text: "Por título"
+    retryTapIfNoChange: false
+- assertVisible: "Buscar anime por título"
+- tapOn:
+    text: "Ajustes"
+    retryTapIfNoChange: false
+- assertVisible: "Sin cuenta"
+- assertVisible: "Cupo por día"
+- takeScreenshot: 05-settings
+- tapOn:
+    text: "Calendario"
+    retryTapIfNoChange: false
+- assertVisible: "Tu semana de anime"
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: "Tu semana de anime"
+    timeout: 15000
+- assertNotVisible: "Seguir sin cuenta"
+- takeScreenshot: 06-restart
