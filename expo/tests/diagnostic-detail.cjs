@@ -26,6 +26,8 @@ Module._load=function(id,parent,...rest){
  const series={id:'s1',title:'Exact Anime',kind:'simulcast',premiere:'2020-01-01',malId:null,anilistId:null,cover:null,days:[0],status:'plan',streamUrl:'https://stream.test/private?token=secret',platform:'Otra',custom:false};
  const film={id:'f1',title:'Exact Movie',type:'anime',malId:101,anilistId:null,releaseDate:'2021-01-01',cover:null,watched:true};
  const t=targetFor(series);
+ assert.equal(targetFor({...series,continuing:false}).year,2020);
+ assert.equal(targetFor({...series,continuing:true}).year,undefined);
  assert.equal(safeMatch(t,[w()]).malId,42);
  assert.equal(safeMatch(t,[w({year:2021})]),undefined);
  assert.equal(safeMatch(t,[w({format:'MOVIE'})]),undefined);
