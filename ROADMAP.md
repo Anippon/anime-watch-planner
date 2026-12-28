@@ -741,3 +741,5 @@ Porcentajes sin cambios. Nada validado en Android.
 - Primera ejecución real #52206128493: 71/71 Vitest, 1/1 fixture; TypeScript web bloqueó con 15 diagnósticos TS4111/TS2375 en cuenta/sincronización (PR28 informado con ubicaciones). Android quedó omitido. Se permite que las pruebas diagnósticas independientes continúen tras un fallo sin que este cambie a éxito; release sigue bloqueado ante fallo/omisión. No se modifica el código concurrente.
 
 - Run 52206392870: también 51/51 Node y 79/79 Expo Bun, TypeScript Expo y exportación web aprobados. Playwright ejecutó el recorrido hasta volver de Ajustes al calendario, donde detectó texto duplicado en rutas montadas; selector ajustado para exigir pestaña Calendario seleccionada y barra de progreso accesible. Evidencias en artefacto qa-web. Android diagnóstico en curso; no duplicar compilación por ajuste solo web.
+
+- Run 52206753260: traza y captura recuperadas: cero excepciones JavaScript, cuatro etapas de UI completadas, URL raíz al regresar; selector de estado selected no coincidía. Ajuste a URL real + marcador visible y recarga. Falta confirmar suite completa; no repetir Gradle por selector web.
