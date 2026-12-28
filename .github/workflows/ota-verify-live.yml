@@ -56,7 +56,7 @@ jobs:
             await Promise.all(all.slice(i, i + 8).map(async asset => {
               if (!asset.url.startsWith(prefix)) throw new Error("Unexpected asset URL");
               const response = await fetch(asset.url, { redirect: "error" });
-              if (!response.ok) throw new Error("Asset response " + response.status);
+              if (!response.ok) throw new Error("Asset response " + response.status + " for " + asset.url);
               if (createHash("sha256").update(Buffer.from(await response.arrayBuffer())).digest("base64url") !== asset.hash) throw new Error("Asset integrity failure");
             }));
           }
