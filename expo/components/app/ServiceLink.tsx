@@ -1,5 +1,7 @@
-import { Linking, Pressable, Text, Image, type ImageSourcePropType } from "react-native";
+import { Linking, Pressable, Text, Image, View, type ImageSourcePropType } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
+import { SymbolView } from "expo-symbols";
+import { symbolProps } from "@/lib/symbols";
 import { serviceBrand } from "@/lib/service-brand";
 
 const serviceLogos: Record<string, ImageSourcePropType> = {
@@ -57,7 +59,7 @@ export function ServiceLink({
       })}
     >
       <LinearGradient
-        colors={[brand.bg, "#191820"]}
+        colors={[brand.color, brand.bg]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{
@@ -71,13 +73,30 @@ export function ServiceLink({
         }}
       >
         {logo ? (
-          <Image
-            source={logo}
-            accessibilityElementsHidden
-            importantForAccessibility="no"
-            resizeMode="contain"
-            style={{ width: compact ? 16 : 18, height: compact ? 16 : 18, tintColor: monochrome.has(brand.logo ?? "") ? "#FFFFFF" : undefined }}
-          />
+          <View
+            accessible={false}
+            style={{
+              width: compact ? 30 : 34,
+              height: compact ? 30 : 34,
+              borderRadius: 9,
+              backgroundColor: brand.color,
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
+          >
+            <Image
+              source={logo}
+              accessibilityElementsHidden
+              importantForAccessibility="no"
+              resizeMode="contain"
+              style={{
+                width: compact ? 18 : 20,
+                height: compact ? 18 : 20,
+                tintColor: monochrome.has(brand.logo ?? "") ? "#FFFFFF" : undefined,
+              }}
+            />
+          </View>
         ) : null}
         <Text
           numberOfLines={1}
@@ -91,6 +110,7 @@ export function ServiceLink({
         >
           {label}
         </Text>
+        <SymbolView {...symbolProps("link", { android: "open_in_new" })} size={compact ? 15 : 17} tintColor="#FFFFFF" />
       </LinearGradient>
     </Pressable>
   );
