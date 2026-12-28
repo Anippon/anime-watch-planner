@@ -50,6 +50,14 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      if (new URL(request.url).pathname === "/api/public/agent-identity") {
+        const { agentIdentityResponse } = await import("./lib/agent-identity.server");
+        const { authenticateApiRequest, ApiAuthError } = await import("./lib/api-auth.server");
+        return agentIdentityResponse(request, async (req) => {
+          try { return await authenticateApiRequest(req, false); }
+          catch (error) { if (error instanceof ApiAuthError) return { userId: null }; throw error; }
+        });
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return await normalizeCatastrophicSsrResponse(response);

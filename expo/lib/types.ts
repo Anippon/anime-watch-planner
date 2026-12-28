@@ -1,3 +1,4 @@
+import type { AccountPreferences } from "./account-preferences";
 // Copia de src/lib/types.ts: edita ese archivo y vuelve a copiarlo aquí.
 export type Block = "dia" | "manana" | "tarde" | "noche";
 export type Status = "plan" | "banca" | "descartado";
@@ -185,6 +186,7 @@ export interface UserState {
   notificationSettings?: NotificationSettings;
   /** Plan temporal de puesta al día; null cuando no hay ninguno activo. */
   catchUp?: CatchUpPlan | null;
+  personalPreferences?: AccountPreferences;
 }
 
 export interface LiveInfo {
@@ -233,3 +235,4 @@ export interface MalInfo {
 }
 
 export const DEFAULT_SETTINGS: Settings = { weekdayTotal: 4, finishedPerDay: 1, weekendPerBlock: 4, liveActionPerDay: 1 };
+
