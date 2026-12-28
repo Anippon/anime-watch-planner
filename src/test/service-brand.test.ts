@@ -4,7 +4,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { ServiceLink } from "@/components/app/ServiceLink";
 import { logoAppearance, serviceBrand, serviceGradient, SERVICE_LINK_RADIUS, SERVICE_LOGO_APPEARANCE } from "@/lib/service-brand";
-import * as phone from "../../expo/lib/service-brand";
 
 const cases = [
   ["Crunchyroll", "crunchyroll.com", "crunchyroll"],
@@ -37,15 +36,14 @@ function contrastWhite(hex: string) {
 describe("service branding across Android and web", () => {
   it("maps every supported provider to its own local PNG with the same appearance", () => {
     expect(Object.keys(SERVICE_LOGO_APPEARANCE)).toHaveLength(18);
-    expect(phone.SERVICE_LOGO_APPEARANCE).toEqual(SERVICE_LOGO_APPEARANCE);
+    // Expo dependencies are installed separately; exact source parity makes the same tested metadata available natively.
+    expect(readFileSync("expo/lib/service-brand.ts", "utf8")).toBe(readFileSync("src/lib/service-brand.ts", "utf8"));
     for (const [label, domain, id] of cases) {
       const url = "https://" + domain + "/";
       expect(serviceBrand(label, url).logo).toBe(id);
       expect(serviceBrand(undefined, url).logo).toBe(id);
-      expect(phone.serviceBrand(label, url)).toEqual(serviceBrand(label, url));
-      expect(phone.serviceBrand(undefined, url).logo).toBe(id);
       expect(logoAppearance(id)).toBeDefined();
-      const bytes = readFileSync(new URL(`../../expo/assets/service-logos/${id}.png`, import.meta.url));
+      const bytes = readFileSync(`expo/assets/service-logos/${id}.png`);
       expect(bytes.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
       expect(bytes.readUInt32BE(16)).toBe(64);
       expect(bytes.readUInt32BE(20)).toBe(64);
@@ -64,8 +62,7 @@ describe("service branding across Android and web", () => {
   });
   it("uses rounded corners on both native layers and on the actual web link", () => {
     expect(SERVICE_LINK_RADIUS).toBe(14);
-    expect(phone.SERVICE_LINK_RADIUS).toBe(SERVICE_LINK_RADIUS);
-    const source = readFileSync(new URL("../../expo/components/app/ServiceLink.tsx", import.meta.url), "utf8");
+    const source = readFileSync("expo/components/app/ServiceLink.tsx", "utf8");
     expect(source.match(/borderRadius: SERVICE_LINK_RADIUS/g)).toHaveLength(2);
     expect(source).toContain("tintColor: appearance.tint");
     for (const [, , id] of cases) expect(source).toContain(`service-logos/${id}.png`);
