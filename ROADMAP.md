@@ -752,3 +752,9 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] Calendario y ficha Android: seleccionar emisión futura confirmada más próxima, mostrar horario por confirmar si falta. Validación Android pendiente.
 
 - **Regla visual obligatoria del usuario (2026-12-28):** [Diseño aprobado](docs/diseno-aprobado.md). Solo logos oficiales verificados en toda la app; prohibidos sustitutos y rediseños improvisados. Validación visual pendiente.
+
+
+### 2026-12-28 — Corrección de botones y logos oficiales
+- [C] Android y web: botones de plataforma anchos con forma cápsula, degradado por marca, logo oficial sin recolorear dentro de un contenedor compacto y enlace externo.
+- [C] Eliminados los reemplazos con iniciales/abreviaturas de logos que no están disponibles como recurso oficial; esos servicios quedan como enlaces de texto.
+- [R] Publicado directamente en `main` para que Lovable use la misma fuente visual.
