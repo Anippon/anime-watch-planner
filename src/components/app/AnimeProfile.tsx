@@ -11,8 +11,7 @@ const Row=({children}:Child)=><div className="flex flex-wrap items-center gap-2"
 const Title=({children}:Child)=><p className="text-sm font-bold">{children}</p>;
 const Label=({children}:Child)=><p className="text-xs font-medium text-muted-foreground">{children}</p>;
 const Copy=({children}:Child)=><p className="whitespace-pre-line text-sm leading-relaxed">{children}</p>;
-// Rectangular action buttons: keep a clear button shape instead of pill-shaped controls.
-const Pill=({label,tap,active}:Action)=><button type="button" aria-pressed={!!active} onClick={tap} className={"rounded-md px-3 py-2 text-xs font-semibold "+(active?"bg-primary text-primary-foreground":"bg-secondary text-secondary-foreground")}>{label}</button>;
+const Pill=({label,tap,active}:Action)=><button type="button" aria-pressed={!!active} onClick={tap} className={"rounded-full px-3 py-2 text-xs font-semibold "+(active?"bg-primary text-primary-foreground":"bg-secondary text-secondary-foreground")}>{label}</button>;
 const Link=({label,url}:{label:string;url:string})=>/^https?:\/\//i.test(url)?<a href={url} target="_blank" rel="noopener noreferrer" className="text-sm font-semibold text-primary underline">{label} ↗</a>:null;
 const Portrait=({label,src}:{label:string;src?:string|undefined})=>src?<img className="aspect-[4/5] w-full rounded-xl object-cover object-top" loading="lazy" alt={label} src={src}/>:<Copy>Sin foto</Copy>;
 type Media = Awaited<ReturnType<typeof profile>>;
