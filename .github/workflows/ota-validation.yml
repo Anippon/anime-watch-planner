@@ -8,6 +8,7 @@ on:
       - 'src/**'
       - 'expo/**'
       - '.github/workflows/ota-validation.yml'
+      - '.github/workflows/ota-publish.yml'
   workflow_dispatch:
 permissions:
   contents: read
