@@ -750,3 +750,5 @@ Porcentajes sin cambios. Nada validado en Android.
 - [Pend] Cloudflare, certificado definitivo, publicación firmada, prueba OTA real y regresiones visuales.
 
 - [C] Calendario y ficha Android: seleccionar emisión futura confirmada más próxima, mostrar horario por confirmar si falta. Validación Android pendiente.
+
+- **Regla visual obligatoria del usuario (2026-12-28):** [Diseño aprobado](docs/diseno-aprobado.md). Solo logos oficiales verificados en toda la app; prohibidos sustitutos y rediseños improvisados. Validación visual pendiente.
