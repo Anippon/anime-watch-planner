@@ -112,24 +112,21 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
-# OTA is opt-in and all-or-nothing: an HTTPS server plus the PUBLIC signing certificate.
-# The private key never reaches this script; a file that carries one is rejected.
-ota_mode=0
-if [[ -n "${AWP_OTA_URL:-}" || -n "${AWP_OTA_CERTIFICATE:-}" ]]; then
-  if [[ ! "${AWP_OTA_URL:-}" =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/-]*)?$ ]]; then
-    echo "ERROR [ota-config]: AWP_OTA_URL must be an https URL without query, credentials or spaces." >&2
-    exit 2
-  fi
-  ota_cert="${AWP_OTA_CERTIFICATE:-}"
-  if [[ "$ota_cert" != /* || -L "$ota_cert" || ! -f "$ota_cert" ]]; then
-    echo "ERROR [ota-config]: AWP_OTA_CERTIFICATE must be the absolute path of an existing regular file." >&2
-    exit 2
-  fi
-  if grep -q 'PRIVATE KEY' "$ota_cert" || ! grep -q -- '-----BEGIN CERTIFICATE-----' "$ota_cert"; then
-    echo "ERROR [ota-config]: AWP_OTA_CERTIFICATE must be a PEM public certificate and must not contain a private key." >&2
-    exit 2
-  fi
-  ota_mode=1
+# OTA is enabled by default for every native build, using the public certificate in expo/.
+ota_mode=1
+ota_url="${AWP_OTA_URL:-https://awp-ota.mgs-metal-gear-solid.workers.dev}"
+ota_cert="${AWP_OTA_CERTIFICATE:-$expo_dir/ota-codesign-cert.pem}"
+if [[ ! "$ota_url" =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/-]*)?$ ]]; then
+  echo "ERROR [ota-config]: AWP_OTA_URL must be an https URL without query, credentials or spaces." >&2
+  exit 2
+fi
+if [[ "$ota_cert" != /* || -L "$ota_cert" || ! -f "$ota_cert" ]]; then
+  echo "ERROR [ota-config]: AWP_OTA_CERTIFICATE must be the absolute path of an existing regular file." >&2
+  exit 2
+fi
+if grep -q 'PRIVATE KEY' "$ota_cert" || ! grep -q -- '-----BEGIN CERTIFICATE-----' "$ota_cert"; then
+  echo "ERROR [ota-config]: AWP_OTA_CERTIFICATE must be a PEM public certificate and must not contain a private key." >&2
+  exit 2
 fi
 if [[ -n "${AWP_VERSION_CODE:-}" && ! "$AWP_VERSION_CODE" =~ ^[1-9][0-9]{0,8}$ ]]; then
   echo "ERROR [version-config]: AWP_VERSION_CODE must be a positive integer." >&2
@@ -160,10 +157,8 @@ if [[ "$lovable_mode" == "1" ]]; then
     safe_env+=("$name=${!name}")
   done
 fi
-# app.config.js reads these; without them the APK is built with OTA off and the default version.
-if [[ "$ota_mode" == "1" ]]; then
-  safe_env+=("AWP_OTA_URL=$AWP_OTA_URL" "AWP_OTA_CERTIFICATE=$AWP_OTA_CERTIFICATE")
-fi
+# app.config.js embeds OTA in every native build using the validated public endpoint and certificate.
+safe_env+=("AWP_OTA_URL=$ota_url" "AWP_OTA_CERTIFICATE=$ota_cert")
 for name in AWP_VERSION_CODE AWP_VERSION_NAME; do
   if [[ -n "${!name:-}" ]]; then
     safe_env+=("$name=${!name}")
