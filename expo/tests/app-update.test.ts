@@ -98,18 +98,32 @@ test("sin clave no consulta nada; sin red o sin publicación no afirma nada", as
   expect((await checkForUpdate({ publicKey, installed, request: answer("", 404) })).kind).toBe("unpublished");
 });
 
-test("OTA desactivada sin configuración y nunca sin firma", () => {
-  const saved = { url: process.env.AWP_OTA_URL, cert: process.env.AWP_OTA_CERTIFICATE };
-  delete process.env.AWP_OTA_URL; delete process.env.AWP_OTA_CERTIFICATE;
+test("OTA habilitada por defecto, firma obligatoria y versión Android consistente", () => {
+  const names = ["AWP_OTA_URL", "AWP_OTA_CERTIFICATE", "AWP_VERSION_CODE", "AWP_VERSION_NAME"] as const;
+  const saved = Object.fromEntries(names.map(name => [name, process.env[name]]));
+  for (const name of names) delete process.env[name];
   try {
-    const config = appConfig({ config: { version: "1.0.0", android: { package: PACKAGE } } });
-    expect(config.updates).toEqual({ enabled: false });
+    const base = { version: "1.0.1", android: { package: PACKAGE, versionCode: 2 } };
+    const config = appConfig({ config: base });
+    expect(config.updates).toMatchObject({
+      enabled: true,
+      url: "https://awp-ota.mgs-metal-gear-solid.workers.dev",
+      checkAutomatically: "ON_LOAD",
+      fallbackToCacheTimeout: 0,
+      codeSigningCertificate: "ota-codesign-cert.pem",
+      codeSigningMetadata: { keyid: "main", alg: "rsa-v1_5-sha256" },
+    });
     expect(config.runtimeVersion).toEqual({ policy: "fingerprint" });
-    expect(config.android.versionCode).toBe(1);
-    process.env.AWP_OTA_URL = "https://updates.example.invalid/manifest";
-    expect(() => appConfig({ config: {} })).toThrow();
+    expect(config.android.versionCode).toBe(2);
+    process.env.AWP_OTA_URL = "http://updates.example.invalid";
+    expect(() => appConfig({ config: base })).toThrow();
+    delete process.env.AWP_OTA_URL;
+    process.env.AWP_OTA_CERTIFICATE = "/not/a/valid/ota-certificate.pem";
+    expect(() => appConfig({ config: base })).toThrow();
   } finally {
-    if (saved.url) process.env.AWP_OTA_URL = saved.url; else delete process.env.AWP_OTA_URL;
-    if (saved.cert) process.env.AWP_OTA_CERTIFICATE = saved.cert;
+    for (const name of names) {
+      if (saved[name] === undefined) delete process.env[name];
+      else process.env[name] = saved[name];
+    }
   }
 });
