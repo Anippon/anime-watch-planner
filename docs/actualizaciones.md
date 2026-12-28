@@ -154,3 +154,10 @@ La infraestructura quedó configurada en GitHub:
 El Worker de arranque se publica mediante Actions y expone el endpoint configurado en `AWP_OTA_URL`. El despliegue de arranque no contiene actualizaciones ni activa OTA en instalaciones existentes. `app.config.js` solo habilita `expo-updates` cuando `AWP_OTA_URL` y `AWP_OTA_CERTIFICATE_PEM` se incluyen en una compilación nativa. Por instrucción del usuario no se genera APK base. La app actualmente instalada, compilada con OTA desactivada, no puede recibir bundles OTA.
 
 Para publicar bundles posteriormente, el input `runtime` de «Publicar actualización OTA» debe ser exactamente el fingerprint de una compilación nativa que ya lleve OTA habilitada y el mismo certificado. Un cambio nativo seguirá requiriendo una nueva compilación. El código fuente, la integración OTA y las variables públicas de Lovable permanecen en `main`.
+
+
+## Estado operativo verificado (2026-12-28)
+
+La compilación conectada de main generó el runtime 810c975938b085064b5c71c25ae5039e1e99d77d. El flujo ota-publish.yml publicó el bundle firmado de ese runtime y terminó correctamente en GitHub Actions. La UI de Ajustes muestra por separado el estado OTA de código/recursos y el canal de APK completa para cambios nativos; el botón OTA consulta, descarga y ofrece reiniciar para aplicar.
+
+Se agregó una validación posterior al despliegue: el workflow consulta al Worker con los encabezados Expo, exige la firma OTA y comprueba que el manifiesto y el bundle correspondan al runtime publicado. La instalación actual debe tener el APK compilado con OTA habilitada. Una instalación anterior compilada sin OTA no puede recibir este bundle y necesita instalar una compilación OTA una vez.
