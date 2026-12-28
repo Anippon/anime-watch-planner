@@ -1,5 +1,5 @@
 # Roadmap permanente — Anime Watch Planner
-Actualizado: 2026-12-28 (OTA firmada verificada en Cloudflare y nueva APK 1.0.1, compilación 2; conservada la firma Android; activación OTA visible en Android, prueba de descarga y aplicación pendiente).
+Actualizado: 2026-12-28 (QA web + Expo y Android 15/KVM integradas en main; APK efímero solo de prueba, sin publicación; OTA firmada y tamaño contrastado registrados abajo).
 
 ## Panel visual de avance — 2026-12-27
 
@@ -9,7 +9,7 @@ Leyenda de estados usada desde esta intervención: **[Pend]** pendiente · **[Pa
 
 | Fase | Progreso estimado | Avance | Pendientes principales |
 |---|---|---|---|
-| 1 — Infraestructura | `██████████████████░░` **90%** | SQLite, coordinador con API oficial MAL (vía servidor) → AniList → Kitsu → Jikan solo respaldo, red real, precarga de fichas, diagnóstico por obra con estados y elección manual de ficha, informe GitHub con temporada/pantalla/fuente/detecciones/estado, respaldo, tarea en segundo plano | Validar en Android (APK nuevo) la reparación por nombres alternativos, la portada de otra fuente y la causa de cada fallo; elegir a mano las obras ambiguas; medir rendimiento; pruebas UI nativas y de APK en CI; continuidad de distribución, firma y verificación Android |
+| 1 — Infraestructura | `██████████████████░░` **90%** | SQLite, coordinador con API oficial MAL (vía servidor) → AniList → Kitsu → Jikan solo respaldo, red real, precarga de fichas, diagnóstico por obra con estados y elección manual de ficha, informe GitHub con temporada/pantalla/fuente/detecciones/estado, respaldo, tarea en segundo plano | Validar en Android ARM la reparación por nombres alternativos, portada de otra fuente y causas; elegir obras ambiguas; medir rendimiento; validar WorkManager, respaldo/restauración y reconexión/solo Wi-Fi; continuidad de firma y distribución |
 | 2 — Catálogo y fichas | `██████████████░░░░░░` **71%** | Lo anterior + filtros «En mi lista / Por descubrir / Solo sin nota» en SQL, galería con imágenes de la ficha oficial MAL, canciones y relaciones desde la API oficial, abrir ficha por ID o enlace | Validación Android, filtro por plataforma (sin fuente), imágenes de personaje por temporada (sin fuente), galería histórica con autoría (sin fuente), widget (bloqueado) |
 | 3 — Idioma e identificación | `███████████░░░░░░░░░` **55%** | Traductor local Google ML Kit como principal (sin red, sin cuota) con MyMemory como respaldo opcional; guardado verificado y permanente de traducciones (SQLite + almacenamiento de respaldo); cola persistente, cancelable y reanudable de la biblioteca; gestión de modelos en/es/ja; biografías de personajes y artistas traducibles; rōmaji por defecto; búsqueda por variantes e ID | **Validación Android parcial [A]**: APK instalado y traducción Google visible en Frieren; verificar descarga de modelos por Wi-Fi, traducción offline, persistencia y calidad ja→es; sinopsis de episodios solo al abrirlos; rōmaji de artistas/seiyuus; español oficial (sin fuente gratuita) |
 | 4 — Multimedia | `██████░░░░░░░░░░░░░░` **30%** | Enlaces y canciones parcialmente disponibles; clasificación directa/búsqueda y esquema de evidencia territorial [C][P], sin datos regionales reales | Versiones exactas TV/Full, reproducción y confirmar licencias y disponibilidad en Chile con fuentes separadas |
@@ -36,9 +36,9 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 | Diagnóstico visual (solapamientos, recortes, toques < 44 px) | 🟡 Código y 3 pruebas; solo componentes instrumentados |
 | GitHub Issues seguro | 🟢 Envío Android anterior verificado (#11–#14). 🟡 Informe detallado (títulos, IDs, intentos, y ahora temporada, pantalla, fuente, primera/última detección y estado) [C][P con GitHub simulado]; repositorio comprobado **privado** el 26 dic; el servidor rechaza informes con títulos si deja de serlo; validar APK nuevo |
 | Trabajo en segundo plano Android (WorkManager) | 🟡 Código; no ejecutable en Quick view; validar en APK |
-| Compilación y validación Android | ⚪ Pendiente (APK nuevo obligatorio: 4 módulos nativos nuevos, se sumó `expo-clipboard`) |
+| Compilación, UI y validación Android | 🟡 [P] QA Android 15/KVM integrada en main: build standalone x86_64 efímero, instalación, recorrido de pestañas y persistencia invitada tras reiniciar (run 52387073162; PR #33). No se publicó APK base ni se probó firma/OTA de distribución |
 | Continuidad de distribución Android 2027 | ⚪ Pendiente: titularidad de firma y paquete, registro de distribución personal gratuita, prueba de instalación/actualización sin perder datos, ruta independiente y respaldo web |
-| Pruebas APK en emulador CI | 🟡 Runner estándar con KVM, Android 15 y arranque ADB verificados en run 52116836337. Instalación APK y pruebas funcionales pendientes. Solo presupuesto incluido; Quick View no certifica Android |
+| Pruebas APK en emulador CI | 🟢 [P] Run 52387073162: build temporal x86_64, adb install, navegación Maestro por seis pestañas y persistencia tras reinicio; web/Playwright, suites, typechecks y export Expo Web verdes. El temporal no se publica; no sustituye ARM físico, OTA ni diagnóstico real |
 
 #### Fase 2 — Catálogo y fichas
 
@@ -838,6 +838,11 @@ Porcentajes sin cambios. Nada validado en Android.
 - [R][P] OTA 2026.12.28.7 publicada; runtime `536594cb2874020939a9e7a93b5a090128bf6c3f`, manifiesto firmado verificado en vivo, 49/49 archivos y 8.731.403 bytes confirmados. Publicación `52378851239` correcta.
 - [Pend] Falta revisar visualmente la sección en Android después de instalar la OTA.
 
+
+### 2026-12-28 — QA automática Android y web en main
+- [P] PR #33 integrado en main (merge `2825812ac6f6dd3c2cbc03b8807c095601f26513`). CI ejecutó suites de protocolo/fixture, web/Expo, typechecks y export real Expo Web; Playwright verificó acciones, calendario y sesión invitada.
+- [P] Android 15/KVM construyó e instaló un APK temporal x86_64; Maestro recorrió las seis secciones y verificó la sesión invitada después de reiniciar. Evidencia run `52387073162`, artefactos con retención de tres días. No es APK de distribución ni prueba de ARM/firma/OTA.
+- [Pend] En dispositivo real: reparación por títulos alternativos, portada de otra fuente y selección de obras ambiguas; WorkManager; respaldo/restauración; red y solo Wi-Fi; rendimiento; continuidad de firma/paquete e instalación OTA sobre la versión vigente.
 
 ### 2026-12-28 — Tamaño OTA dentro del diálogo previo
 - [P] Captura Android detectó que Expo exponía el resumen de cambios pero no el campo numérico del tamaño en el objeto de actualización. El tamaño ahora se inserta en el texto firmado de notas, que la app sí muestra en el diálogo previo.
