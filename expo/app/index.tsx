@@ -184,13 +184,18 @@ export default function HomeScreen() {
       const { it } = row;
       const index = seasonFor(it.series,it.info.ep ?? 1);
       const media=exactSeasonArtwork(it.series,ctx.live,index);
+      const ids=exactArtworkIds(it.series,ctx.live,index);
+      const images=[media?.cover,...(media?.previousCovers??[])].map(url=>artworkCandidate(url,ids)).filter((image):image is ArtworkCandidate=>!!image);
       return (
         <View className="flex-row items-center gap-item rounded-card bg-card p-item">
-          <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ficha de ${it.series.title}`} onPress={() => router.push(`/serie/${it.series.id}?ep=${it.info.ep ?? 1}`)} className="min-h-[44px] flex-1 justify-center active:opacity-70">
-            <WorkTitle romaji={media?.titleRomaji} english={media?.titleEnglish} fallback={it.series.title} primaryClassName="text-[15px] font-bold" secondaryClassName="text-[12px] text-muted-foreground" />
+          <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ficha de ${it.series.title}`} onPress={() => router.push(`/serie/${it.series.id}?ep=${it.info.ep ?? 1}`)} className="min-h-[44px] flex-1 flex-row items-center gap-item active:opacity-70">
+            <WorkArtworkCover ids={ids} candidates={images} fallbackUrl={hasExactRootArtwork(it.series,index)?it.series.cover:null} title={it.series.title} className="h-[68px] w-[48px] shrink-0" />
+            <View className="min-w-0 flex-1 justify-center">
+              <WorkTitle romaji={media?.titleRomaji} english={media?.titleEnglish} fallback={it.series.title} primaryClassName="text-[15px] font-bold" secondaryClassName="text-[12px] text-muted-foreground" />
             <Text className="text-[13px] text-muted-foreground">
               Episodio {it.info.ep} · tocaba el {DAY_SHORT[weekday(it.date)]} {shortDate(it.date)}
             </Text>
+            </View>
           </Pressable>
           <Check checked={false} label={`Visto: ${it.series.title} episodio ${it.info.ep}`} onToggle={() => it.info.ep != null && store.toggleWatched(it.series.id, it.info.ep)} />
         </View>
