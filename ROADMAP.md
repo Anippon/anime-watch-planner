@@ -649,3 +649,67 @@ Porcentajes sin cambios. Nada validado en Android.
 - Correcciones de integración: un solo botón de servicio (`ServiceLink`) para calendario y ficha; marca elegida por servicio o dominio; etiquetas accesibles con obra/canción; la cuenta atrás del catálogo vuelve a una línea; el índice de personajes se actualiza de a una transacción.
 - [C][P] Vitest 58/58, Bun 68/68, agente 32/32, 4 scripts Node, `tsc` raíz y Expo nativo/web, build Vite, export Expo web y bundle Android. [Q] Expo web: calendario y ficha como invitado, sin red externa. Nada validado en Android; la búsqueda por personajes requiere SQLite y no se recorrió; no se recorrió la web autenticada. ESLint ya señala formato Prettier en archivos tocados; sin otros errores con esa regla desactivada.
 - Por decidir: desde PR #21 un enlace manual fuera del dominio oficial de la plataforma (o con plataforma «Otra») se conserva guardado pero no se abre; se muestra la búsqueda. Revisar junto con la corrección manual de enlaces.
+
+## 27-12-2026 — Infraestructura de actualización (apilada sobre PR #23)
+- [C][P] Aviso de APK nuevo desde GitHub Releases: manifiesto firmado Ed25519, solo versiones superiores, descarga restringida al repositorio y confirmación del usuario y de Android. Desactivado sin `EXPO_PUBLIC_UPDATE_PUBLIC_KEY`.
+- [C] `expo-updates` con `runtimeVersion` por huella, OTA desactivada sin servidor y certificado. Plantillas de CI en PR (pruebas, tipos, APK) y de release manual con aprobación en `docs/ci-pendiente/`: **inactivas**, porque el token no tiene permiso `workflow`; nunca ejecutadas.
+- Ya existía y no se duplicó: sincronización en primer y segundo plano, copia local offline, respaldo y versión mínima de API.
+- [C][P] La descarga del APK ahora se hace a caché y solo abre el instalador tras validar tamaño y SHA-256; usa `expo-file-system` incluido, sin dependencia nueva. El manifiesto también rechaza base64/longitudes inválidas, fechas no canónicas y APK mayores a 250 MiB; pruebas de rechazo y limpieza añadidas.
+- [C] Auditoría de identidad: el paquete `app.animewatchplanner.rmzg3s` consta en el proyecto; no hay APK instalado/certificado original para comparar aquí. No se accedió a claves ni se generó una clave definitiva. Guía de comparación pública de huellas y respaldo/restauración: `docs/actualizaciones.md`.
+- [Pend] CI y release siguen inactivos; permiso mínimo por plantilla: `contents:read` para CI/build, `actions:read` adicional para la comprobación de entorno y `contents:write` solo en el trabajo que crea el release borrador. Subir plantillas requiere el scope `workflow` de GitHub. Pendientes: compilar APK con Gradle, confirmar certificado original, configurar entorno/variables/secretos y probar actualización y conservación/restauración de datos en Android; OTA sigue sin servidor ni certificado. Detalle: `docs/actualizaciones.md`.
+- Aviso: el repositorio figura ahora como **público** (el 26-12 era privado); el envío de incidencias con títulos se rechaza mientras siga así.
+
+## 27-12-2026 — Preparación de APK debug manual desde PR24
+- [C] Plantilla inactiva `docs/ci-pendiente/build-android-debug-pr24.yml`: `workflow_dispatch` compila la rama PR24 (con PR23), usa Java 17/Node 24/Bun 1.4.5, Android SDK API/build-tools 36/37, NDK 27.1.12297006 y CMake 3.22.1; Gradle 9.4.1 con SHA-256 verificado. Genera `assembleDebug`, verifica ID de paquete y firma de prueba, y guarda artefacto por un día. Solo `contents:read`; variables públicas Lovable, sin secretos ni Release.
+- [C/R] `expo prebuild --platform android --no-install` pasó en local; el proyecto generado conserva `app.animewatchplanner.rmzg3s`, configura firma debug y fija Gradle 9.4.1. Se validó el YAML y la sintaxis bash de los pasos. No se ejecutó Gradle ni existe APK: este entorno no tiene Java/Android SDK/ADB.
+- [Bloqueado] El workflow sigue en `docs/ci-pendiente/`; la credencial GH_TOKEN no tiene scope `workflow`. El dispatch manual requiere que el archivo esté primero en `main`; no se cambió `.github/workflows`, no se fusionó PR24. Tampoco se ejecutó Actions: aunque el runner estándar del repositorio público no cobra cómputo, los artefactos usan la cuota de 500 MB y no se pudo comprobar el uso actual. En un repo público el artefacto es accesible a lectores.
+- [Pend] Acción del propietario si quiere ejecutarlo: autorizar `workflow` para subir un workflow a la rama por defecto, mover solo esta plantilla (no las plantillas de release) y revisar que quede cuota de artefactos bajo el límite incluido antes de iniciar. Después podrá despachar el workflow para crear un APK debug; no reemplaza la prueba de actualización con certificado original.
+- [R] `main` permanece en `f1c083d`; PR23 y PR24 siguen abiertos. No hay evidencia de un APK Lovable generado desde el commit actual de PR24; el registro histórico de QR/instalación de Lovable corresponde a una compilación anterior. Sin llevar estos cambios a la rama por defecto o a una compilación de rama desde Lovable, no se puede certificar que su APK incluya PR24; no se fusionó ni se inició esa compilación.
+
+## 27-12-2026 — Estado verificado del APK local-only PR24
+- [R] El run [52166108449](https://github.com/Anippon/anime-watch-planner/actions/runs/52166108449) terminó con fallo en `Build local-only debug APK without Lovable configuration`. Según los logs compartidos por el usuario, `assembleDebug` finalizó con `BUILD SUCCESSFUL` (22m34s, 898 tareas) y el paso salió con código 1 cuatro segundos después. El endpoint de logs devuelve 403 desde este entorno y la vista pública 404; no está confirmado cuál validación posterior falló ni si dejó un APK temporal. No hay descarga porque el workflow no sube artefactos. El build completo sigue pendiente de las cuatro variables públicas Lovable de Actions.
+
+## 27-12-2026 — Artefacto y caché opt-in PR24
+- [C] Añadí fragmento de upload con opt-in explícito y retención mínima de un día, más prueba estática; no se activó. `bun pm cache` confirmó que Bun usa una ruta bajo `HOME`, temporal en este script. Bun/Gradle siguen sin caché activa porque no se pudo verificar la cuota; el run 52166108449 no se modificó.
+
+## 27-12-2026 — Validación post-build con diagnósticos por etapa
+- [C] Separé la validación del APK en una rutina comprobable sin Android SDK: captura completa de `aapt2`/`apksigner`, comparación del package con `expo/app.json`, rechazo de rutas ausentes, vacías o symlink y validación de firma, huella SHA-256, hash APK y tamaño. Los errores ahora nombran la etapa, incluidos resumen y limpieza.
+- [Tests] Casos positivos y negativos con herramientas simuladas, incluido output grande sin recompilar; `bash -n`, prueba del opt-in de caché/artefacto, YAML y `git diff --check` aprobados. No se recompiló ni se generó APK; el commit usará `[skip ci]`.
+- [R] La salida de `aapt2 | grep -q` bajo `pipefail` y un posible mismatch siguen como hipótesis, no causa confirmada. El `android.package` de `expo/app.json` coincide con el esperado; el APK del run no está disponible para inspección.
+
+## 27-12-2026 — Segundo diagnóstico autorizado; almacenamiento no habilitado
+- [R] La API del repositorio informa cero artefactos y una caché activa de 50,544,727 bytes. Las APIs de facturación devuelven 403, por lo que no se puede confirmar el uso total de almacenamiento ni una protección contra cargos; artefactos y caché permanecen desactivados.
+- [C] El push del commit `a52eb6e` inició un solo build local-only: [run 52171004216](https://github.com/Anippon/anime-watch-planner/actions/runs/52171004216), en curso al consultarlo. No publica un artefacto ni cambia servicios.
+
+## 27-12-2026 — Reparación del parser de huella SHA-256 PR24
+- [C] El parser ahora tolera mayúsculas y espacios en el label SHA-256, y normaliza solo 32 bytes hexadecimales contiguos, colonados o separados por espacios. Rechaza label desconocido, huella malformada, duplicados, más de un firmante o un firmante distinto de #1; al fallar conserva la salida pública de `apksigner`.
+- [Tests] `bash -n` y pruebas sintéticas positivas/negativas pasan sin Gradle; incluyen label con espacios, duplicados, varios firmantes, número inesperado y label no reconocido. YAML parseado y job sin Gradle comprobado.
+- [C] Añadido diagnóstico push limitado a `replit/update-infrastructure`: Build Tools 37.0.0, `aapt2` crea APK mínimo, `apksigner` lo firma con clave temporal y el helper verifica el resultado. `contents:read`; sin secretos, artifacts, Gradle ni release.
+- [R] El entorno local no tiene Android SDK ni `apksigner`. La salida real de Build Tools 37 queda pendiente del run ligero; no se inicia una tercera compilación completa.
+
+## 27-12-2026 — Formato V3.0 de apksigner en el parser PR24
+- [R] El log del run 52176144896 (job 161342516247), leído por el usuario con ChatGPT, mostró `apksigner` exit 0, un firmante y la etiqueta `V3.0 Signer: certificate SHA-256 digest:`; el parser solo admitía `Signer #1`.
+- [C] Se aceptan el formato versionado (exige exactamente un `Number of signers: 1`) y el legacy `#1`. Se rechazan huellas en conflicto, vacías o malformadas, formatos mezclados y la huella de clave pública como sustituto.
+- [Tests] `bash -n` y todas las regresiones sintéticas pasan sin Gradle. El fixture usa la línea de certificado exacta reportada; la huella de clave pública es sintética.
+- [R] La validación real queda a cargo del diagnóstico ligero que activa este push; no hay tercera compilación completa.
+- [Tests] Diagnóstico real aprobado en el commit `9299dad`: [run 52177438059](https://github.com/Anippon/anime-watch-planner/actions/runs/52177438059), job 161346721108, con todos los pasos en `success` (incluido APK mínimo firmado con clave temporal y verificado por el helper con Build Tools 37). Esto sustituye la validación pendiente anterior. Los logs no se pudieron leer (HTTP 403), así que la evidencia es la conclusión de los pasos. 0 artefactos; no se compiló Gradle.
+
+## 27-12-2026 — APK debug PR24 con límite y retención corta
+- [C] El usuario confirmó el panel de Actions con facturación en $0 y almacenamiento incluido disponible, y autorizó un solo APK debug por run. Se añadió subida del APK verificado únicamente cuando su tamaño es ≤200,000,000 bytes, con retención de 1 día y `actions/upload-artifact` fijada a `v7.0.2`. Si excede el límite se omite la subida.
+- [C] El artefacto incluye solo `app-debug.apk`; permanece `contents:read`, sin secretos, caché, firma release ni publicación.
+- [Tests] YAML parseado; `bash -n`, regresiones del verificador y `git diff --check` pasan. Se probó el límite exacto de 200,000,000 bytes y el rechazo a 200,000,001 bytes.
+- [Tests] El único run completo activado fue [52180385600](https://github.com/Anippon/anime-watch-planner/actions/runs/52180385600) sobre el commit `1b8d2cd`; terminó `success`, incluida la compilación y verificación del APK.
+- [C] La validación de tamaño terminó y la subida quedó omitida; conforme a la condición del workflow, el APK superó 200,000,000 bytes. El run no produjo artefactos y no hay APK descargable. El tamaño exacto no está disponible en la salida consultable.
+- [C] La tercera compilación fue la única iniciada. No se modificaron permisos ni presupuesto; no hubo caché, release ni publicación.
+
+## 27-12-2026 — PR24 ARM64-only local-only APK para Galaxy S23
+- [R] El APK universal del run 52180385600 midió 370,277,771 bytes y superó el límite de subida de 200 MB. El usuario autorizó un único build ARM64 con máximo de 400,000,000 bytes y retención de un día, según su panel de almacenamiento incluido.
+- [C] Solo cambia el script local-only: pasa `-PreactNativeArchitectures=arm64-v8a`, confirma que React Native y Hermes instalados reconocen la propiedad, inspecciona `lib/` en el APK y falla si hay otras ABI o no hay bibliotecas ARM64. La comprobación original de paquete, firma y SHA-256 sigue activa; no se toca configuración Android de producción.
+- [C] La acción sube solo el APK verificado bajo 400,000,000 bytes, con retención de un día. Permisos continúan `contents:read`; sin caché, secretos, release ni publicación.
+- [Tests] YAML, sintaxis shell, regresiones de paquete/firma y casos positivos/negativos de ABI pasan. Se comprobó la frontera de tamaño en 400,000,000/400,000,001 bytes.
+- [R] El siguiente push al branch PR24 activa exactamente un build completo local-only; se anotará su run y artefacto al terminar.
+
+### 2026-12-27 — APK independiente con conexión Lovable (ChatGPT)
+- [C] Cuatro variables públicas configuradas en GitHub Actions sin cambiar secretos ni permisos. El workflow PR24 utiliza un modo conectado explícito; el script local sigue aislado por defecto.
+- [P] Sintaxis Bash, mapeo YAML, rechazo de variables ausentes/HTTP y verificación de valores distintos en un APK sintético. El workflow conserva la comprobación de certificado previo, paquete, ABI y tamaño, y rechaza el APK conectado si faltan valores en su bundle.
+- [Pend] Compilación CI de esta revisión, acceso real con Google, sincronización y servicios existentes en Android. Sin publicación, migración ni cambio de firma.

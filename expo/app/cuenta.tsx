@@ -23,6 +23,7 @@ import { diagnose, deepDiagnose, detailedIssueReport, issueReport, issueStates, 
 import { parseBackup, serializeBackup } from "@/lib/backup";
 import { AgentPanel } from "@/components/app/AgentPanel";
 import { TranslationPanel } from "@/components/app/TranslationPanel";
+import { UpdatePanel } from "@/components/app/UpdatePanel";
 import { malOfficialReady } from "@/lib/mal-source";
 import { askNotificationPermission, useNotificationPermission } from "@/lib/anime-notifications";
 
@@ -212,6 +213,7 @@ export default function AccountScreen() {
         {notification ? <Button variant={notification.enabled ? "tinted" : "ghost"} onPress={() => setNotification({ enabled: !notification.enabled })}>{notification.enabled ? "Recordatorios activados" : "Activar recordatorios"}</Button> : null}
       </View>
 
+      <UpdatePanel backup={exportBackup} />
       <TranslationPanel />
       <AgentPanel />
 

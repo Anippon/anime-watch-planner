@@ -1,0 +1,107 @@
+# Connected standalone diagnostic, using existing public Lovable configuration and previous APK certificate.
+# Upload only the verified arm64-v8a APK when it is at most 400,000,000 bytes; retain it for one day.
+# No secrets, release signing, GitHub Release, or dependency cache.
+name: APK connected standalone PR24
+run-name: PR24 connected standalone (${{ github.sha }})
+on:
+  push:
+    branches:
+      - replit/update-infrastructure
+    paths:
+      - .github/workflows/build-android-debug-local-pr24.yml
+      - scripts/build-android-debug-local-only.sh
+      - expo/**
+permissions:
+  contents: read
+concurrency:
+  group: apk-debug-local-pr24
+  cancel-in-progress: false
+jobs:
+  debug-local-only:
+    if: github.ref == 'refs/heads/replit/update-infrastructure'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout only Expo source and the local build script
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            /expo/
+            /expo/**
+            /scripts/android-debug-apk-verification.sh
+            /scripts/build-android-debug-local-only.sh
+            /scripts/verify-pr24-arm64-apk-abis.sh
+            /scripts/test-pr24-arm64-apk-abis.sh
+          sparse-checkout-cone-mode: false
+
+      - name: Configure Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+
+      - name: Configure Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Test local-only ARM64 APK checks
+        run: bash scripts/test-pr24-arm64-apk-abis.sh
+
+      - name: Configure Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.4.5"
+
+      - name: Install pinned Android SDK packages
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          cmdline-tools-version: "15859902"
+          packages: "platforms;android-36 platforms;android-37.0 build-tools;36.0.0 build-tools;37.0.0 ndk;27.1.12297006 cmake;3.22.1"
+
+      - name: Build connected standalone APK and verify embedded configuration
+        env:
+          AWP_REQUIRE_LOVABLE_CONFIG: "1"
+          EXPO_NO_DOTENV: "1"
+          EXPO_PUBLIC_LOVABLE_API_URL: ${{ vars.EXPO_PUBLIC_LOVABLE_API_URL }}
+          EXPO_PUBLIC_LOVABLE_AUTH_ISSUER: ${{ vars.EXPO_PUBLIC_LOVABLE_AUTH_ISSUER }}
+          EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID: ${{ vars.EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID }}
+          EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE: ${{ vars.EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE }}
+        run: bash scripts/build-android-debug-local-only.sh
+
+      - name: Check the verified APK against the artifact size limit
+        id: apk-size
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="expo/android/app/build/outputs/apk/debug/app-debug.apk"
+          max_bytes=400000000
+          if [[ -L "$apk" || ! -f "$apk" || ! -s "$apk" ]]; then
+            echo "::error::Verified APK is missing, empty, or a symlink; refusing artifact upload."
+            exit 1
+          fi
+          size_bytes="$(stat -c '%s' "$apk")"
+          if [[ ! "$size_bytes" =~ ^[0-9]+$ ]]; then
+            echo "::error::Could not determine APK size; refusing artifact upload."
+            exit 1
+          fi
+          if (( size_bytes > max_bytes )); then
+            echo "upload=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::APK is ${size_bytes} bytes, over the 400,000,000-byte limit; skipping artifact upload."
+          else
+            echo "upload=true" >> "$GITHUB_OUTPUT"
+            echo "APK is ${size_bytes} bytes; uploading only this APK."
+          fi
+
+      - name: Upload the single debug APK for one day
+        if: steps.apk-size.outputs.upload == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pr24-connected-apk-${{ github.run_id }}
+          path: expo/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0

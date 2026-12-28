@@ -1,0 +1,139 @@
+# Actualizaciones de la app Android
+
+## Qué está implementado y qué no
+| Pieza | Estado |
+|---|---|
+| Datos (emisión, catálogo, cuenta) con copia local | Ya existía; no cambia |
+| Aviso de APK nuevo desde GitHub Releases con manifiesto firmado | Código y pruebas; desactivado hasta configurar la clave |
+| Descarga, SHA-256 e instalación | La app descarga en caché, compara tamaño y SHA-256 firmados y solo entonces abre Android |
+| OTA (`expo-updates`) | Incluido y **desactivado**; falta servidor y certificado |
+| CI y release firmado | Plantillas en `docs/ci-pendiente/`, **inactivas** y nunca ejecutadas |
+| Validación en teléfono | Pendiente |
+
+## Activar los workflows
+El token usado para publicar esta rama no tiene permiso `workflow`, así que GitHub no permitió crear workflows
+activos. **No muevas todas las plantillas a la vez.** Si el propietario autoriza más adelante el APK de prueba:
+```
+git mv docs/ci-pendiente/build-android-debug-pr24.yml .github/workflows/build-android-debug-pr24.yml
+```
+GitHub solo permite `workflow_dispatch` para workflows presentes en la rama por defecto. Por eso esta plantilla no se
+puede ejecutar desde PR24 mientras siga solo en `docs/ci-pendiente/`; requiere autorización `workflow` y que el
+workflow llegue a `main`. Este lote **no lo movió, no lo activó, no fusionó ni publicó**. Los workflows de CI y
+release existentes siguen aparte e inactivos.
+
+## APK de prueba de PR24
+`docs/ci-pendiente/build-android-debug-pr24.yml` es una plantilla manual que toma la rama `replit/update-infrastructure`
+(PR24, apilada sobre PR23), instala dependencias Bun bloqueadas, genera Android desde `app.config.js`, compila
+`assembleDebug`, verifica paquete y firma de depuración y deja un artefacto de un día. No crea un Release.
+
+Usa Java 17, Node 24, Bun 1.4.5, Android API/build-tools 36 y 37, NDK 27.1.12297006, CMake 3.22.1 y el wrapper
+Gradle generado por Expo 9.4.1 con checksum verificado. Solo lee las variables públicas Lovable que ya utiliza el build; no consume secretos,
+keystore de distribución ni clave definitiva. El APK de depuración sí lleva una firma de prueba; Android necesita que
+todo APK instalable esté firmado. Esa firma no permite actualizar encima de una instalación con otro certificado.
+
+El repositorio es público: los artefactos de Actions pueden descargarse por lectores del repositorio, aunque no sean
+Releases. En GitHub Free, los runners estándar para repos públicos no consumen minutos de pago, pero los artefactos
+comparten el límite de almacenamiento incluido de 500 MB con Packages; el exceso puede tener costo. El uso actual no
+es visible desde esta credencial, así que no se ejecutó ningún build remoto ni se generó APK.
+
+### Permisos mínimos de las plantillas
+- CI, comprobaciones y compilación de APK: `contents: read`; no requieren secretos ni permisos de escritura.
+- Guardia del release: `contents: read` y `actions: read` para consultar el entorno protegido.
+- Solo `sign-and-draft`: `contents: write` para subir APK y manifiesto al release borrador. Los secretos quedan limitados al entorno `release`, después de la aprobación.
+- Mover/crear workflows en GitHub requiere el scope `workflow` además del acceso de escritura al repositorio para la credencial que sube el cambio. Esto es distinto de los permisos de `GITHUB_TOKEN` que usan las ejecuciones.
+
+Las plantillas conservan esos alcances y siguen inactivas; esta revisión no modificó permisos ni las activó.
+
+## Antes del primer release: la firma
+Android solo actualiza sobre la app instalada si paquete y certificado coinciden.
+El identificador configurado en este proyecto es `app.animewatchplanner.rmzg3s`; no hay un APK instalado ni un certificado original disponible en este entorno para compararlos. No se leyó ninguna clave ni se generó una clave definitiva.
+
+### Comparar la identidad sin revelar claves privadas
+Haz la comparación en tu equipo y teléfono autorizados. Solo se necesita leer el certificado público; no envíes keystores, contraseñas ni claves privadas.
+
+1. Antes de cambiar o desinstalar la app, conecta el teléfono con depuración USB autorizada y confirma el paquete instalado:
+   ```
+   adb shell pm list packages app.animewatchplanner.rmzg3s
+   adb shell pm path app.animewatchplanner.rmzg3s
+   ```
+   Extrae el `base.apk` que devuelve `pm path` (si Android permite leerlo mediante `adb pull`) y confirma su identidad:
+   ```
+   installed_path="$(adb shell pm path app.animewatchplanner.rmzg3s | sed -n 's/^package://p' | head -1 | tr -d '\r')"
+   test -n "$installed_path"
+   adb pull "$installed_path" installed.apk
+   $ANDROID_HOME/build-tools/VERSION/apksigner verify --print-certs installed.apk
+   ```
+   Conserva el valor `Signer #1 certificate SHA-256 digest`. Si `adb pull` devuelve permiso denegado, no intentes eludirlo: consigue el APK original o la huella de quien lo firmó.
+2. Comprueba el candidato sin instalarlo:
+   ```
+   $ANDROID_HOME/build-tools/VERSION/aapt2 dump badging candidato.apk | head -1
+   $ANDROID_HOME/build-tools/VERSION/apksigner verify --print-certs candidato.apk
+   ```
+   `aapt2` debe mostrar `package: name='app.animewatchplanner.rmzg3s'`. La huella SHA-256 del certificado de firma del candidato debe coincidir exactamente con la del APK instalado. Quita los dos puntos y compara sin distinguir mayúsculas. Confirma también que su `versionCode` sea mayor:
+   ```
+   $ANDROID_HOME/build-tools/VERSION/aapt2 dump badging candidato.apk | head -1
+   ```
+   Una huella distinta significa que Android no permitirá actualizar encima con ese APK. El nombre de paquete igual, por sí solo, no basta.
+3. Si tienes el keystore original, puedes comparar su certificado público localmente, sin exportar ni compartir la clave privada:
+   ```
+   keytool -list -v -keystore RUTA_LOCAL -alias ALIAS
+   ```
+   La línea `SHA256` debe coincidir con `Signer #1 certificate SHA-256 digest` del APK instalado. No pongas la ruta, contraseña ni alias real en el repositorio, chat o comandos compartidos. Si el certificado no coincide, detente: busca el APK/keystore correcto antes de publicar.
+
+No es posible recuperar la clave privada desde un APK. El identificador configurado sí está disponible en el proyecto, pero la identidad criptográfica solo se puede conservar al firmar con el mismo certificado original y su clave correspondiente.
+
+### Respaldo antes de una reinstalación
+Primero intenta una actualización normal sobre la instalación existente: no desinstales la app. Si Android rechaza el certificado, cancela el instalador y no borres la app.
+
+Si confirmaste que tendrás que instalar desde cero:
+1. En la app actual abre Cuenta → Respaldo local → Compartir / guardar respaldo.
+2. Guarda el texto JSON fuera del teléfono o en un lugar que siga accesible después de desinstalar. Confirma que puedes volver a abrir/copiar ese texto.
+3. Solo entonces desinstala, instala el APK nuevo y abre Cuenta → Respaldo local.
+4. Pega el JSON en el campo del respaldo y elige Restaurar respaldo pegado; confirma que calendario y valoraciones locales reaparecieron.
+
+La reinstalación borra los datos privados de la app. El respaldo guarda calendario y valoraciones locales, pero no cachés ni traducciones de SQLite; se vuelven a obtener.
+
+Guarda la clave y sus contraseñas en dos lugares seguros; perderlas obliga a reinstalar.
+
+## Configuración en GitHub (la hace el propietario)
+1. Settings → Environments → `release`: **Required reviewers** y despliegue limitado a `main`.
+2. Secretos **del entorno `release`** (no del repositorio): `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
+   `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, `UPDATE_SIGNING_PRIVATE_KEY`.
+3. Variables del repositorio (públicas): `EXPO_PUBLIC_UPDATE_PUBLIC_KEY`, `ANDROID_CERT_SHA256`,
+   `EXPO_PUBLIC_LOVABLE_API_URL` y las `EXPO_PUBLIC_LOVABLE_AUTH_*` de la app actual.
+4. Proteger `main` y las etiquetas `v*`.
+
+Clave del manifiesto, generada en tu equipo (nunca en el repositorio):
+```
+openssl genpkey -algorithm ed25519 -out awp-manifest.pem
+openssl pkey -in awp-manifest.pem -pubout -outform DER | tail -c 32 | base64   # EXPO_PUBLIC_UPDATE_PUBLIC_KEY
+```
+
+## Publicar
+Actions → Release Android (en `main`) → aprobar → probar el APK del borrador actualizando sobre la versión
+instalada y comprobar que conserva los datos → publicar el borrador a mano (como «latest»).
+
+## Integridad: alcance real
+La app verifica la firma Ed25519 del manifiesto, el paquete, que la versión sea superior y que la descarga sea de
+este repositorio. La descarga queda en la caché privada de la app; comprueba que su tamaño sea idéntico al firmado y
+calcula el SHA-256 nativo del archivo antes de abrir el instalador. Si cualquiera de esas verificaciones falla, borra
+el archivo y no inicia la instalación. Se limita el tamaño anunciado a 250 MiB para evitar descargas anómalas. Android
+también exige el mismo certificado para actualizar sobre una instalación existente. La comprobación del hash no prueba
+que el APK preserve datos ni sustituye la revisión del certificado.
+
+El manifiesto Ed25519 se valida antes de descargar: forma y longitudes de clave/firma, firma, versión/esquema,
+paquete, URL bajo las publicaciones de este repositorio, huellas, tamaño y fecha. Los datos inválidos o sin clave
+provocan rechazo; no se ofrece continuar sin verificación.
+
+## Recuperación
+- APK defectuoso: publicar la corrección con un número mayor. Android no permite bajar de versión sin desinstalar.
+- No publicar un APK que cambie el formato local sin probar la actualización y el respaldo.
+- Si se filtra la clave del manifiesto: cambiar clave y publicar; los APK anteriores dejan de aceptar avisos nuevos
+  y hay que instalar a mano el siguiente.
+
+## OTA pendiente
+`app.config.js` la activa solo con `AWP_OTA_URL` (HTTPS) y `AWP_OTA_CERTIFICATE`; `runtimeVersion` usa la huella
+nativa, así que un cambio nativo exige APK nuevo. GitHub Releases no sirve como servidor OTA (el protocolo de
+`expo-updates` necesita cabeceras propias). Opciones: EAS Update (cuota gratuita limitada; revisar en su web si la
+firma de actualizaciones exige plan de pago) o un servidor propio del protocolo, p. ej. en Workers Free.
+Ninguna está contratada ni probada.
