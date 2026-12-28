@@ -10,6 +10,9 @@ on:
       - '.github/workflows/ota-validation.yml'
       - '.github/workflows/ota-publish.yml'
   workflow_dispatch:
+concurrency:
+  group: ota-web-validation-main
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -37,6 +40,9 @@ jobs:
       - name: Validate Android and web Expo types
         working-directory: expo
         run: bun run typecheck
+      - name: OTA and signed APK update regressions
+        working-directory: expo
+        run: bun test tests/app-update.test.ts
       - name: Countdown regression
         working-directory: expo
         run: bun test tests/next-airing.test.ts
