@@ -22,14 +22,15 @@ function imageUrl(v: unknown): v is string {
 }
 export function normalizeAccountPreferences(raw: unknown): AccountPreferences {
   if (!isRecord(raw)) return {};
-  const translation = booleans(raw.translation, ["auto", "fallback", "queuePaused"] as const);
+  const translation = booleans(raw["translation"], ["auto", "fallback", "queuePaused"] as const);
   const artwork: Record<string, ArtworkPreference> = {};
-  if (isRecord(raw.artwork)) for (const [key, value] of Object.entries(raw.artwork).slice(0, 2000)) {
+  if (isRecord(raw["artwork"])) for (const [key, value] of Object.entries(raw["artwork"]).slice(0, 2000)) {
     if (!/^(?:ani|mal):[1-9]\d{0,9}$/.test(key) || !isRecord(value)) continue;
     const item: ArtworkPreference = {};
-    if (value.favoriteUrl === null || imageUrl(value.favoriteUrl)) item.favoriteUrl = value.favoriteUrl;
-    if (typeof value.rotateDaily === "boolean") item.rotateDaily = value.rotateDaily;
-    if (typeof value.updatedAt === "number" && Number.isSafeInteger(value.updatedAt) && value.updatedAt > 0) item.updatedAt = value.updatedAt;
+    const favorite = value["favoriteUrl"];
+    if (favorite === null || imageUrl(favorite)) item.favoriteUrl = favorite;
+    if (typeof value["rotateDaily"] === "boolean") item.rotateDaily = value["rotateDaily"];
+    if (typeof value["updatedAt"] === "number" && Number.isSafeInteger(value["updatedAt"]) && value["updatedAt"] > 0) item.updatedAt = value["updatedAt"];
     for (const id of ["anilistId","malId"] as const) {
       const n=value[id];
       if(typeof n==="number" && Number.isSafeInteger(n) && n>0 && n<=2147483647)item[id]=n;

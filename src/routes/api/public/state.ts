@@ -35,21 +35,21 @@ export const Route = createFileRoute("/api/public/state")({
         input: StateDoc,
         output: z.object({ ok: z.boolean() }),
         handler: async ({ input, supabase, userId }) => {
-          if (input.state.__expectedOwner !== undefined && input.state.__expectedOwner !== userId) throw apiError(403, "La cuenta cambió; vuelve a sincronizar.");
+          if (input.state["__expectedOwner"] !== undefined && input.state["__expectedOwner"] !== userId) throw apiError(403, "La cuenta cambió; vuelve a sincronizar.");
           if (!Array.isArray(input.state["series"]) || JSON.stringify(input.state).length > 3_000_000) throw apiError(400, "Calendario no válido");
           // Older APKs don't send this field. Do not let a legacy client erase
           // portable preferences simply by saving its own calendar.
           if (!Object.hasOwn(input.state, "personalPreferences")) {
             const existing = await supabase.from("user_states").select("data,updated_at").eq("user_id", userId).maybeSingle();
             if (existing.error) throw existing.error;
-            if (existing.data) input.state.personalPreferences = normalizeState(existing.data.data).personalPreferences;
+            if (existing.data) input.state["personalPreferences"] = normalizeState(existing.data.data).personalPreferences;
           }
           const data = toJson(normalizeState(input.state));
           if(Object.hasOwn(input.state,"__expectedRevision")){
-            const revision=input.state.__expectedRevision;
+            const revision=input.state["__expectedRevision"];
             if(revision!==null&&(typeof revision!=="string"||!Number.isFinite(Date.parse(revision))))throw apiError(400,"Revisión no válida");
             let query=supabase.from("user_states").update({data,updated_at:new Date().toISOString()}).eq("user_id",userId);
-            query=revision===null?query.is("updated_at",null):query.eq("updated_at",revision);
+            query=revision===null?query.is("updated_at",null):query.eq("updated_at",revision as string);
             const result=await query.select("updated_at").maybeSingle();
             if(result.error)throw result.error;
             if(!result.data)throw apiError(409,"El calendario cambió en otro dispositivo; vuelve a sincronizar.");
