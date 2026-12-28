@@ -26,4 +26,4 @@ jobs:
         working-directory: expo
       - run: bun run typecheck
         working-directory: expo
-      - run: node --test agent/test/agent.test.mjs
+      - run: node --test agent/test/*.test.mjs expo/tests/agent-protocol.test.mjs

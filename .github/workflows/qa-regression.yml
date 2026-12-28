@@ -1,0 +1,207 @@
+name: QA virtual
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+    paths:
+      - "expo/**"
+      - "src/**"
+      - "agent/**"
+      - "qa/**"
+      - "scripts/**"
+      - ".github/workflows/**"
+      - "bun.lock"
+      - "package.json"
+  workflow_dispatch:
+    inputs:
+      run_android:
+        description: Build and run standalone x86_64 APK in Android emulator
+        type: boolean
+        default: true
+  workflow_call:
+    outputs:
+      candidate_sha256:
+        description: SHA-256 of the APK inspected and tested by Android QA
+        value: ${{ jobs.android.outputs.candidate_sha256 }}
+    inputs:
+      run_android:
+        type: boolean
+        default: true
+      release_artifact:
+        description: Test the unsigned release candidate from this same run
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: "1.4.5"
+      - run: bun install --frozen-lockfile
+      - run: bun install --frozen-lockfile
+        working-directory: expo
+      - run: node --test qa/fixture-server.test.mjs
+      - run: npm test
+      - run: npx tsc --noEmit
+        if: ${{ !cancelled() }}
+      - run: node --test agent/test/*.test.mjs expo/tests/agent-protocol.test.mjs
+        if: ${{ !cancelled() }}
+      - run: bun test
+        if: ${{ !cancelled() }}
+        working-directory: expo
+      - run: bun run typecheck
+        if: ${{ !cancelled() }}
+        working-directory: expo
+      - name: Export real Expo web UI against synthetic public API
+        id: export-web
+        if: ${{ !cancelled() }}
+        working-directory: expo
+        env:
+          EXPO_NO_DOTENV: "1"
+          EXPO_PUBLIC_LOVABLE_API_URL: http://127.0.0.1:4174
+          EXPO_PUBLIC_LOVABLE_AUTH_ISSUER: ""
+          EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID: ""
+          EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE: ""
+        run: bun run build
+      - name: Install browser runner without changing project lockfiles
+        id: browser-tools
+        if: ${{ !cancelled() && steps.export-web.outcome == 'success' }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/awp-playwright" --no-save --package-lock=false playwright@1.51.1
+          "$RUNNER_TEMP/awp-playwright/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Test buttons, calendar navigation and local guest session
+        if: ${{ !cancelled() && steps.browser-tools.outcome == 'success' }}
+        run: |
+          mkdir -p qa-results/web
+          node qa/fixture-server.mjs > qa-results/web/fixture.log 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4174/healthz >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:4174/healthz >/dev/null
+          NODE_PATH="$RUNNER_TEMP/awp-playwright/node_modules" node qa/browser-regression.cjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: qa-web-${{ github.run_id }}-${{ github.run_attempt }}
+          path: qa-results/web/
+          if-no-files-found: warn
+          retention-days: 3
+  android:
+    needs: regression
+    # For diagnostic builds only, continue after a failed web gate to gather native evidence.
+    # Release candidates are never tested/signed if the prerequisites failed.
+    if: >-
+      ${{ !cancelled() &&
+        ((inputs.release_artifact == true && needs.regression.result == 'success') ||
+         (inputs.release_artifact != true &&
+          (inputs.run_android == true ||
+           (github.event_name == 'pull_request' &&
+            (contains(github.event.pull_request.labels.*.name, 'qa-native') ||
+             (startsWith(github.head_ref, 'qa/') && github.event.action == 'opened')))))) }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    outputs:
+      candidate_sha256: ${{ steps.candidate-hash.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: "24"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version: "1.4.5"
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          cmdline-tools-version: "15859902"
+          packages: "platforms;android-36 platforms;android-37.0 build-tools;36.0.0 build-tools;37.0.0 ndk;27.1.12297006 cmake;3.22.1"
+      - name: Build isolated standalone test APK
+        if: inputs.release_artifact != true
+        working-directory: expo
+        env:
+          EXPO_NO_DOTENV: "1"
+          EXPO_PUBLIC_LOVABLE_API_URL: http://127.0.0.1:4174
+          EXPO_PUBLIC_LOVABLE_AUTH_ISSUER: ""
+          EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID: ""
+          EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE: ""
+        run: |
+          bun install --frozen-lockfile
+          npx --no-install expo prebuild --platform android --no-install
+          # Local fixture is HTTP. This only changes generated QA native files, never release or app source.
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+          path=Path("android/app/src/main/AndroidManifest.xml")
+          ns="http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android",ns)
+          tree=ET.parse(path)
+          tree.getroot().find("application").set("{"+ns+"}usesCleartextTraffic","true")
+          tree.write(path,encoding="utf-8",xml_declaration=True)
+          PY
+          cd android
+          ./gradlew -PreactNativeArchitectures=x86_64 assembleRelease --no-daemon
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        if: inputs.release_artifact == true
+        with:
+          name: apk-sin-firma-de-distribucion
+          path: candidate
+      - name: Identify exact distribution candidate
+        id: candidate-hash
+        if: inputs.release_artifact == true
+        run: |
+          test -s candidate/app-release.apk
+          echo "sha256=$(sha256sum candidate/app-release.apk | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+      - name: Install versioned Maestro CLI
+        run: |
+          curl --fail --location --retry 2 https://github.com/mobile-dev-inc/Maestro/releases/download/cli-1.40.0/maestro.zip -o "$RUNNER_TEMP/maestro.zip"
+          curl --fail --location --retry 2 https://github.com/mobile-dev-inc/Maestro/releases/download/cli-1.40.0/checksums_sha256.txt -o "$RUNNER_TEMP/maestro-checksums.txt"
+          cd "$RUNNER_TEMP"
+          grep -E '[[:space:]]\*?maestro\.zip$' maestro-checksums.txt | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+      - name: Native install, buttons and restart
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: "true"
+          CANDIDATE: ${{ inputs.release_artifact }}
+        run: |
+          maestro --version
+          if [[ "$CANDIDATE" == true ]]; then
+            bash qa/android-regression.sh candidate/app-release.apk candidate
+          else
+            bash qa/android-regression.sh expo/android/app/build/outputs/apk/release/app-release.apk fixture
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: qa-android-${{ github.run_id }}-${{ github.run_attempt }}
+          path: qa-results/android/
+          if-no-files-found: warn
+          retention-days: 3
+  release-gate:
+    if: always() && inputs.release_artifact == true
+    needs: [regression, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Fail closed on failed, cancelled or skipped checks
+        env:
+          WEB: ${{ needs.regression.result }}
+          NATIVE: ${{ needs.android.result }}
+        run: |
+          test "$WEB" = success
+          test "$NATIVE" = success
+          echo "Candidate UI gate passed. Real Google, provider and physical-device acceptance remain separate."
