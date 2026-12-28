@@ -743,3 +743,8 @@ Porcentajes sin cambios. Nada validado en Android.
 - Correcciones candidatas de TypeScript estricto en preferencias, reconciliación y API de estado; requieren typecheck y pruebas antes de fusionar. OTA sigue sin desplegar.
 
 - Usuario autoriza desarrollo directo en main; no publicar APK sin validación. Correcciones incorporadas, pruebas pendientes.
+
+### 2026-12-28 — Validación de main y preparación APK OTA
+- [P] GitHub Actions 52227272078: OTA unit tests, bash syntax, TypeScript web y Vitest aprobados en 5bafbc7. No equivale a validación Android.
+- [C] ed36654: compilación manual desde main con URL y certificado público OTA obligatorios; requiere configurar variables y verificar firma Android.
+- [Pend] Cloudflare, certificado definitivo, publicación firmada, prueba OTA real y regresiones visuales.
