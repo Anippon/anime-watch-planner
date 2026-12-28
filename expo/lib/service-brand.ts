@@ -81,6 +81,6 @@ export function serviceBrand(service: string | undefined, url: string) {
   const hostname = host(url);
   const match = service
     ? brands.find((brand) => brand.match.test(service.trim()))
-    : brands.find((brand) => domains[brand.logo].some(domain => hostname === domain || hostname.endsWith("." + domain)));
+    : brands.find((brand) => domains[brand.logo]?.some(domain => hostname === domain || hostname.endsWith("." + domain)));
   return match ?? fallback;
 }
