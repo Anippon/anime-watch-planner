@@ -6,7 +6,7 @@ export type RepairTarget = { title: string; malId: number | null; anilistId: num
 export const targetFor = (w: Series | Film): RepairTarget => ({
   title: w.title, malId: w.malId ?? null, anilistId: w.anilistId ?? null,
   format: "kind" in w ? "TV" : w.type === "anime" ? "MOVIE" : w.type === "ova" ? "OVA" : w.type === "ona" ? "ONA" : w.type === "special" ? "SPECIAL" : "ALL",
-  year: "kind" in w ? (w.kind === "simulcast" && w.premiere ? Number(w.premiere.slice(0,4)) : undefined) : w.releaseDate ? Number(w.releaseDate.slice(0,4)) : undefined,
+  year: "kind" in w ? (w.kind === "simulcast" && !w.continuing && w.premiere ? Number(w.premiere.slice(0,4)) : undefined) : w.releaseDate ? Number(w.releaseDate.slice(0,4)) : undefined,
   supported: "kind" in w ? w.kind !== "liveaction" && (!w.custom || !!(w.malId || w.anilistId)) : w.type !== "live",
 });
 export const publicCover = (url?: string | null): string | undefined => {
