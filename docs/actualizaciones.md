@@ -131,17 +131,13 @@ provocan rechazo; no se ofrece continuar sin verificación.
 - Si se filtra la clave del manifiesto: cambiar clave y publicar; los APK anteriores dejan de aceptar avisos nuevos
   y hay que instalar a mano el siguiente.
 
-## OTA: workflow preparado en `main`, aún sin desplegar
-`app.config.js` la activa solo con `AWP_OTA_URL` (HTTPS) y `AWP_OTA_CERTIFICATE` (certificado público PEM); el script
-de compilación transmite ambas y las variables de versión, y anota la huella nativa del APK (`runtimeVersion`).
-1. En tu equipo: `npx expo-updates codesigning:generate` crea certificado y clave RSA. El certificado es público; la
-   clave privada va solo al secreto de Actions `AWP_OTA_PRIVATE_KEY` (repositorio o entorno protegido), nunca al repositorio.
-2. Desplegar `ota/` en Workers Free (`npx wrangler deploy` desde `ota/`); su dirección es `AWP_OTA_URL`.
-3. Compilar e instalar una vez el APK base con esas dos variables y la misma firma; copiar la huella del resumen.
-4. Publicar: `expo export --platform android`, `expo config --json --type public`, `node scripts/ota-publish.mjs`
-   con `AWP_OTA_RUNTIME` igual a esa huella, y volver a desplegar `ota/`.
-5. Cerrar y abrir la app dos veces: la primera descarga, la segunda aplica. Un cambio nativo exige APK nuevo.
-Pruebas: `node --test ota/ota.test.mjs`. Nada de esto se ha desplegado ni probado en un teléfono.
+## OTA: infraestructura preparada
+
+`app.config.js` habilita `expo-updates` solo cuando `AWP_OTA_URL` y `AWP_OTA_CERTIFICATE_PEM` se incorporan a una compilación nativa. Las variables y secretos OTA ya están en GitHub y el Worker `awp-ota` quedó publicado por el workflow de arranque en Cloudflare. El endpoint es `https://awp-ota.mgs-metal-gear-solid.workers.dev`; requiere los encabezados del protocolo Expo y sin ellos devuelve una solicitud inválida. El Worker vacío responde sin actualización cuando todavía no hay bundle firmado para un runtime.
+
+No se compiló ni se dejó una APK base, de acuerdo con la instrucción de usar Lovable para conservar recursos. La instalación actual, que tiene OTA desactivada, no puede recibir bundles OTA. Para que una instalación reciba OTA se necesita una compilación nativa que incluya esas dos variables y el certificado configurado; el runtime del workflow de publicación debe coincidir exactamente con el fingerprint de esa compilación. La publicación de bundles no compila APK.
+
+Un cambio nativo seguirá requiriendo una compilación. Los cambios compatibles con el mismo runtime pueden publicarse mediante `ota-publish.yml`; el Worker entrega el manifiesto y la firma generados por el script de publicación, y no acepta manifiestos sin firma.
 
 ## OTA coordinada con Lovable en `main`
 
