@@ -110,6 +110,7 @@ export default function SeriesScreen() {
   const hype = hypeOf(s, ctx);
   const info = episodeFor(s, today, baseLive);
   const upcoming=nextConfirmedAiring(live?.schedule);
+  const links = streamLinks(s, live);
   // Agent input must never inherit the root ID for a different season.
   const exactAni=s.parts.length?seasonPart?.anilistId:s.anilistId;
   const exactMal=s.parts.length?seasonPart?.malId:s.malId;
@@ -151,11 +152,11 @@ export default function SeriesScreen() {
           <Text className="text-[15px] text-muted-foreground">
             {film ? (film.watched ? "Vista" : "Pendiente") : (total ? `${total} episodios` : "Episodios por confirmar")+" · "+(state.watched[s.id] ?? []).length+" vistos"}
           </Text>
-          {s.kind==="simulcast" ? (upcoming ? <AiringCountdown {...upcoming} header/> : <Text className="text-[12px] text-muted-foreground">Próxima emisión: horario por confirmar</Text>) : null}
+          {s.kind==="simulcast" ? (upcoming ? <AiringCountdown {...upcoming} header streamingConfirmed={links.some((link) => link.direct && !link.manual)} /> : <Text className="text-[12px] text-muted-foreground">Próxima emisión: horario por confirmar</Text>) : null}
         </View>
       </View>
       <View className="flex-row flex-wrap gap-stack">
-        {streamLinks(s, live).map((l) => (
+        {links.map((l) => (
           <ServiceLink key={l.site} service={l.manual?"Manual":l.site} url={l.url} label={streamLinkLabel(l)} accessibilityLabel={streamLinkAccessibilityLabel(l,s.title)} />
         ))}
       </View>
