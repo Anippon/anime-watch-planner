@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2026.12.28.3",
+    "date": "28/12/2026",
+    "changes": [
+      "Antes de descargar, se muestra el tamaño total exacto de los archivos OTA y un resumen de cambios.",
+      "Ajustes incluye las seis fases del roadmap en «Futuras actualizaciones»."
+    ]
+  },
+  {
     "version": "OTA 2026.12.28.2",
     "date": "28/12/2026",
     "changes": [
