@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2026.12.28.4",
+    "date": "28/12/2026",
+    "changes": [
+      "El tamaño total de descarga aparece dentro del mismo diálogo de cambios, junto al resumen, antes de descargar.",
+      "Se conserva el roadmap desplegable de seis niveles en Ajustes."
+    ]
+  },
+  {
     "version": "OTA 2026.12.28.3",
     "date": "28/12/2026",
     "changes": [
