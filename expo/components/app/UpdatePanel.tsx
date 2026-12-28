@@ -4,16 +4,11 @@ import { Alert, View } from "react-native";
 import history from "../../ota-history.json";
 import futureRoadmap from "../../future-roadmap.json";
 
-function otaDownloadSummary(manifest: unknown): { notes: string; bytes?: number; files?: number } {
-  if (!manifest || typeof manifest !== "object") return { notes: "" };
-  const value = manifest as { metadata?: { awpReleaseNotes?: unknown; awpDownloadBytes?: unknown }; assets?: unknown[]; launchAsset?: unknown };
-  return {
-    notes: typeof value.metadata?.awpReleaseNotes === "string" ? value.metadata.awpReleaseNotes.slice(0, 2000) : "",
-    bytes: typeof value.metadata?.awpDownloadBytes === "number" && Number.isFinite(value.metadata.awpDownloadBytes) ? value.metadata.awpDownloadBytes : undefined,
-    files: (Array.isArray(value.assets) ? value.assets.length : 0) + (value.launchAsset ? 1 : 0),
-  };
+function updateNotes(manifest: unknown): string {
+  if (!manifest || typeof manifest !== "object") return "";
+  const metadata = (manifest as { metadata?: { awpReleaseNotes?: unknown } }).metadata;
+  return typeof metadata?.awpReleaseNotes === "string" ? metadata.awpReleaseNotes.slice(0, 2000) : "";
 }
-
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { checkAppUpdate, downloadAndInstallUpdate, installedApp } from "@/lib/app-update";
@@ -55,13 +50,9 @@ export function UpdatePanel({ backup }: { backup: () => Promise<void> }) {
         setOtaStatus("No hay una actualización OTA nueva. Esta app ya tiene el código más reciente publicado.");
         return;
       }
-      const summary = otaDownloadSummary(available.manifest);
-      const size = summary.bytes === undefined
-        ? "Peso de archivos: no informado por esta publicación."
-        : `Peso de archivos: ${(summary.bytes / 1_000_000).toFixed(2)} MB (${summary.bytes.toLocaleString("es-CL")} bytes) · ${summary.files} archivos.`;
-      const description = [size, summary.notes].filter(Boolean).join("\n\n");
-      {
-        const proceed = await new Promise<boolean>(resolve => Alert.alert("Cambios disponibles", description, [
+      const notes = updateNotes(available.manifest);
+      if (notes) {
+        const proceed = await new Promise<boolean>(resolve => Alert.alert("Cambios disponibles", notes, [
           { text: "Después", style: "cancel", onPress: () => resolve(false) },
           { text: "Descargar", onPress: () => resolve(true) },
         ], { cancelable: true, onDismiss: () => resolve(false) }));
