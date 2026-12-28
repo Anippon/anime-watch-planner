@@ -1,5 +1,5 @@
 const brands = [
-  { name: "Crunchyroll", match: /crunchyroll/i, color: "#F47521", bg: "#653016", logo: "crunchyroll" },
+  { name: "Crunchyroll", match: /crunchyroll/i, color: "#F47521", bg: "#9A3D0C", logo: "crunchyroll" },
   { name: "Netflix", match: /netflix/i, color: "#E50914", bg: "#64151C", logo: "netflix" },
   { name: "Prime Video", match: /prime video|primevideo|amazon/i, color: "#00A8E1", bg: "#12465E", logo: "primevideo" },
   { name: "Disney+", match: /disney/i, color: "#8394FF", bg: "#252E68", logo: "disneyplus" },
