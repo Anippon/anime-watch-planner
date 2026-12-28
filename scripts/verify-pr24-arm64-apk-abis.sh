@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if (($# != 1)); then
-  echo "ERROR [apk-abi]: expected one APK path." >&2
+if (($# < 1 || $# > 2)); then
+  echo "ERROR [apk-abi]: expected APK path and optional ABI (arm64-v8a or x86_64)." >&2
   exit 2
 fi
 
 apk_path="$1"
+expected_abi="${2:-arm64-v8a}"
+case "$expected_abi" in
+  arm64-v8a|x86_64) ;;
+  *) echo "ERROR [apk-abi]: unsupported ABI: $expected_abi" >&2; exit 2 ;;
+esac
 if [[ -L "$apk_path" || ! -f "$apk_path" || ! -s "$apk_path" ]]; then
   echo "ERROR [apk-abi]: APK must be a non-empty regular file, not a symlink." >&2
   exit 1
@@ -16,12 +21,13 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 2
 fi
 
-python3 - "$apk_path" <<'PY'
+python3 - "$apk_path" "$expected_abi" <<'PY'
 import pathlib
 import sys
 import zipfile
 
 apk_path = pathlib.Path(sys.argv[1])
+expected_abi = sys.argv[2]
 try:
     with zipfile.ZipFile(apk_path) as archive:
         entries = archive.namelist()
@@ -29,29 +35,21 @@ except (OSError, zipfile.BadZipFile) as error:
     print(f"ERROR [apk-abi]: could not inspect APK contents: {error}", file=sys.stderr)
     raise SystemExit(1)
 
-arm64_prefix = "lib/arm64-v8a/"
-arm64_library_count = 0
+expected_prefix = f"lib/{expected_abi}/"
+library_count = 0
 for entry in entries:
-    if not entry.startswith("lib/") or entry in ("lib/", arm64_prefix):
+    if not entry.startswith("lib/") or entry == "lib/":
         continue
-    relative_path = entry[len(arm64_prefix):] if entry.startswith(arm64_prefix) else ""
-    if (
-        relative_path
-        and "/" not in relative_path
-        and relative_path.endswith(".so")
-        and not entry.endswith("/")
-    ):
-        arm64_library_count += 1
+    relative_path = entry[len(expected_prefix):] if entry.startswith(expected_prefix) else ""
+    if relative_path and "/" not in relative_path and relative_path.endswith(".so") and not entry.endswith("/"):
+        library_count += 1
         continue
-    print(f"ERROR [apk-abi]: unexpected native-library path: {entry}", file=sys.stderr)
+    print(f"ERROR [apk-abi]: expected only {expected_abi}; found unexpected native-library path: {entry}", file=sys.stderr)
     raise SystemExit(1)
 
-if arm64_library_count == 0:
-    print("ERROR [apk-abi]: APK contains no arm64-v8a native libraries.", file=sys.stderr)
+if library_count == 0:
+    print(f"ERROR [apk-abi]: APK contains no {expected_abi} native libraries.", file=sys.stderr)
     raise SystemExit(1)
 
-print(
-    f"OK [apk-abi]: found {arm64_library_count} arm64-v8a native libraries "
-    "and no other lib/ ABI."
-)
+print(f"OK [apk-abi]: found {library_count} {expected_abi} native libraries and no other lib/ ABI.")
 PY
