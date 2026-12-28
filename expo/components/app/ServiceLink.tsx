@@ -19,11 +19,6 @@ const serviceLogos: Record<string, ImageSourcePropType> = {
   youtube: require("../../assets/service-logos/youtube.png"),
   youtubemusic: require("../../assets/service-logos/youtubemusic.png"),
 };
-const monochrome = new Set([
-  "applemusic", "appletv", "crunchyroll", "hbomax", "instagram", "myanimelist",
-  "netflix", "paramountplus", "spotify", "tiktok", "x", "youtube", "youtubemusic",
-]);
-
 type ServiceLinkProps = {
   url: string;
   label: string;
@@ -54,7 +49,7 @@ export function ServiceLink({
         opacity: pressed ? 0.78 : 1,
         borderWidth: 1,
         borderColor: `${brand.color}88`,
-        borderRadius: 12,
+        borderRadius: 999,
         overflow: "hidden",
       })}
     >
@@ -93,7 +88,6 @@ export function ServiceLink({
               style={{
                 width: compact ? 18 : 20,
                 height: compact ? 18 : 20,
-                tintColor: monochrome.has(brand.logo ?? "") ? "#FFFFFF" : undefined,
               }}
             />
           </View>
