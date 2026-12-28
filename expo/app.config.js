@@ -12,6 +12,10 @@ module.exports = ({ config }) => {
     if (!url?.startsWith("https://") || !certificate || !fs.existsSync(certificate)) {
       throw new Error("La actualización OTA requiere AWP_OTA_URL (https) y AWP_OTA_CERTIFICATE (archivo existente)");
     }
+    const pem = fs.readFileSync(certificate, "utf8");
+    if (pem.includes("PRIVATE KEY") || !pem.includes("-----BEGIN CERTIFICATE-----")) {
+      throw new Error("AWP_OTA_CERTIFICATE debe ser el certificado público (PEM), nunca la clave privada");
+    }
   }
   return {
     ...config,

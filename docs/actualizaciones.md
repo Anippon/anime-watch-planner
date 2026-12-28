@@ -131,9 +131,14 @@ provocan rechazo; no se ofrece continuar sin verificación.
 - Si se filtra la clave del manifiesto: cambiar clave y publicar; los APK anteriores dejan de aceptar avisos nuevos
   y hay que instalar a mano el siguiente.
 
-## OTA pendiente
-`app.config.js` la activa solo con `AWP_OTA_URL` (HTTPS) y `AWP_OTA_CERTIFICATE`; `runtimeVersion` usa la huella
-nativa, así que un cambio nativo exige APK nuevo. GitHub Releases no sirve como servidor OTA (el protocolo de
-`expo-updates` necesita cabeceras propias). Opciones: EAS Update (cuota gratuita limitada; revisar en su web si la
-firma de actualizaciones exige plan de pago) o un servidor propio del protocolo, p. ej. en Workers Free.
-Ninguna está contratada ni probada.
+## OTA: preparado, sin desplegar
+`app.config.js` la activa solo con `AWP_OTA_URL` (HTTPS) y `AWP_OTA_CERTIFICATE` (certificado público PEM); el script
+de compilación transmite ambas y las variables de versión, y anota la huella nativa del APK (`runtimeVersion`).
+1. En tu equipo: `npx expo-updates codesigning:generate` crea certificado y clave RSA. El certificado es público; la
+   clave privada va solo al secreto `AWP_OTA_PRIVATE_KEY` del entorno `release` de GitHub, nunca al repositorio.
+2. Desplegar `ota/` en Workers Free (`npx wrangler deploy` desde `ota/`); su dirección es `AWP_OTA_URL`.
+3. Compilar e instalar una vez el APK base con esas dos variables y la misma firma; copiar la huella del resumen.
+4. Publicar: `expo export --platform android`, `expo config --json --type public`, `node scripts/ota-publish.mjs`
+   con `AWP_OTA_RUNTIME` igual a esa huella, y volver a desplegar `ota/`.
+5. Cerrar y abrir la app dos veces: la primera descarga, la segunda aplica. Un cambio nativo exige APK nuevo.
+Pruebas: `node --test ota/ota.test.mjs`. Nada de esto se ha desplegado ni probado en un teléfono.

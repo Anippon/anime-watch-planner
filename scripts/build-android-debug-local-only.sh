@@ -112,6 +112,34 @@ trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 
+# OTA is opt-in and all-or-nothing: an HTTPS server plus the PUBLIC signing certificate.
+# The private key never reaches this script; a file that carries one is rejected.
+ota_mode=0
+if [[ -n "${AWP_OTA_URL:-}" || -n "${AWP_OTA_CERTIFICATE:-}" ]]; then
+  if [[ ! "${AWP_OTA_URL:-}" =~ ^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/-]*)?$ ]]; then
+    echo "ERROR [ota-config]: AWP_OTA_URL must be an https URL without query, credentials or spaces." >&2
+    exit 2
+  fi
+  ota_cert="${AWP_OTA_CERTIFICATE:-}"
+  if [[ "$ota_cert" != /* || -L "$ota_cert" || ! -f "$ota_cert" ]]; then
+    echo "ERROR [ota-config]: AWP_OTA_CERTIFICATE must be the absolute path of an existing regular file." >&2
+    exit 2
+  fi
+  if grep -q 'PRIVATE KEY' "$ota_cert" || ! grep -q -- '-----BEGIN CERTIFICATE-----' "$ota_cert"; then
+    echo "ERROR [ota-config]: AWP_OTA_CERTIFICATE must be a PEM public certificate and must not contain a private key." >&2
+    exit 2
+  fi
+  ota_mode=1
+fi
+if [[ -n "${AWP_VERSION_CODE:-}" && ! "$AWP_VERSION_CODE" =~ ^[1-9][0-9]{0,8}$ ]]; then
+  echo "ERROR [version-config]: AWP_VERSION_CODE must be a positive integer." >&2
+  exit 2
+fi
+if [[ -n "${AWP_VERSION_NAME:-}" && ! "$AWP_VERSION_NAME" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]]; then
+  echo "ERROR [version-config]: AWP_VERSION_NAME must look like 1.2 or 1.2.3." >&2
+  exit 2
+fi
+
 safe_env=(
   "PATH=$PATH"
   "HOME=$temp_dir/home"
@@ -132,6 +160,15 @@ if [[ "$lovable_mode" == "1" ]]; then
     safe_env+=("$name=${!name}")
   done
 fi
+# app.config.js reads these; without them the APK is built with OTA off and the default version.
+if [[ "$ota_mode" == "1" ]]; then
+  safe_env+=("AWP_OTA_URL=$AWP_OTA_URL" "AWP_OTA_CERTIFICATE=$AWP_OTA_CERTIFICATE")
+fi
+for name in AWP_VERSION_CODE AWP_VERSION_NAME; do
+  if [[ -n "${!name:-}" ]]; then
+    safe_env+=("$name=${!name}")
+  fi
+done
 run_clean() {
   env -i "${safe_env[@]}" "$@"
 }
@@ -204,14 +241,29 @@ PY
 run_clean "$expo_dir/android/gradlew" -p "$expo_dir/android" \
   -PreactNativeArchitectures=arm64-v8a assembleRelease --no-daemon
 release_apk="$expo_dir/android/app/build/outputs/apk/release/app-release.apk"
-run_clean python3 - "$release_apk" "$lovable_mode" <<'PY'
-import os, sys, zipfile
+run_clean python3 - "$release_apk" "$lovable_mode" "$ota_mode" "$temp_dir/ota-runtime.txt" <<'PY'
+import os, re, sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as z:
     bundles = [i for i in z.infolist() if i.filename == "assets/index.android.bundle" and i.file_size > 10000]
     if len(bundles) != 1:
         raise SystemExit("Missing or ambiguous embedded React Native JS bundle")
     bundle = z.read(bundles[0])
     print("OK: embedded JS bundle", len(bundle), "bytes")
+    names = z.namelist()
+    if sys.argv[3] == "1":
+        # expo-updates writes the native fingerprint here; an update must be published for exactly this value.
+        if "assets/fingerprint" not in names:
+            raise SystemExit("OTA requested but the APK carries no runtime fingerprint")
+        runtime = z.read("assets/fingerprint").decode("ascii", "strict").strip()
+        if not re.fullmatch(r"[0-9a-f]{32,64}", runtime):
+            raise SystemExit("Unexpected OTA runtime fingerprint format")
+        url = os.environ["AWP_OTA_URL"]
+        manifest = z.read("AndroidManifest.xml")
+        if url.encode("utf-8") not in manifest and url.encode("utf-16-le") not in manifest:
+            raise SystemExit("OTA URL is not present in the compiled AndroidManifest")
+        with open(sys.argv[4], "w") as out:
+            out.write(runtime)
+        print("OK [ota-config]: update URL embedded; runtime", runtime)
     if sys.argv[2] == "1":
         for name in ("EXPO_PUBLIC_LOVABLE_API_URL", "EXPO_PUBLIC_LOVABLE_AUTH_ISSUER",
                      "EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID", "EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE"):
@@ -236,6 +288,10 @@ cert_sha256="$PR24_CERT_SHA256"
 apk_size="$PR24_APK_SIZE_BYTES"
 [[ "$cert_sha256" == "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" ]] || { echo "Unexpected final certificate"; exit 1; }
 
+ota_runtime=""
+if [[ "$ota_mode" == "1" ]]; then
+  ota_runtime="$(cat "$temp_dir/ota-runtime.txt")"
+fi
 summary_file="$temp_dir/summary.md"
 if ! {
   if [[ "$lovable_mode" == "1" ]]; then
@@ -248,6 +304,11 @@ if ! {
   printf '%s\n' "- Size: ${apk_size} bytes"
   printf '%s\n' "- APK SHA-256: ${apk_sha256}"
   printf '%s\n' "- Debug certificate SHA-256: ${cert_sha256}"
+  if [[ "$ota_mode" == "1" ]]; then
+    printf '%s\n' "- OTA enabled (signed updates only). Runtime version for publishing: ${ota_runtime}"
+  else
+    printf '%s\n' "- OTA disabled in this build (AWP_OTA_URL / AWP_OTA_CERTIFICATE not provided)."
+  fi
   if [[ "$lovable_mode" == "1" ]]; then
     printf '%s\n' "- All four Lovable public build values verified in embedded JS; actual Google sign-in and sync still require Android testing."
   else
