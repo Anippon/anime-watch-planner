@@ -1,0 +1,56 @@
+[
+  {
+    "phase": 1,
+    "title": "Infraestructura",
+    "items": [
+      "Revisar e integrar PR #16; validar reparación y diagnóstico en Android.",
+      "Medir rendimiento y completar pruebas nativas.",
+      "Asegurar continuidad de firma, distribución y restauración."
+    ]
+  },
+  {
+    "phase": 2,
+    "title": "Catálogo y fichas",
+    "items": [
+      "Validar catálogo y fichas en Android; mejorar filtros por plataforma cuando haya fuente fiable.",
+      "Completar relaciones, galerías y metadatos con fuentes verificables.",
+      "Mantener el widget nativo como bloqueado; fortalecer alternativa de tarjeta y avisos."
+    ]
+  },
+  {
+    "phase": 3,
+    "title": "Idioma e identificación",
+    "items": [
+      "Verificar descarga de modelos, traducción sin conexión y persistencia en Android.",
+      "Completar rōmaji para artistas, seiyuus, estudios y episodios.",
+      "Ampliar cobertura de traducción y validar calidad."
+    ]
+  },
+  {
+    "phase": 4,
+    "title": "Multimedia",
+    "items": [
+      "Completar canciones y variantes TV/Full.",
+      "Verificar enlaces y disponibilidad territorial con fuentes oficiales.",
+      "Añadir reproductor donde los derechos y fuentes lo permitan."
+    ]
+  },
+  {
+    "phase": 5,
+    "title": "Perfiles y redes",
+    "items": [
+      "Desarrollar perfiles independientes y relaciones.",
+      "Incorporar cuentas oficiales y noticias.",
+      "Crear lector y navegador con privacidad y bloqueo de anuncios."
+    ]
+  },
+  {
+    "phase": 6,
+    "title": "IA integrada",
+    "items": [
+      "Validar inferencia autenticada y experiencia en Android.",
+      "Añadir fuentes, visión y acciones controladas.",
+      "Ampliar memoria y mantener el servicio dentro de límites operativos."
+    ]
+  }
+]
