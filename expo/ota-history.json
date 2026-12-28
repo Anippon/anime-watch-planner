@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2026.12.28.7",
+    "date": "28/12/2026",
+    "changes": [
+      "«Pendientes» resalta con color de énfasis y la cantidad sin ver en una insignia.",
+      "Cada pendiente incluye una miniatura oficial a la izquierda del título, validada por identidad exacta de obra y temporada."
+    ]
+  },
+  {
     "version": "OTA 2026.12.28.6",
     "date": "28/12/2026",
     "changes": [
