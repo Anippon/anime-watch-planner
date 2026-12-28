@@ -44,8 +44,14 @@ fs.mkdirSync(out,{recursive:true});
    await button("Por título").click(); await visible(page.getByLabel("Buscar anime por título"));
    steps.push("All main tabs and both catalog search modes respond");
    await tab("Ajustes").click(); await visible(txt("Sin cuenta")); await visible(txt("Cupo por día")); await snap("05-settings");
-   await tab("Calendario").click(); await visible(txt("Tu semana de anime"));
-   await page.reload({waitUntil:"domcontentloaded"}); await visible(txt("Tu semana de anime"));
+   await tab("Calendario").click();
+   // Expo Router may keep a previous calendar DOM mounted. Check the selected
+   // accessible tab and progressbar of the active screen, not duplicate text.
+   await visible(page.getByRole("tab",{name:"Calendario",selected:true,exact:true}));
+   await visible(page.getByRole("progressbar",{name:"Avance del día",exact:true}));
+   await page.reload({waitUntil:"domcontentloaded"});
+   await visible(page.getByRole("tab",{name:"Calendario",selected:true,exact:true}));
+   await visible(page.getByRole("progressbar",{name:"Avance del día",exact:true}));
    assert.equal(await button("Seguir sin cuenta").count(),0);
    steps.push("Guest session survives reload");
    assert.deepEqual(errors,[],"Uncaught JS errors");
