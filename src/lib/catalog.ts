@@ -26,7 +26,7 @@ export type CatalogStatus = "all" | "airing" | "upcoming";
 export type CatalogFormat = "ALL" | "TV" | "MOVIE" | "OVA" | "ONA" | "SPECIAL";
 export type WorkIds = { malId: number | null; anilistId: number | null };
 export type Work = WorkIds & {
-  title: string; romaji?: string | undefined; cover: string | null; format: string | null;
+  title: string; romaji?: string | undefined; english?: string | null | undefined; cover: string | null; format: string | null;
   episodes: number | null; status: string; startDate: string | null;
   synopsis?: string | undefined; nextAiring?: {episode:number; at:number} | undefined; source:Provider;
 };
@@ -53,7 +53,7 @@ export const statusMal = (s?:string) => s==="Finished Airing" ? "FINISHED" : s==
 const plain = (s?:string|null) => (s ?? "").replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]+>/g,"").replace(/&amp;/g,"&").trim();
 const iso = (s?:string|null) => s && /^\d{4}-\d{2}-\d{2}/.test(s) ? s.slice(0,10) : null;
 export function malWork(m:MalAnime):Work {
-  return { malId:m.mal_id, anilistId:null, title:m.title_english || m.title,romaji:m.title,
+  return { malId:m.mal_id, anilistId:null, title:m.title_english || m.title,romaji:m.title,english:m.title_english ?? null,
     cover:m.images?.jpg?.large_image_url ?? m.images?.jpg?.image_url ?? null,format:formatMal(m.type),
     episodes:m.episodes ?? null,status:statusMal(m.status),startDate:iso(m.aired?.from),
     synopsis:plain(m.synopsis),source:"MyAnimeList" };
@@ -61,7 +61,7 @@ export function malWork(m:MalAnime):Work {
 export function aniWork(m:AniAnime):Work {
   const d=m.startDate;
   return {malId:positiveId(m.idMal)?m.idMal:null,anilistId:m.id,title:m.title.english || m.title.romaji || m.title.native || "Sin título",
-    romaji:m.title.romaji,cover:m.coverImage?.large ?? null,format:m.format ?? null,episodes:m.episodes ?? null,
+    romaji:m.title.romaji,english:m.title.english,cover:m.coverImage?.large ?? null,format:m.format ?? null,episodes:m.episodes ?? null,
     status:m.status ?? "",startDate:d?.year && d.month && d.day ? [d.year,String(d.month).padStart(2,"0"),String(d.day).padStart(2,"0")].join("-") : null,
     synopsis:plain(m.description),nextAiring:m.nextAiringEpisode?{episode:m.nextAiringEpisode.episode,at:m.nextAiringEpisode.airingAt}:undefined,source:"AniList"};
 }

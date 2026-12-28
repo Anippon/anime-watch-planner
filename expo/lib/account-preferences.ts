@@ -1,6 +1,6 @@
 // Whitelist portable personal choices; never include tokens or device caches.
 export type PortableTranslation = { auto?: boolean; fallback?: boolean; queuePaused?: boolean };
-export interface ArtworkPreference { favoriteUrl?: string | null; rotateDaily?: boolean }
+export interface ArtworkPreference { favoriteUrl?: string | null; rotateDaily?: boolean; updatedAt?: number; anilistId?: number; malId?: number }
 export interface AccountPreferences {
   translation?: PortableTranslation;
   artwork?: Record<string, ArtworkPreference>;
@@ -29,6 +29,11 @@ export function normalizeAccountPreferences(raw: unknown): AccountPreferences {
     const item: ArtworkPreference = {};
     if (value.favoriteUrl === null || imageUrl(value.favoriteUrl)) item.favoriteUrl = value.favoriteUrl;
     if (typeof value.rotateDaily === "boolean") item.rotateDaily = value.rotateDaily;
+    if (typeof value.updatedAt === "number" && Number.isSafeInteger(value.updatedAt) && value.updatedAt > 0) item.updatedAt = value.updatedAt;
+    for (const id of ["anilistId","malId"] as const) {
+      const n=value[id];
+      if(typeof n==="number" && Number.isSafeInteger(n) && n>0 && n<=2147483647)item[id]=n;
+    }
     if (Object.keys(item).length) artwork[key] = item;
   }
   return { ...(Object.keys(translation).length ? { translation } : {}), ...(Object.keys(artwork).length ? { artwork } : {}) };

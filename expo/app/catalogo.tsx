@@ -3,7 +3,8 @@ import { ActivityIndicator,FlatList,Linking,Pressable,TextInput,View } from "rea
 import { useLocalSearchParams,useRouter } from "expo-router";
 import { useStore } from "@/lib/app-store";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
-import { Cover } from "@/components/app/parts";
+import { WorkArtworkCover } from "@/components/app/WorkArtworkCover";
+import { WorkTitle } from "@/components/app/WorkTitle";
 import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
 import { GENRES,workKey,type CatalogFormat,type CatalogStatus,type Provider,type Work } from "@/lib/catalog";
@@ -13,6 +14,7 @@ import { getNetworkMode, networkReady, subscribeNetworkMode } from "@/lib/networ
 import { cacheDatabase } from "@/lib/cache-db";
 import { normalizeCharacterText,type CharacterAnimeHit } from "@/lib/character-search";
 import { searchLocalCharacters } from "@/lib/local-character-search";
+import { artworkCandidate,type ArtworkCandidate } from "@/lib/work-media";
 
 const filters:{label:string;value:CatalogFormat}[]=[{label:"Todas",value:"ALL"},{label:"Series",value:"TV"},{label:"Películas",value:"MOVIE"},{label:"OVA",value:"OVA"},{label:"ONA",value:"ONA"},{label:"Especiales",value:"SPECIAL"}];
 export default function CatalogScreen(){
@@ -230,15 +232,19 @@ export default function CatalogScreen(){
   </View>;
   return <View className="flex-1 bg-background">
     <FlatList data={visibleRows} ListHeaderComponent={header} keyExtractor={workKey} keyboardShouldPersistTaps="handled" contentContainerStyle={{paddingHorizontal:16,paddingBottom:20,gap:10}}
-      renderItem={({item:w})=><Pressable accessibilityRole="button" className="flex-row gap-stack rounded-card bg-card p-item" onPress={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(w),title:w.title}})}>
-        <Cover src={w.cover} title={w.title} className="h-[96px] w-[64px]"/>
-        <View className="flex-1 justify-center gap-inline">
-          <Text className="font-bold text-[16px]">{w.romaji??w.title} ›</Text>
-          {w.romaji&&w.title!==w.romaji?<Text>{w.title}</Text>:null}
-          <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4)??w.year,w.episodes&&w.episodes+" ep.",w.score!=null&&"★ "+w.score+" ("+w.source+")",w.votes!=null&&w.votes.toLocaleString("es-CL")+" votos",!(w.score&&w.score>0)&&w.popularity!=null&&"Hype inicial: "+w.popularity.toLocaleString("es-CL")+" seguidores"].filter(Boolean).join(" · ")}</Text>
-          {w.nextAiring?<AiringCountdown {...w.nextAiring} compact/>:null}
-        </View>
-      </Pressable>}
+      renderItem={({item:w})=>{
+        const live=w.anilistId?ctx.live[w.anilistId]:undefined;
+        const ids={anilistId:w.anilistId??null,malId:w.malId??live?.malId??null};
+        const images=[w.cover,live?.cover,...(live?.previousCovers??[])].map(url=>artworkCandidate(url,ids)).filter((image):image is ArtworkCandidate=>!!image);
+        return <Pressable accessibilityRole="button" className="flex-row gap-stack rounded-card bg-card p-item" onPress={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(w),title:w.title}})}>
+          <WorkArtworkCover ids={ids} candidates={images} fallbackUrl={w.cover} title={w.title} className="h-[96px] w-[64px]"/>
+          <View className="flex-1 justify-center gap-inline">
+            <WorkTitle romaji={w.romaji} english={w.english??(w.source==="AniList"?w.title:null)} fallback={`${w.title} ›`} primaryClassName="font-bold text-[16px]" secondaryClassName="text-[12px] text-muted-foreground"/>
+            <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4)??w.year,w.episodes&&w.episodes+" ep.",w.score!=null&&"★ "+w.score+" ("+w.source+")",w.votes!=null&&w.votes.toLocaleString("es-CL")+" votos",!(w.score&&w.score>0)&&w.popularity!=null&&"Hype inicial: "+w.popularity.toLocaleString("es-CL")+" seguidores"].filter(Boolean).join(" · ")}</Text>
+            {w.nextAiring?<AiringCountdown {...w.nextAiring} compact/>:null}
+          </View>
+        </Pressable>;
+      }}
       ListFooterComponent={<View className="gap-stack py-item">
         {busy?<View accessibilityLiveRegion="polite" className="flex-row items-center gap-stack"><ActivityIndicator/><Text>{rows.length?"Actualizando resultados…":"Consultando catálogo…"}</Text></View>:error?<><Text>{error}</Text><Button variant="tinted" disabled={policy==="offline"} onPress={retryOnline}>Reintentar en línea</Button></>:
         !visibleRows.length?<Text>Sin coincidencias en esta página. {more?"Puedes cargar más obras o cambiar los filtros.":"Prueba otros filtros."}</Text>:null}

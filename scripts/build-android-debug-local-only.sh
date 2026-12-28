@@ -151,6 +151,10 @@ if [[ ! "$expected_package" =~ ^[A-Za-z][A-Za-z0-9_]*([.][A-Za-z][A-Za-z0-9_]*)+
   exit 2
 fi
 run_clean bun install --frozen-lockfile
+if [[ "${AWP_PREFLIGHT_TYPES:-0}" == "1" ]]; then
+  echo "Validating native and web Expo types before starting Gradle"
+  run_clean bun run typecheck
+fi
 react_native_architecture_sources=(
   "$expo_dir/node_modules/react-native/ReactAndroid/build.gradle.kts"
   "$expo_dir/node_modules/react-native/ReactAndroid/hermes-engine/build.gradle.kts"
@@ -265,3 +269,4 @@ if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
     exit 1
   fi
 fi
+

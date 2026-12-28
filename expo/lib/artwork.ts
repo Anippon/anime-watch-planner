@@ -20,6 +20,28 @@ export function seasonFor(s: Series, ep: number) {
   return index < 0 ? Math.max(0, parts.length-1) : index;
 }
 
+// The root is eligible only for the first adaptation, and never where a
+// known identifier conflicts. Later seasons without IDs deliberately stay blank.
+export function hasExactRootArtwork(s: Series, index: number) {
+  if (index !== 0) return false;
+  const part=seasons(s)[index];
+  if(!part || (!part.anilistId && !part.malId))return true;
+  if(part.anilistId && s.anilistId && part.anilistId!==s.anilistId)return false;
+  if(part.malId && s.malId && part.malId!==s.malId)return false;
+  return !!((part.anilistId && part.anilistId===s.anilistId)||(part.malId && part.malId===s.malId));
+}
+export function exactArtworkIds(s: Series, live: Record<number, LiveInfo>, index:number) {
+  const part=seasons(s)[index], root=hasExactRootArtwork(s,index);
+  const anilistId=part?.anilistId??(root?s.anilistId:null)??null;
+  const row=anilistId?live[anilistId]:undefined;
+  const malId=part?.malId??(row?.anilistId===anilistId?row?.malId:null)??(root?s.malId:null)??null;
+  return {anilistId,malId};
+}
+export function exactSeasonArtwork(s: Series, live: Record<number, LiveInfo>, index:number) {
+  const ids=exactArtworkIds(s,live,index), row=ids.anilistId?live[ids.anilistId]:undefined;
+  return row && row.anilistId===ids.anilistId && !(ids.malId && row.malId && ids.malId!==row.malId) ? row : undefined;
+}
+
 export function seasonMedia(s: Series, live: Record<number, LiveInfo>, index: number) {
   const id = seasons(s)[index]?.anilistId ?? s.anilistId;
   return id ? live[id] : undefined;

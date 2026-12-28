@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
 import { initialState, normalizeState } from "./initial";
+import { reconcile } from "./offline";
 import { toggleEpisode, toISO, type LiveCtx } from "./schedule";
 import { targetSeason } from "./season";
 import { applySync, needsLink, syncLive, syncMal } from "./sync";
@@ -61,6 +62,10 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
   const [busy, setBusy] = useState(false);
   const [detailId, openDetail] = useState<string | null>(null);
   const stateRef = useRef<UserState | null>(null);
+  const savedRef = useRef<UserState | null>(null);
+  const writing = useRef(Promise.resolve());
+  const activeOwner = useRef(userId);
+  activeOwner.current = userId;
   const liveRef = useRef(live);
   const malRef = useRef(mal);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -77,15 +82,18 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       if (error) throw error;
       if (data) return normalizeState(data.data);
       const fresh = initialState();
-      const ins = await supabase.from("user_states").upsert({ user_id: userId, data: JSON.parse(JSON.stringify(fresh)) });
+      const ins = await supabase.from("user_states").upsert({ user_id: userId, data: JSON.parse(JSON.stringify(fresh)) }, {onConflict:"user_id",ignoreDuplicates:true});
       if (ins.error) throw ins.error;
-      return fresh;
+      const current=await supabase.from("user_states").select("data").eq("user_id",userId).maybeSingle();
+      if(current.error)throw current.error;
+      return current.data?normalizeState(current.data.data):fresh;
     },
   });
 
   useEffect(() => {
     if (loaded.data && !stateRef.current) {
       stateRef.current = loaded.data;
+      savedRef.current = loaded.data;
       setState(loaded.data);
       setLive(readCache(LIVE_KEY, { at: 0, data: {} }));
       setMal(readCache(MAL_KEY, {}));
@@ -101,14 +109,31 @@ export function StoreProvider({ userId, children }: { userId: string; children: 
       setState(next);
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => {
-        const snapshot = stateRef.current;
-        if (!snapshot) return;
-        void supabase
-          .from("user_states")
-          .upsert({ user_id: userId, data: JSON.parse(JSON.stringify(snapshot)), updated_at: new Date().toISOString() })
-          .then(({ error }) => {
-            if (error) toast.error("No se pudo guardar tu avance. Revisa la conexión.");
-          });
+        // Serialize writes and merge against the most recent account row.
+        // A long-open browser must not erase new phone artwork preferences.
+        writing.current = writing.current.then(async()=>{
+          if(activeOwner.current!==userId)return;
+          const snapshot=stateRef.current, base=savedRef.current;
+          if(!snapshot||!base)return;
+          for(let attempt=0;attempt<3;attempt++){
+            const {data:row,error}=await supabase.from("user_states").select("data,updated_at").eq("user_id",userId).maybeSingle();
+            if(error||!row)throw error??Error("Estado no disponible");
+            if(activeOwner.current!==userId)return;
+            const merged=reconcile(base,snapshot,normalizeState(row.data));
+            let query=supabase.from("user_states").update({data:JSON.parse(JSON.stringify(merged)),updated_at:new Date().toISOString()}).eq("user_id",userId);
+            query=row.updated_at===null?query.is("updated_at",null):query.eq("updated_at",row.updated_at);
+            const result=await query.select("updated_at").maybeSingle();
+            if(result.error)throw result.error;
+            if(!result.data)continue; // another device updated the row; reread, don't overwrite
+            if(activeOwner.current!==userId)return;
+            savedRef.current=merged;
+            const latest=stateRef.current;
+            const next=latest&&latest!==snapshot?reconcile(snapshot,latest,merged):merged;
+            stateRef.current=next;setState(next);
+            return;
+          }
+          throw Error("Conflicto de sincronización");
+        }).catch(()=>{toast.error("No se pudo guardar tu avance. Revisa la conexión y reintenta.");});
       }, 600);
     },
     [userId],

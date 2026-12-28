@@ -8,7 +8,9 @@ import { Connections } from "@/components/app/Connections";
 import { RatingPanel } from "@/components/app/RatingPanel";
 import { AuditBox } from "@/components/app/AuditBox";
 import { ArtworkGallery } from "@/components/app/ArtworkGallery";
-import { hasMusic, seasonFor, seasonMedia, seasons } from "@/lib/artwork";
+import { WorkTitle } from "@/components/app/WorkTitle";
+import { useWorkArtwork } from "@/components/app/useWorkArtwork";
+import { exactArtworkIds, exactSeasonArtwork, hasExactRootArtwork, hasMusic, seasonFor, seasonMedia, seasons } from "@/lib/artwork";
 import { AnimeProfile } from "@/components/app/AnimeProfile";
 import { replacement, changeSlot } from "@/lib/replacement";
 import { displayTracks } from "@/lib/credits";
@@ -23,11 +25,13 @@ import { RatingInput } from "@/components/ui/RatingInput";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { useStore } from "@/lib/app-store";
-import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, shortDate, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
+import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, shortDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
 import { place } from "@/lib/season";
 import { savedTracks, songRatingIds } from "@/lib/sources";
 import type { Status } from "@/lib/types";
 import { readRating, scoreColor } from "@/lib/ratings";
+import { artworkCandidate, type ArtworkCandidate } from "@/lib/work-media";
+import { officialAnime } from "@/lib/mal-source";
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
@@ -46,13 +50,38 @@ export default function SeriesScreen() {
   const film = state?.films.find(x=>x.id===id);
   const s = useMemo(()=>film && state ? asSeries(film,state,ctx.live) : state?.series.find(x=>x.id===id),[film,state,ctx.live,id]);
   const [selectedPart,selectPart] = useState<number>();
-  const [artIndex,selectArt] = useState(0);
+  const [previewUrl,setPreviewUrl] = useState<string | null>(null);
+  const [malPictures,setMalPictures] = useState<{id:number;urls:string[]}|null>(null);
   const watched=state?.watched[s?.id??""]??[];
   const requestedEpisode=Number(ep)||Math.max(0,...watched)+1;
   const partIndex=selectedPart??(s?seasonFor(s,requestedEpisode):0);
   const seasonPart=s?seasons(s)[partIndex]:undefined;
-  const ani = seasonPart?.anilistId ?? s?.anilistId ?? null;
-  const malId = seasonPart?.malId ?? (ani ? ctx.live[ani]?.malId : null) ?? s?.malId ?? null;
+  const ani = seasonPart?.anilistId ?? (partIndex===0?s?.anilistId:null) ?? null;
+  const malId = seasonPart?.malId ?? (ani ? ctx.live[ani]?.malId : null) ?? (partIndex===0?s?.malId:null) ?? null;
+  const baseLive=s?liveOf(s,ctx):undefined;
+  const live=s
+    ? partIndex===0 ? seasonMedia(s,ctx.live,partIndex)??baseLive : seasonPart?.anilistId ? ctx.live[seasonPart.anilistId] : undefined
+    : undefined;
+  const artworkIds=s?exactArtworkIds(s,ctx.live,partIndex):{anilistId:null,malId:null};
+  const artLive=s?exactSeasonArtwork(s,ctx.live,partIndex):undefined;
+  const artworkCandidates=[
+    artLive?.cover,
+    ...(artLive?.previousCovers??[]),
+    ...(s&&hasExactRootArtwork(s,partIndex)?[s.cover]:[]),
+    ...(malPictures?.id===artworkIds.malId?malPictures.urls:[]),
+  ].map(url=>artworkCandidate(url,artworkIds)).filter((image):image is ArtworkCandidate=>!!image);
+  const artwork=useWorkArtwork(artworkIds,artworkCandidates);
+  const picture=previewUrl&&artwork.images.some(image=>image.url===previewUrl)?previewUrl:artwork.selectedUrl;
+  useEffect(()=>{setPreviewUrl(null);},[id,partIndex]);
+  useEffect(()=>{
+    const galleryId=artworkIds.malId;
+    if(!galleryId){setMalPictures(null);return;}
+    let active=true;
+    void officialAnime(galleryId).then(item=>{
+      if(active)setMalPictures({id:galleryId,urls:item?.pictures??[]});
+    }).catch(()=>{if(active)setMalPictures({id:galleryId,urls:[]});});
+    return()=>{active=false;};
+  },[artworkIds.malId]);
   const key = malId ?? -(ani ?? 0);
   const songs = ctx.mal[key];
   const [rating, setRating] = useState(false);
@@ -74,12 +103,9 @@ export default function SeriesScreen() {
         <Text className="text-center text-muted-foreground">Esta serie ya no está en tu lista.</Text>
       </View>
     );
-  const baseLive = liveOf(s, ctx);
   const part = partIndex;
-  const live = seasonMedia(s,ctx.live,part) ?? (part === 0 ? baseLive : undefined);
-  const posters = [...new Set([live?.cover,...(live?.previousCovers ?? []),part===0 ? s.cover : null].filter((u):u is string=>!!u))];
-  const picture = posters[artIndex] ?? posters[0] ?? null;
-  const chooseSeason = (index:number) => {selectPart(index);selectArt(0);};
+  const toggleFavorite=()=>{if(picture)void artwork.setFavorite(artwork.favoriteUrl===picture?null:picture);};
+  const chooseSeason = (index:number) => {selectPart(index);setPreviewUrl(null);};
   const mal = part === 0 ? malOf(s, ctx) : live?.malId ? ctx.mal[live.malId] : undefined;
   const hype = hypeOf(s, ctx);
   const info = episodeFor(s, today, baseLive);
@@ -120,7 +146,7 @@ export default function SeriesScreen() {
         <Cover expandable src={picture} title={s.title} className="h-[150px] w-[104px]" />
         <View className="flex-1 gap-inline">
           <Chip tone="warn">{s.platform}</Chip>
-          <Text className="text-[19px] font-extrabold leading-[23px]">{s.title}</Text>
+          <WorkTitle romaji={artLive?.titleRomaji} english={artLive?.titleEnglish} fallback={s.title} primaryClassName="text-[19px] font-extrabold leading-[23px]" secondaryClassName="text-[13px] text-muted-foreground" />
           <Text className="text-[15px] text-muted-foreground">{[s.category, s.premiere ? `estrena ${shortDate(s.premiere)}` : s.premiereNote].filter(Boolean).join(" · ")}</Text>
           <Text className="text-[15px] text-muted-foreground">
             {film ? (film.watched ? "Vista" : "Pendiente") : (total ? `${total} episodios` : "Episodios por confirmar")+" · "+(state.watched[s.id] ?? []).length+" vistos"}
@@ -130,7 +156,7 @@ export default function SeriesScreen() {
       </View>
       <View className="flex-row flex-wrap gap-stack">
         {streamLinks(s, live).map((l) => (
-          <ServiceLink key={l.site} service={l.site} url={l.url} label={`${l.direct ? "Abrir en" : "Buscar en"} ${l.site}`} />
+          <ServiceLink key={l.site} service={l.manual?"Manual":l.site} url={l.url} label={streamLinkLabel(l)} accessibilityLabel={streamLinkAccessibilityLabel(l,s.title)} />
         ))}
       </View>
 
@@ -149,8 +175,16 @@ export default function SeriesScreen() {
         </View>
       ) : null}
       {live?.genres.length ? <Text className="text-[15px] text-muted-foreground">{live.genres.join(" · ")}</Text> : null}
-      {posters.length > 1 ? <Button variant="tinted" onPress={()=>selectArt(i=>(i+1)%posters.length)}>{"Portada "+(artIndex+1)+" de "+posters.length+" · Ver otra"}</Button> : null}
-      <ArtworkGallery uris={posters} title={s.title} />
+      <ArtworkGallery
+        images={artwork.images}
+        title={live?.titleRomaji||live?.titleEnglish||s.title}
+        selectedUrl={picture}
+        favoriteUrl={artwork.favoriteUrl}
+        rotateDaily={artwork.rotateDaily}
+        onSelect={setPreviewUrl}
+        onToggleFavorite={toggleFavorite}
+        onToggleRotation={()=>{setPreviewUrl(null);void artwork.setRotateDaily(!artwork.rotateDaily);}}
+      />
       {s.kind !== "liveaction" ? <AgentWorkPanel key={`${agentAdaptation}:${exactMal??0}:${exactAni??0}`} work={{title:s.title,adaptation:agentAdaptation,ids:{mal:exactMal??undefined,anilist:exactAni??undefined},synopsis:exactLive?.synopsis??undefined,evidence:[{source:"Identidad de la adaptación seleccionada",text:agentAdaptation},{source:"AniList (ID de adaptación)",text:[exactLive?.title,exactLive?.episodes?`${exactLive.episodes} episodios`:null,exactLive?.synopsis].filter(Boolean).join(" · ")},{source:"Canciones guardadas por ID exacto",text:exactSongs.map(t=>`${t.kind}: ${t.title} — ${t.artist}`).join("; ")}]}}/> : null}
       {s.kind !== "liveaction" ? <AnimeProfile season={part} choose={chooseSeason} key={s.id} s={s} fallbackMal={live?.malId} hasSynopsis={!!(synopsisEs||live?.synopsis)} episodeRatings={state.ratings} onEpisodeRate={(episode, score) => rate("episode", `${s.id}:${episode}`, score)} /> : null}
       {s.notes ? <Text className="text-[15px] text-muted-foreground">{s.notes}</Text> : null}
