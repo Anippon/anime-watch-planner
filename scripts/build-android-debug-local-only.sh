@@ -13,6 +13,34 @@ if [[ ! -f "$verification_helper" || ! -f "$abi_verifier" ]]; then
 fi
 source "$verification_helper"
 
+# Connected builds are opt-in; the default remains an isolated diagnostic.
+lovable_mode="${AWP_REQUIRE_LOVABLE_CONFIG:-0}"
+lovable_vars=(
+  EXPO_PUBLIC_LOVABLE_API_URL
+  EXPO_PUBLIC_LOVABLE_AUTH_ISSUER
+  EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID
+  EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE
+)
+case "$lovable_mode" in
+  0) ;;
+  1)
+    for name in "${lovable_vars[@]}"; do
+      if [[ -z "${!name:-}" || "${!name}" =~ [[:space:]] ]]; then
+        printf 'ERROR [lovable-config]: missing or malformed %s\n' "$name" >&2
+        exit 2
+      fi
+    done
+    for name in EXPO_PUBLIC_LOVABLE_API_URL EXPO_PUBLIC_LOVABLE_AUTH_ISSUER EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE; do
+      if [[ "${!name}" != https://* ]]; then
+        printf 'ERROR [lovable-config]: %s must use HTTPS\n' "$name" >&2
+        exit 2
+      fi
+    done
+    echo "OK [lovable-config]: four required public values supplied."
+    ;;
+  *) echo "ERROR [lovable-config]: invalid AWP_REQUIRE_LOVABLE_CONFIG" >&2; exit 2 ;;
+esac
+
 if [[ -e "$expo_dir/android" ]]; then
   echo "Refusing to overwrite expo/android. Back up or move the existing native project yourself, then retry." >&2
   exit 2
@@ -99,6 +127,11 @@ fi
 if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
   safe_env+=("GITHUB_STEP_SUMMARY=$GITHUB_STEP_SUMMARY")
 fi
+if [[ "$lovable_mode" == "1" ]]; then
+  for name in "${lovable_vars[@]}"; do
+    safe_env+=("$name=${!name}")
+  done
+fi
 run_clean() {
   env -i "${safe_env[@]}" "$@"
 }
@@ -167,12 +200,21 @@ PY
 run_clean "$expo_dir/android/gradlew" -p "$expo_dir/android" \
   -PreactNativeArchitectures=arm64-v8a assembleRelease --no-daemon
 release_apk="$expo_dir/android/app/build/outputs/apk/release/app-release.apk"
-python3 - "$release_apk" <<'PY'
-import sys,zipfile
+run_clean python3 - "$release_apk" "$lovable_mode" <<'PY'
+import os, sys, zipfile
 with zipfile.ZipFile(sys.argv[1]) as z:
-    bundles=[i for i in z.infolist() if i.filename=="assets/index.android.bundle" and i.file_size>10000]
-    if not bundles: raise SystemExit("Missing embedded React Native JS bundle")
-    print("OK: embedded JS bundle",bundles[0].file_size,"bytes")
+    bundles = [i for i in z.infolist() if i.filename == "assets/index.android.bundle" and i.file_size > 10000]
+    if len(bundles) != 1:
+        raise SystemExit("Missing or ambiguous embedded React Native JS bundle")
+    bundle = z.read(bundles[0])
+    print("OK: embedded JS bundle", len(bundle), "bytes")
+    if sys.argv[2] == "1":
+        for name in ("EXPO_PUBLIC_LOVABLE_API_URL", "EXPO_PUBLIC_LOVABLE_AUTH_ISSUER",
+                     "EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID", "EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE"):
+            value = os.environ.get(name, "")
+            if not value or value.encode("utf-8") not in bundle:
+                raise SystemExit("Missing compiled Lovable configuration: " + name)
+            print("OK [embedded-config]:", name)
 PY
 mkdir -p "$expo_dir/android/app/build/outputs/apk/debug"
 cp "$release_apk" "$expo_dir/android/app/build/outputs/apk/debug/app-debug.apk"
@@ -192,13 +234,21 @@ apk_size="$PR24_APK_SIZE_BYTES"
 
 summary_file="$temp_dir/summary.md"
 if ! {
-  printf '%s\n' "## LOCAL-ONLY standalone APK (debug signing)"
+  if [[ "$lovable_mode" == "1" ]]; then
+    printf '%s\n' "## Connected standalone APK (existing debug signing)"
+  else
+    printf '%s\n' "## LOCAL-ONLY standalone APK (debug signing)"
+  fi
   printf '%s\n' "- Package: ${expected_package}"
   printf '%s\n' "- Native ABI: arm64-v8a only"
   printf '%s\n' "- Size: ${apk_size} bytes"
   printf '%s\n' "- APK SHA-256: ${apk_sha256}"
   printf '%s\n' "- Debug certificate SHA-256: ${cert_sha256}"
-  printf '%s\n' "- Lovable sign-in and backend are deliberately unconfigured in this local-only build."
+  if [[ "$lovable_mode" == "1" ]]; then
+    printf '%s\n' "- All four Lovable public build values verified in embedded JS; actual Google sign-in and sync still require Android testing."
+  else
+    printf '%s\n' "- Lovable sign-in and backend are deliberately unconfigured in this local-only build."
+  fi
   printf '%s\n' "- Release variant with existing debug certificate; workflow uploads only this APK when under the size cap."
   printf '%s\n' "- Local APK path: \`$apk\`"
 } > "$summary_file"; then

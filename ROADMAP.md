@@ -708,3 +708,8 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] La acción sube solo el APK verificado bajo 400,000,000 bytes, con retención de un día. Permisos continúan `contents:read`; sin caché, secretos, release ni publicación.
 - [Tests] YAML, sintaxis shell, regresiones de paquete/firma y casos positivos/negativos de ABI pasan. Se comprobó la frontera de tamaño en 400,000,000/400,000,001 bytes.
 - [R] El siguiente push al branch PR24 activa exactamente un build completo local-only; se anotará su run y artefacto al terminar.
+
+### 2026-12-27 — APK independiente con conexión Lovable (ChatGPT)
+- [C] Cuatro variables públicas configuradas en GitHub Actions sin cambiar secretos ni permisos. El workflow PR24 utiliza un modo conectado explícito; el script local sigue aislado por defecto.
+- [P] Sintaxis Bash, mapeo YAML, rechazo de variables ausentes/HTTP y verificación de valores distintos en un APK sintético. El workflow conserva la comprobación de certificado previo, paquete, ABI y tamaño, y rechaza el APK conectado si faltan valores en su bundle.
+- [Pend] Compilación CI de esta revisión, acceso real con Google, sincronización y servicios existentes en Android. Sin publicación, migración ni cambio de firma.
