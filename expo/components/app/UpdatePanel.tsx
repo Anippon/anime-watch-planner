@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import * as Updates from "expo-updates";
 import { Alert, View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
@@ -7,16 +8,18 @@ import { checkAppUpdate, downloadAndInstallUpdate, installedApp } from "@/lib/ap
 import type { UpdateCheck } from "@/lib/update-manifest";
 
 const MESSAGE = {
-  current: "Tienes la última versión publicada.",
-  unconfigured: "Las actualizaciones de la app no están configuradas en esta instalación.",
-  unpublished: "Todavía no hay ninguna versión publicada.",
-  offline: "No se pudo consultar. La app sigue funcionando con los datos guardados.",
+  current: "No hay una APK completa más reciente publicada.",
+  unconfigured: "El canal de APK completa aún no está configurado.",
+  unpublished: "Todavía no hay ninguna APK completa publicada.",
+  offline: "No se pudo consultar el canal de APK completa.",
 } as const;
 
 export function UpdatePanel({ backup }: { backup: () => Promise<void> }) {
   const [result, setResult] = useState<UpdateCheck>();
   const [busy, setBusy] = useState(false);
+  const [otaBusy, setOtaBusy] = useState(false);
   const [downloading, setDownloading] = useState(false);
+  const [otaStatus, setOtaStatus] = useState<string>();
   const installed = installedApp();
   const check = async () => {
     setBusy(true);
@@ -24,9 +27,44 @@ export function UpdatePanel({ backup }: { backup: () => Promise<void> }) {
   };
   useEffect(() => { void check(); }, []);
   if (!installed) return null;
+
+  const checkOta = async () => {
+    if (!Updates.isEnabled) {
+      setOtaStatus("OTA no está habilitada en esta instalación. Instala el APK con soporte OTA.");
+      return;
+    }
+    setOtaBusy(true);
+    setOtaStatus("Buscando una actualización OTA…");
+    try {
+      const available = await Updates.checkForUpdateAsync();
+      if (!available.isAvailable) {
+        setOtaStatus("No hay una actualización OTA nueva. Esta app ya tiene el código más reciente publicado.");
+        return;
+      }
+      const fetched = await Updates.fetchUpdateAsync();
+      if (!fetched.isNew) {
+        setOtaStatus("La actualización no se pudo descargar como una versión nueva.");
+        return;
+      }
+      Alert.alert(
+        "Actualización lista",
+        "La actualización se descargó y verificó. Reinicia ahora para aplicarla.",
+        [
+          { text: "Después", style: "cancel", onPress: () => setOtaStatus("Actualización descargada; se aplicará al reiniciar la app.") },
+          { text: "Reiniciar ahora", onPress: () => { void Updates.reloadAsync(); } },
+        ],
+      );
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "Error desconocido";
+      setOtaStatus(`No se pudo consultar o descargar la OTA: ${detail}`);
+    } finally {
+      setOtaBusy(false);
+    }
+  };
+
   const download = (manifest: Extract<UpdateCheck, { kind: "available" }>["manifest"]) => Alert.alert(
-    "Descargar y verificar actualización",
-    "Guarda antes un respaldo. La app descargará el APK y comprobará su tamaño y SHA-256 antes de abrir el instalador de Android. No desinstales la app actual.",
+    "Descargar y verificar APK completa",
+    "Guarda antes un respaldo. Se comprobarán el tamaño y SHA-256 antes de abrir el instalador de Android. No desinstales la app actual.",
     [
       { text: "Cancelar", style: "cancel" },
       {
@@ -47,25 +85,42 @@ export function UpdatePanel({ backup }: { backup: () => Promise<void> }) {
       },
     ],
   );
+
   return (
     <View className="gap-item rounded-card bg-card p-inset">
-      <Text className="text-[17px] font-bold">Actualización de la app</Text>
+      <Text className="text-[17px] font-bold">Actualizaciones</Text>
       <Text className="text-[13px] text-muted-foreground">Versión instalada: compilación {installed.versionCode}</Text>
-      {result?.kind === "available" ? (
-        <>
-          <Text>Versión {result.manifest.versionName} disponible ({(result.manifest.apk.size / 1048576).toFixed(0)} MB).</Text>
-          <Text selectable className="text-[11px] text-muted-foreground">SHA-256 del APK: {result.manifest.apk.sha256}</Text>
-          <Button variant="tinted" onPress={() => void backup()}>Compartir / guardar respaldo</Button>
-          <Button disabled={downloading} onPress={() => download(result.manifest)}>
-            {downloading ? "Descargando y verificando…" : "Descargar actualización"}
-          </Button>
-        </>
-      ) : result ? (
-        <Text accessibilityLiveRegion="polite" className="text-[13px]">
-          {result.kind === "rejected" ? `Actualización rechazada: ${result.reason}.` : MESSAGE[result.kind]}
+
+      <View className="gap-item rounded-card bg-background p-inset">
+        <Text className="font-bold">OTA · código y recursos</Text>
+        <Text className="text-[13px] text-muted-foreground">
+          {Updates.isEnabled
+            ? otaStatus ?? "OTA habilitada. Las actualizaciones compatibles se descargan al abrir la app y se aplican al reiniciarla."
+            : "OTA no está habilitada en esta instalación."}
         </Text>
-      ) : null}
-      <Button variant="ghost" disabled={busy} onPress={() => void check()}>{busy ? "Buscando…" : "Buscar actualización"}</Button>
+        <Button variant="ghost" disabled={otaBusy || !Updates.isEnabled} onPress={() => void checkOta()}>
+          {otaBusy ? "Buscando OTA…" : "Buscar e instalar OTA"}
+        </Button>
+      </View>
+
+      <View className="gap-item rounded-card bg-background p-inset">
+        <Text className="font-bold">APK completa · cambios nativos</Text>
+        {result?.kind === "available" ? (
+          <>
+            <Text>Versión {result.manifest.versionName} disponible ({(result.manifest.apk.size / 1048576).toFixed(0)} MB).</Text>
+            <Text selectable className="text-[11px] text-muted-foreground">SHA-256 del APK: {result.manifest.apk.sha256}</Text>
+            <Button variant="tinted" onPress={() => void backup()}>Compartir / guardar respaldo</Button>
+            <Button disabled={downloading} onPress={() => download(result.manifest)}>
+              {downloading ? "Descargando y verificando…" : "Descargar APK completa"}
+            </Button>
+          </>
+        ) : result ? (
+          <Text accessibilityLiveRegion="polite" className="text-[13px]">
+            {result.kind === "rejected" ? `Actualización rechazada: ${result.reason}.` : MESSAGE[result.kind]}
+          </Text>
+        ) : null}
+        <Button variant="ghost" disabled={busy} onPress={() => void check()}>{busy ? "Buscando APK…" : "Buscar APK completa"}</Button>
+      </View>
     </View>
   );
 }
