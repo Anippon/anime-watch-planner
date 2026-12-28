@@ -19,8 +19,10 @@ export function buildManifest({ dist, runtimeVersion, baseUrl, expoConfig, id = 
   const meta = JSON.parse(readFileSync(join(dist, "metadata.json"), "utf8")).fileMetadata?.android;
   if (!meta?.bundle) throw new Error("La exportación no contiene el paquete de Android");
   const root = baseUrl.replace(/\/+$/, "");
+  let downloadBytes = 0;
   const entry = (path, ext, contentType) => {
     const file = readFileSync(join(dist, path));
+    downloadBytes += file.byteLength;
     return {
       hash: createHash("sha256").update(file).digest("base64url"),
       key: createHash("md5").update(file).digest("hex"),
@@ -33,7 +35,7 @@ export function buildManifest({ dist, runtimeVersion, baseUrl, expoConfig, id = 
     id, createdAt, runtimeVersion,
     launchAsset: entry(meta.bundle, null, "application/javascript"),
     assets: (meta.assets ?? []).map((a) => entry(a.path, a.ext, TYPES[a.ext] ?? "application/octet-stream")),
-    metadata: {},
+    metadata: { awpDownloadBytes: downloadBytes },
     extra: { expoClient: expoConfig },
   };
 }
