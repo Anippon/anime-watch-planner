@@ -106,7 +106,7 @@ jobs:
           (inputs.run_android == true ||
            (github.event_name == 'pull_request' &&
             (contains(github.event.pull_request.labels.*.name, 'qa-native') ||
-             (startsWith(github.head_ref, 'qa/') && github.event.action == 'opened')))))) }}
+             (startsWith(github.head_ref, 'qa/') && (github.event.action == 'opened' || github.event.action == 'synchronize'))))))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:
