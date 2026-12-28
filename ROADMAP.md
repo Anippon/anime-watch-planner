@@ -738,3 +738,6 @@ Porcentajes sin cambios. Nada validado en Android.
 - [P] `node --test ota/ota.test.mjs` 3/3 con claves de un solo uso; `app.config.js` probado con y sin variables. La validación nueva del script de compilación solo tiene comprobación de sintaxis: en este entorno no hay Java ni SDK de Android.
 - [Pend] Nada desplegado ni probado en real. No hay acceso a Cloudflare desde Lovable ni existe un Worker de OTA (el de `agent/` es de IA). Falta: generar certificado y clave (`npx expo-updates codesigning:generate`, clave solo como secreto `AWP_OTA_PRIVATE_KEY` del entorno `release` en GitHub), desplegar `ota/` con wrangler, añadir las variables al workflow, compilar e instalar una vez el APK base con la misma firma y publicar una actualización para su huella. El package y la firma no se tocaron.
 - [Pend] La vista previa de Lovable reportó errores de tipos al cerrar esta intervención; no se revisaron por falta de créditos.
+
+### 2026-12-28 — Revisión estática posterior a Lovable
+- Correcciones candidatas de TypeScript estricto en preferencias, reconciliación y API de estado; requieren typecheck y pruebas antes de fusionar. OTA sigue sin desplegar.
