@@ -771,3 +771,11 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] `expo/app.config.js` deja OTA encendida por defecto con la URL del Worker y el certificado público guardado en `expo/ota-codesign-cert.pem`; `scripts/build-android-debug-local-only.sh` transmite la misma configuración y verifica el fingerprint del APK.
 - [C] El certificado es público y está destinado a incluirse en la app; la clave privada permanece solo como secreto en GitHub.
 - [R] La siguiente compilación Android descargada desde Lovable llevará OTA habilitada. No se compiló ni se dejó APK base en esta intervención. El primer bundle requiere el fingerprint exacto que informe esa compilación.
+
+
+### 2026-12-28 — OTA publicada y panel operativo
+- [C] La compilación de main del run 52291064815 pasó verificación de APK, configuración Lovable, endpoint OTA y runtime fingerprint 810c975938b085064b5c71c25ae5039e1e99d77d; APK ARM64 firmado con el certificado existente.
+- [C] El run 52307947451 publicó con éxito el bundle Expo firmado para ese runtime en el Worker awp-ota; publicación incluye 47 recursos.
+- [C] expo/components/app/UpdatePanel.tsx separa “OTA · código y recursos” de “APK completa · cambios nativos”; el control OTA consulta, descarga y permite reiniciar para aplicar.
+- [C] ota-publish.yml ahora valida el manifiesto firmado y la URL del bundle mediante una consulta real al Worker después del despliegue.
+- [R] El dispositivo debe tener una compilación nativa OTA habilitada para recibir bundles. Una APK instalada antes de habilitar OTA no puede actualizarse mediante Expo OTA.
