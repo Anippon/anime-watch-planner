@@ -140,7 +140,17 @@ jobs:
           curl --fail --location --retry 2 https://github.com/mobile-dev-inc/Maestro/releases/download/cli-1.40.0/maestro.zip -o "$RUNNER_TEMP/maestro.zip"
           curl --fail --location --retry 2 https://github.com/mobile-dev-inc/Maestro/releases/download/cli-1.40.0/checksums_sha256.txt -o "$RUNNER_TEMP/maestro-checksums.txt"
           cd "$RUNNER_TEMP"
-          grep -E '[[:space:]]\\*?maestro\\.zip
+          grep -E "[[:space:]]\*?maestro\.zip$" maestro-checksums.txt | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
+          
+      - name: Install and test the exact x86_64 APK in Android 15
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: "true"
+        run: |
+          apk="$(find dist-emulator -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -s "$apk"
+          bash qa/android-regression.sh "$apk" emulator
 
       - name: Check the verified x86_64 APK against the artifact size limit
         id: emulator-apk-size
