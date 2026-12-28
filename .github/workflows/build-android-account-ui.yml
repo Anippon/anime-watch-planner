@@ -69,8 +69,15 @@ jobs:
           OTA_CERT: ${{ vars.AWP_OTA_CERTIFICATE_PEM }}
         run: |
           set -euo pipefail
-          test -n "$OTA_URL" && test -n "$OTA_CERT"
-          test -n "${{ vars.AWP_VERSION_CODE }}"
+          # OTA remains opt-in. The APK can be built and tested without publishing credentials.
+          if [[ -z "$OTA_URL" && -z "$OTA_CERT" ]]; then
+            echo "OTA variables are not configured; building with OTA disabled."
+            exit 0
+          fi
+          if [[ -z "$OTA_URL" || -z "$OTA_CERT" ]]; then
+            echo "Both AWP_OTA_URL and AWP_OTA_CERTIFICATE_PEM are required when OTA is enabled."
+            exit 1
+          fi
           printf '%s\n' "$OTA_CERT" > "$RUNNER_TEMP/awp-ota-cert.pem"
           openssl x509 -in "$RUNNER_TEMP/awp-ota-cert.pem" -noout
           echo "AWP_OTA_CERTIFICATE=$RUNNER_TEMP/awp-ota-cert.pem" >> "$GITHUB_ENV"
