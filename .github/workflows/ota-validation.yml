@@ -6,7 +6,7 @@ on:
       - 'ota/**'
       - 'scripts/ota-publish.mjs'
       - 'src/**'
-      - 'expo/app.config.js'
+      - 'expo/**'
       - '.github/workflows/ota-validation.yml'
   workflow_dispatch:
 permissions:
@@ -30,3 +30,12 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bunx tsc --noEmit
       - run: bunx vitest run
+      - name: Install Expo dependencies
+        working-directory: expo
+        run: bun install --frozen-lockfile --ignore-scripts
+      - name: Validate Android and web Expo types
+        working-directory: expo
+        run: bun run typecheck
+      - name: Countdown regression
+        working-directory: expo
+        run: bun test tests/next-airing.test.ts
