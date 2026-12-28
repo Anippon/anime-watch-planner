@@ -848,3 +848,10 @@ Porcentajes sin cambios. Nada validado en Android.
 - [P] Captura Android detectó que Expo exponía el resumen de cambios pero no el campo numérico del tamaño en el objeto de actualización. El tamaño ahora se inserta en el texto firmado de notas, que la app sí muestra en el diálogo previo.
 - [P] Publicación `3b54f7c0-1176-4ba7-8c06-f3674682608f`, runtime `536594cb2874020939a9e7a93b5a090128bf6c3f`: firma válida, 49/49 archivos verificados y tamaño contrastado de 8.728.666 bytes. Validación `52369409779` correcta.
 - [Pend] Confirmación visual del tamaño en Android tras buscar esta nueva OTA.
+
+
+### 2026-12-28 — APK separadas para teléfono y emulador
+- [C][P] PR #34 integrado en main (bdb1943b687049e7dcbd64ef8aef947603462137). El build produce artefactos independientes ARM64 para teléfono y x86_64 para emulador desde el mismo commit, mismo package ID, versión, certificado de firma y runtime OTA. El artefacto ARM64 sigue siendo el único que consume la publicación OTA.
+- [P] Build 52398987919: ARM64 59.348.193 bytes, SHA-256 37b48bd6e569039b9b69b22d56f33dba0d6e34dcffc667a0d713c6a1719910e9; x86_64 62.332.758 bytes, SHA-256 14a57261004469d64903985da8ee37c52d09ced480fe50822f38513d847ec940. Ambos verificados bajo runtime 536594cb2874020939a9e7a93b5a090128bf6c3f. Artefactos retenidos hasta 04-01-2027.
+- [P] Maestro instaló y recorrió el APK x86_64 exacto en Android 15, incluidas seis secciones y persistencia tras reinicio; run 52398987919 terminó correctamente.
+- [R] El disparador actual del build volvió a publicar una OTA sin cambios Expo en el mismo runtime (52402530415; 49 recursos, 8.731.403 bytes). No introduce cambios visibles; evitar que builds de infraestructura generen OTAs idénticas en futuras ejecuciones.
