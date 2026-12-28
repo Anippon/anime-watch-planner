@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
 import * as Updates from "expo-updates";
 import { Alert, View } from "react-native";
+import history from "../../ota-history.json";
+
+function updateNotes(manifest: unknown): string {
+  if (!manifest || typeof manifest !== "object") return "";
+  const metadata = (manifest as { metadata?: { awpReleaseNotes?: unknown } }).metadata;
+  return typeof metadata?.awpReleaseNotes === "string" ? metadata.awpReleaseNotes.slice(0, 2000) : "";
+}
 
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
@@ -18,6 +25,7 @@ export function UpdatePanel({ backup }: { backup: () => Promise<void> }) {
   const [result, setResult] = useState<UpdateCheck>();
   const [busy, setBusy] = useState(false);
   const [otaBusy, setOtaBusy] = useState(false);
+  const [showHistory, setShowHistory] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [otaStatus, setOtaStatus] = useState<string>();
   const installed = installedApp();
@@ -40,6 +48,14 @@ export function UpdatePanel({ backup }: { backup: () => Promise<void> }) {
       if (!available.isAvailable) {
         setOtaStatus("No hay una actualización OTA nueva. Esta app ya tiene el código más reciente publicado.");
         return;
+      }
+      const notes = updateNotes(available.manifest);
+      if (notes) {
+        const proceed = await new Promise<boolean>(resolve => Alert.alert("Cambios disponibles", notes, [
+          { text: "Después", style: "cancel", onPress: () => resolve(false) },
+          { text: "Descargar", onPress: () => resolve(true) },
+        ], { cancelable: true, onDismiss: () => resolve(false) }));
+        if (!proceed) { setOtaStatus("Hay una actualización disponible."); return; }
       }
       const fetched = await Updates.fetchUpdateAsync();
       if (!fetched.isNew) {
@@ -107,6 +123,15 @@ export function UpdatePanel({ backup }: { backup: () => Promise<void> }) {
         <Button variant="ghost" disabled={otaBusy || !Updates.isEnabled} onPress={() => void checkOta()}>
           {otaBusy ? "Buscando OTA…" : "Buscar e instalar OTA"}
         </Button>
+        <Button variant="ghost" onPress={() => setShowHistory(v => !v)}>{showHistory ? "Ocultar historial" : "Ver historial de cambios"}</Button>
+        {showHistory && <View className="gap-item">
+          <Text className="text-[13px] text-muted-foreground">Historial de versiones publicadas incluido en el código activo.</Text>
+          {history.map((release, index) => <View key={release.version} className="gap-1">
+            <Text className="font-bold">{release.version}{index === 0 ? " · versión de estas notas" : ""}</Text>
+            <Text className="text-[12px] text-muted-foreground">{release.date}</Text>
+            {release.changes.map(change => <Text key={change} className="text-[13px]">• {change}</Text>)}
+          </View>)}
+        </View>}
       </View>
 
       <View className="gap-item rounded-card bg-background p-inset">

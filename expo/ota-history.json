@@ -1,0 +1,18 @@
+[
+  {
+    "version": "OTA 2026.12.28.2",
+    "date": "28/12/2026",
+    "changes": [
+      "Historial de mejoras disponible en Ajustes.",
+      "Notas de cambios visibles antes de descargar futuras OTA compatibles."
+    ]
+  },
+  {
+    "version": "OTA 2ffdbe76",
+    "date": "28/12/2026",
+    "changes": [
+      "Actualización firmada aplicada correctamente en Android.",
+      "Correcciones de botones redondeados y recursos de marcas incluidas; revisión visual pendiente."
+    ]
+  }
+]

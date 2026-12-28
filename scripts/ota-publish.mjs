@@ -60,6 +60,9 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   if (!dist || !configFile || !out) throw new Error("Uso: ota-publish.mjs <dist> <expo-config.json> <salida>");
   const runtimeVersion = need("AWP_OTA_RUNTIME");
   const manifest = buildManifest({ dist, runtimeVersion, baseUrl: need("AWP_OTA_URL"), expoConfig: JSON.parse(readFileSync(configFile, "utf8")) });
+  const history = JSON.parse(readFileSync(new URL("../expo/ota-history.json", import.meta.url), "utf8"));
+  const latest = history[0];
+  if (latest && Array.isArray(latest.changes)) manifest.metadata.awpReleaseNotes = [latest.version, ...latest.changes.map(change => "• " + change)].join("\n");
   const body = JSON.stringify(manifest);
   const signature = signBody(body, need("AWP_OTA_PRIVATE_KEY"), readFileSync(need("AWP_OTA_CERTIFICATE"), "utf8"));
   mkdirSync(join(out, "manifests"), { recursive: true });
