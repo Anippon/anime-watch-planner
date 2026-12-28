@@ -172,13 +172,18 @@ export default function HomeScreen() {
   );
 
   const renderRow = ({ item: row }: { item: Row }) => {
-    if (row.k === "group")
+    if (row.k === "group") {
+      const isPending = row.id === "g-pend";
       return (
-        <View className="mt-inset flex-row justify-between px-inline">
-          <Text className="text-[15px] font-bold">{row.label}</Text>
-          <Text className="text-[15px] text-muted-foreground">{row.right}</Text>
+        <View className={cn("mt-inset flex-row items-center justify-between px-inline", isPending && "rounded-control bg-primary/10 py-2")}>
+          <View className="flex-row items-center gap-inline">
+            {isPending ? <View className="size-[9px] rounded-full bg-primary" /> : null}
+            <Text className={cn("text-[15px] font-bold", isPending && "text-[17px] font-extrabold text-primary")}>{row.label}</Text>
+          </View>
+          <Text className={cn("text-[15px] text-muted-foreground", isPending && "rounded-full bg-primary px-3 py-1 text-[13px] font-bold text-primary-foreground")}>{row.right}</Text>
         </View>
       );
+    }
     if (row.k === "note") return <Text className="rounded-card bg-card p-inset text-[15px] text-muted-foreground">{row.text}</Text>;
     if (row.k === "pending") {
       const { it } = row;
