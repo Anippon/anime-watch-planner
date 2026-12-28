@@ -24,8 +24,8 @@ export function AiringCountdown({ at, episode, compact = false, header = false, 
   if (compact) return <p className="truncate text-xs text-primary">Ep. {episodeLabel} · {time}</p>;
   if (header) return (
     <div className="space-y-0.5">
-      <p className="text-xs text-muted-foreground">Emisión Japón · Episodio {episode}</p>
-      <p className="text-sm font-semibold text-primary">{time}</p>
+      <p className="text-xs text-muted-foreground">Próximo episodio · {episodeLabel}</p>
+      <p className="text-lg font-semibold text-primary">{time}</p>
       <p className="text-[11px] text-muted-foreground">{chileDate} · Chile</p>
       {!streamingConfirmed ? <p className="text-[11px] text-muted-foreground">Streaming por confirmar</p> : null}
     </div>
