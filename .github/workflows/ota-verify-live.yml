@@ -1,0 +1,64 @@
+name: Verificar OTA publicada sin recompilar
+on:
+  workflow_dispatch:
+    inputs:
+      runtime:
+        description: "Runtime a comprobar; vacío usa el último del registro público"
+        required: false
+        type: string
+  push:
+    branches: [main]
+    paths: [.github/workflows/ota-verify-live.yml]
+permissions:
+  contents: read
+jobs:
+  verify-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      AWP_OTA_URL: ${{ vars.AWP_OTA_URL }}
+      AWP_OTA_RUNTIME: ${{ inputs.runtime }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Verify the current signed OTA and all live assets
+        run: |
+          set -euo pipefail
+          node scripts/ota-certificate.mjs expo/ota-codesign-cert.pem
+          node --input-type=module <<'NODE'
+          import { createHash, verify, X509Certificate } from "node:crypto";
+          import { readFileSync } from "node:fs";
+          const base = process.env.AWP_OTA_URL.replace(/\/+$/, "");
+          const registryResponse = await fetch(base + "/files/runtimes.json", { redirect: "error" });
+          if (!registryResponse.ok) throw new Error("Runtime registry unavailable");
+          const runtimes = await registryResponse.json();
+          if (!Array.isArray(runtimes) || !runtimes.length || !runtimes.every(r => /^[a-f0-9]{32,64}$/.test(r))) throw new Error("Invalid registry");
+          const runtime = process.env.AWP_OTA_RUNTIME || runtimes.at(-1);
+          if (!runtimes.includes(runtime)) throw new Error("Runtime not published");
+          const r = await fetch(base + "/manifest", { redirect: "error", headers: {
+            "expo-platform": "android", "expo-runtime-version": runtime, "expo-protocol-version": "1", "expo-sfv-version": "0"
+          } });
+          if (r.status !== 200) throw new Error("Manifest status " + r.status);
+          const raw = Buffer.from(await r.arrayBuffer());
+          const header = r.headers.get("expo-signature") || "";
+          const sig = /^sig="([^"]+)",\s*keyid="main",\s*alg="rsa-v1_5-sha256"$/.exec(header)?.[1];
+          const cert = new X509Certificate(readFileSync("expo/ota-codesign-cert.pem"));
+          if (!sig || !verify("RSA-SHA256", raw, cert.publicKey, Buffer.from(sig, "base64"))) throw new Error("Invalid live signature");
+          const m = JSON.parse(raw);
+          if (m.runtimeVersion !== runtime || !/^[a-f0-9-]{36}$/.test(m.id)) throw new Error("Unexpected manifest");
+          const prefix = base + "/files/" + runtime + "/" + m.id + "/";
+          const all = [m.launchAsset, ...m.assets];
+          for (let i = 0; i < all.length; i += 8) {
+            await Promise.all(all.slice(i, i + 8).map(async asset => {
+              if (!asset.url.startsWith(prefix)) throw new Error("Unexpected asset URL");
+              const response = await fetch(asset.url, { redirect: "error" });
+              if (!response.ok) throw new Error("Asset response " + response.status);
+              if (createHash("sha256").update(Buffer.from(await response.arrayBuffer())).digest("base64url") !== asset.hash) throw new Error("Asset integrity failure");
+            }));
+          }
+          console.log("OK [ota-live]: signed manifest", m.id, "runtime", runtime, "verified assets:", all.length);
+          NODE

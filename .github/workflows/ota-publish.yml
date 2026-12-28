@@ -197,24 +197,38 @@ jobs:
           set -euo pipefail
           response="$RUNNER_TEMP/awp-ota-manifest.json"
           headers="$RUNNER_TEMP/awp-ota-response-headers.txt"
-          curl --fail --silent --show-error --dump-header "$headers" --output "$response" \
-            -H "expo-protocol-version: 1" \
-            -H "expo-sfv-version: 0" \
-            -H "expo-platform: android" \
-            -H "expo-runtime-version: $AWP_OTA_RUNTIME" \
-            "$AWP_OTA_URL/manifest"
-          grep -Eiq '^expo-signature:[[:space:]]*sig="[^"]+",[[:space:]]*keyid="main",[[:space:]]*alg="rsa-v1_5-sha256"' "$headers"
-          node - "$response" "$AWP_OTA_RUNTIME" <<'NODE'
+          expected_id="$(node -p 'JSON.parse(require("node:fs").readFileSync("ota/public/manifests/" + process.env.AWP_OTA_RUNTIME + ".json")).id')"
+          # Cloudflare can briefly serve the preceding deployment after a successful deploy.
+          # Wait for the exact new manifest (not merely a 200 or an old valid signature).
+          ready=false
+          for attempt in $(seq 1 15); do
+            status="$(curl --silent --show-error --connect-timeout 5 --max-time 15 --dump-header "$headers" --output "$response" --write-out '%{http_code}' \
+              -H "expo-protocol-version: 1" \
+              -H "expo-sfv-version: 0" \
+              -H "expo-platform: android" \
+              -H "expo-runtime-version: $AWP_OTA_RUNTIME" \
+              -H "Cache-Control: no-cache" \
+              "$AWP_OTA_URL/manifest")" || status=000
+            if [[ "$status" == "200" ]] && grep -Eiq '^expo-signature:[[:space:]]*sig="[^"]+",[[:space:]]*keyid="main",[[:space:]]*alg="rsa-v1_5-sha256"' "$headers" &&
+               node -e 'const f=require("node:fs"); if(JSON.parse(f.readFileSync(process.argv[1])).id!==process.argv[2])process.exit(1)' "$response" "$expected_id"; then
+              ready=true
+              break
+            fi
+            echo "Awaiting edge propagation: response $status (attempt $attempt/15)"
+            sleep 6
+          done
+          [[ "$ready" == "true" ]] || { echo "::error::New signed OTA manifest did not propagate"; exit 1; }
+          node - "$response" "$AWP_OTA_RUNTIME" "$expected_id" <<'NODE'
           const fs = require("node:fs");
           const { createHash, verify, X509Certificate } = require("node:crypto");
-          const [file, runtime] = process.argv.slice(2);
+          const [file, runtime, expectedId] = process.argv.slice(2);
           const body = fs.readFileSync(file);
           const manifest = JSON.parse(body);
           const headers = fs.readFileSync(process.env.RUNNER_TEMP + "/awp-ota-response-headers.txt", "utf8");
           const signature = headers.match(/^expo-signature:\s*sig="([^"]+)"/im)?.[1];
           const cert = new X509Certificate(fs.readFileSync(process.env.AWP_OTA_CERTIFICATE));
           if (!signature || !verify("RSA-SHA256", body, cert.publicKey, Buffer.from(signature, "base64"))) throw new Error("Invalid live OTA signature");
-          if (manifest.runtimeVersion !== runtime || typeof manifest.id !== "string" || !manifest.id) {
+          if (manifest.runtimeVersion !== runtime || manifest.id !== expectedId) {
             throw new Error("Worker returned an invalid OTA runtime manifest");
           }
           if (!manifest.launchAsset?.url?.startsWith(process.env.AWP_OTA_URL + "/files/" + runtime + "/")) {
