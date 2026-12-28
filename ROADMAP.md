@@ -74,7 +74,7 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 | Canciones y enlaces existentes | 🟡 Parcial; pendiente de auditoría |
 | TV/Full, MV y reproductor | ⚪ Pendiente de auditoría |
 | Estructura de evidencia de licencias territoriales | 🟡 [C][P] Registros por servicio, variante, alcance, exclusiones y referencia fechada; sin claims reales cargados |
-| Enlaces exactos y streaming Chile | 🟡 [C][P] Botones del calendario móvil y ficha web con degradado oscuro, texto blanco sombreado y proveedor legible; conserva Abrir vs. Buscar y muestra todos los proveedores Multi. `ServiceLink` usa logos disponibles y marcas de respaldo para Prime Video, Disney+, HIDIVE, Universal+ y AnimeThemes cuando aún no hay asset local. Controles de la ficha convertidos a botones rectangulares. Pendiente: validar enlaces y deep links oficiales de Chile; la ficha móvil usa `ServiceLink` (PR18). |
+| Enlaces exactos y streaming Chile | 🟡 [C][P] Botones del calendario móvil y ficha web con degradado oscuro, texto blanco sombreado y proveedor legible; conserva Abrir vs. Buscar y muestra todos los proveedores Multi. `ServiceLink` usa logos disponibles y marcas de respaldo para Prime Video, Disney+, HIDIVE, Universal+ y AnimeThemes cuando aún no hay asset local. Los controles de la ficha conservan estilo redondeado tipo pastilla. Pendiente: validar enlaces y deep links oficiales de Chile; la ficha móvil usa `ServiceLink` (PR18). |
 | Correcciones manuales y sincronización MAL | ⚪ Pendiente |
 | Validación local de directo frente a búsqueda | 🟡 [C][P] Solo HTTPS en dominio oficial coincidente y ruta no identificada como búsqueda; no confirma disponibilidad en Chile |
 
