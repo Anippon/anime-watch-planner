@@ -1,10 +1,14 @@
 # Connected standalone diagnostic, using existing public Lovable configuration and previous APK certificate.
-# Upload only the verified arm64-v8a APK when it is at most 400,000,000 bytes; retain it for one day.
+# Upload only the verified arm64-v8a APK when it is at most 400,000,000 bytes; retain it for seven days.
 # No secrets, release signing, GitHub Release, or dependency cache.
-name: APK independiente cuenta y portadas
-run-name: Cuenta y portadas APK (${{ github.sha }})
+name: APK Android con OTA
+run-name: APK Android OTA (${{ github.sha }})
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/build-android-account-ui.yml
 permissions:
   contents: read
 concurrency:
@@ -69,9 +73,9 @@ jobs:
           OTA_CERT: ${{ vars.AWP_OTA_CERTIFICATE_PEM }}
         run: |
           set -euo pipefail
-          # OTA remains opt-in. The APK can be built and tested without publishing credentials.
+          # OTA uses the committed public certificate and default HTTPS endpoint when both overrides are absent.
           if [[ -z "$OTA_URL" && -z "$OTA_CERT" ]]; then
-            echo "OTA variables are not configured; building with OTA disabled."
+            echo "OTA overrides absent; using the configured defaults."
             exit 0
           fi
           if [[ -z "$OTA_URL" || -z "$OTA_CERT" ]]; then
@@ -94,6 +98,33 @@ jobs:
           EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID: ${{ vars.EXPO_PUBLIC_LOVABLE_AUTH_CLIENT_ID }}
           EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE: ${{ vars.EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE }}
         run: bash scripts/build-android-debug-local-only.sh
+
+      - name: Verify installed version and embedded OTA settings panel
+        env:
+          AWP_VERSION_CODE: ${{ vars.AWP_VERSION_CODE }}
+          AWP_VERSION_NAME: ${{ vars.AWP_VERSION_NAME }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="expo/android/app/build/outputs/apk/debug/app-debug.apk"
+          version_code="${AWP_VERSION_CODE:-$(node -p 'require("./expo/app.json").expo.android.versionCode')}"
+          version_name="${AWP_VERSION_NAME:-$(node -p 'require("./expo/app.json").expo.version')}"
+          [[ "$version_code" =~ ^[0-9]+$ ]] && (( version_code >= 2 ))
+          badging="$("$ANDROID_HOME/build-tools/37.0.0/aapt2" dump badging "$apk")"
+          grep -F "versionCode='$version_code'" <<< "$badging"
+          grep -F "versionName='$version_name'" <<< "$badging"
+          python3 - "$apk" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              bundle = z.read("assets/index.android.bundle")
+              for label in ("Buscar e instalar OTA", "APK completa", "OTA habilitada"):
+                  if label.encode() not in bundle and label.encode("utf-16-le") not in bundle:
+                      raise SystemExit("Missing embedded OTA UI: " + label)
+              print("OK: OTA settings panel embedded in the APK, without requiring a first OTA.")
+          PY
+          mkdir -p dist-apk
+          cp "$apk" "dist-apk/Mi-anime-OTA-v${version_name}-b${version_code}-${GITHUB_RUN_ID}.apk"
+          echo "Verified Android version $version_name (build $version_code)" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Check the verified APK against the artifact size limit
         id: apk-size
@@ -119,13 +150,13 @@ jobs:
             echo "APK is ${size_bytes} bytes; uploading only this APK."
           fi
 
-      - name: Upload the single debug APK for one day
+      - name: Upload uniquely named verified OTA APK for seven days
         if: steps.apk-size.outputs.upload == 'true'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: account-ui-connected-apk-${{ github.run_id }}
-          path: expo/android/app/build/outputs/apk/debug/app-debug.apk
+          name: Mi-anime-OTA-${{ github.run_id }}-${{ github.run_attempt }}
+          path: dist-apk/*.apk
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 7
           compression-level: 0
 
