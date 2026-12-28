@@ -42,11 +42,11 @@ export function exactSeasonArtwork(s: Series, live: Record<number, LiveInfo>, in
 }
 
 export function seasonMedia(s: Series, live: Record<number, LiveInfo>, index: number) {
-  const id = seasons(s)[index]?.anilistId ?? s.anilistId;
-  return id ? live[id] : undefined;
+  return exactSeasonArtwork(s, live, index);
 }
 export function poster(s: Series, live: Record<number, LiveInfo>, ep: number) {
-  return seasonMedia(s,live,seasonFor(s,ep))?.cover ?? s.cover;
+  const index = seasonFor(s, ep);
+  return seasonMedia(s, live, index)?.cover ?? (hasExactRootArtwork(s, index) ? s.cover : null);
 }
 
 export function hasMusic(s: Series, cache?: MalInfo) {
