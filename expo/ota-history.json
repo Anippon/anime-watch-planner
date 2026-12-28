@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2026.12.28.6",
+    "date": "28/12/2026",
+    "changes": [
+      "La sección «Pendientes» del calendario muestra una miniatura oficial de la obra a la izquierda del título.",
+      "La imagen se selecciona con identidad exacta de la temporada y conserva el respaldo visual existente cuando corresponde."
+    ]
+  },
+  {
     "version": "OTA 2026.12.28.5",
     "date": "28/12/2026",
     "changes": [
