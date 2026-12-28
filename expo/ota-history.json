@@ -4,7 +4,8 @@
     "date": "28/12/2026",
     "changes": [
       "Antes de descargar, se muestra el tamaño total exacto de los archivos OTA y un resumen de cambios.",
-      "Ajustes incluye las seis fases del roadmap en «Futuras actualizaciones»."
+      "Ajustes incluye las seis fases del roadmap en «Futuras actualizaciones».",
+      "El tamaño anunciado se contrasta con los bytes de los archivos servidos."
     ]
   },
   {
