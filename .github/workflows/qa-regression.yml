@@ -52,12 +52,18 @@ jobs:
       - run: node --test qa/fixture-server.test.mjs
       - run: npm test
       - run: npx tsc --noEmit
+        if: ${{ !cancelled() }}
       - run: node --test agent/test/*.test.mjs expo/tests/agent-protocol.test.mjs
+        if: ${{ !cancelled() }}
       - run: bun test
+        if: ${{ !cancelled() }}
         working-directory: expo
       - run: bun run typecheck
+        if: ${{ !cancelled() }}
         working-directory: expo
       - name: Export real Expo web UI against synthetic public API
+        id: export-web
+        if: ${{ !cancelled() }}
         working-directory: expo
         env:
           EXPO_NO_DOTENV: "1"
@@ -67,10 +73,13 @@ jobs:
           EXPO_PUBLIC_LOVABLE_AUTH_BACKEND_AUDIENCE: ""
         run: bun run build
       - name: Install browser runner without changing project lockfiles
+        id: browser-tools
+        if: ${{ !cancelled() && steps.export-web.outcome == 'success' }}
         run: |
           npm install --prefix "$RUNNER_TEMP/awp-playwright" --no-save --package-lock=false playwright@1.51.1
           "$RUNNER_TEMP/awp-playwright/node_modules/.bin/playwright" install --with-deps chromium
       - name: Test buttons, calendar navigation and local guest session
+        if: ${{ !cancelled() && steps.browser-tools.outcome == 'success' }}
         run: |
           mkdir -p qa-results/web
           node qa/fixture-server.mjs > qa-results/web/fixture.log 2>&1 &
@@ -88,7 +97,16 @@ jobs:
           retention-days: 3
   android:
     needs: regression
-    if: inputs.release_artifact == true || inputs.run_android == true || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'qa-native') || (startsWith(github.head_ref, 'qa/') && github.event.action == 'opened')))
+    # For diagnostic builds only, continue after a failed web gate to gather native evidence.
+    # Release candidates are never tested/signed if the prerequisites failed.
+    if: >-
+      ${{ !cancelled() &&
+        ((inputs.release_artifact == true && needs.regression.result == 'success') ||
+         (inputs.release_artifact != true &&
+          (inputs.run_android == true ||
+           (github.event_name == 'pull_request' &&
+            (contains(github.event.pull_request.labels.*.name, 'qa-native') ||
+             (startsWith(github.head_ref, 'qa/') && (github.event.action == 'opened' || github.event.action == 'synchronize'))))))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     outputs:
