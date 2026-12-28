@@ -1,3 +1,4 @@
+import { ExternalLink } from "lucide-react";
 import { serviceBrand } from "@/lib/service-brand";
 import appleMusic from "../../../expo/assets/service-logos/applemusic.png";
 import appleTv from "../../../expo/assets/service-logos/appletv.png";
@@ -45,22 +46,37 @@ export function ServiceLink({
         padding: compact ? "4px 10px" : "6px 12px",
         border: `1px solid ${brand.color}88`,
         borderRadius: 12,
-        backgroundImage: `linear-gradient(135deg, ${brand.bg}, #191820)`,
+        backgroundImage: `linear-gradient(135deg, ${brand.color}, ${brand.bg})`,
         color: "#fff",
         fontSize: compact ? 12 : 13,
         lineHeight: 1.25,
       }}
     >
       {logo ? (
-        <img
-          src={logo}
-          alt=""
+        <span
           aria-hidden="true"
-          className="h-[18px] w-[18px] shrink-0 object-contain"
-          style={{ filter: monochrome.has(brand.logo ?? "") ? "brightness(0) invert(1)" : undefined }}
-        />
+          className="inline-flex shrink-0 items-center justify-center"
+          style={{
+            width: compact ? 30 : 34,
+            height: compact ? 30 : 34,
+            borderRadius: 9,
+            backgroundColor: brand.color,
+          }}
+        >
+          <img
+            src={logo}
+            alt=""
+            className="object-contain"
+            style={{
+              width: compact ? 18 : 20,
+              height: compact ? 18 : 20,
+              filter: monochrome.has(brand.logo ?? "") ? "brightness(0) invert(1)" : undefined,
+            }}
+          />
+        </span>
       ) : null}
       <span className="min-w-0 truncate">{label}</span>
+      <ExternalLink aria-hidden="true" className={compact ? "size-3.5 shrink-0" : "size-4 shrink-0"} />
     </a>
   );
 }
