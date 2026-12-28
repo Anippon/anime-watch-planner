@@ -20,21 +20,6 @@ const serviceLogos: Record<string, string> = {
   netflix, paramountplus: paramountPlus, spotify, tiktok,
   x: xLogo, youtube, youtubemusic: youtubeMusic,
 };
-const monochrome = new Set([
-  "applemusic", "appletv", "crunchyroll", "hbomax", "instagram", "myanimelist",
-  "netflix", "paramountplus", "spotify", "tiktok", "x", "youtube", "youtubemusic",
-]);
-
-// Some providers are identified centrally but do not yet have a bundled image asset.
-// Give them a consistent branded mark so their buttons never appear incomplete.
-const brandMarks: Record<string, string> = {
-  primevideo: "P",
-  disneyplus: "D+",
-  hidive: "H",
-  universalplus: "U+",
-  animethemes: "AT",
-};
-
 export function ServiceLink({
   url, label, service, accessibilityLabel, stretch = false, compact = false,
 }: {
@@ -55,14 +40,14 @@ export function ServiceLink({
         gap: compact ? 6 : 8,
         padding: compact ? "4px 10px" : "6px 12px",
         border: `1px solid ${brand.color}88`,
-        borderRadius: 12,
+        borderRadius: 999,
         backgroundImage: `linear-gradient(135deg, ${brand.color}, ${brand.bg})`,
         color: "#fff",
         fontSize: compact ? 12 : 13,
         lineHeight: 1.25,
       }}
     >
-      {logo || (brand.logo && brandMarks[brand.logo]) ? (
+      {logo ? (
         <span
           aria-hidden="true"
           className="inline-flex shrink-0 items-center justify-center"
@@ -80,9 +65,8 @@ export function ServiceLink({
             style={{
               width: compact ? 18 : 20,
               height: compact ? 18 : 20,
-              filter: monochrome.has(brand.logo ?? "") ? "brightness(0) invert(1)" : undefined,
             }}
-          /> : <span className="text-xs font-black tracking-tight">{brandMarks[brand.logo ?? ""]}</span>}
+          />
         </span>
       ) : null}
       <span className="min-w-0 truncate">{label}</span>
