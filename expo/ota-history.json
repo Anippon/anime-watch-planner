@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2026.12.28.5",
+    "date": "28/12/2026",
+    "changes": [
+      "Portadas por temporada: se valida el ID exacto para evitar mostrar la portada de otra temporada.",
+      "Reparación de series continuas: la búsqueda ya no descarta temporadas por el año de estreno original."
+    ]
+  },
+  {
     "version": "OTA 2026.12.28.4",
     "date": "28/12/2026",
     "changes": [
