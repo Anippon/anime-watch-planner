@@ -25,6 +25,16 @@ const monochrome = new Set([
   "netflix", "paramountplus", "spotify", "tiktok", "x", "youtube", "youtubemusic",
 ]);
 
+// Some providers are identified centrally but do not yet have a bundled image asset.
+// Give them a consistent branded mark so their buttons never appear incomplete.
+const brandMarks: Record<string, string> = {
+  primevideo: "P",
+  disneyplus: "D+",
+  hidive: "H",
+  universalplus: "U+",
+  animethemes: "AT",
+};
+
 export function ServiceLink({
   url, label, service, accessibilityLabel, stretch = false, compact = false,
 }: {
@@ -52,7 +62,7 @@ export function ServiceLink({
         lineHeight: 1.25,
       }}
     >
-      {logo ? (
+      {logo || (brand.logo && brandMarks[brand.logo]) ? (
         <span
           aria-hidden="true"
           className="inline-flex shrink-0 items-center justify-center"
@@ -63,7 +73,7 @@ export function ServiceLink({
             backgroundColor: brand.color,
           }}
         >
-          <img
+          {logo ? <img
             src={logo}
             alt=""
             className="object-contain"
@@ -72,7 +82,7 @@ export function ServiceLink({
               height: compact ? 18 : 20,
               filter: monochrome.has(brand.logo ?? "") ? "brightness(0) invert(1)" : undefined,
             }}
-          />
+          /> : <span className="text-xs font-black tracking-tight">{brandMarks[brand.logo ?? ""]}</span>}
         </span>
       ) : null}
       <span className="min-w-0 truncate">{label}</span>
