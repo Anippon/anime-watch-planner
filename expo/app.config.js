@@ -1,5 +1,6 @@
 // Completa app.json sin credenciales en el repositorio. Ver docs/actualizaciones.md.
 const fs = require("node:fs");
+const path = require("node:path");
 
 module.exports = ({ config }) => {
   const env = process.env;
@@ -7,7 +8,8 @@ module.exports = ({ config }) => {
   if (!Number.isSafeInteger(code) || code < 1) throw new Error("AWP_VERSION_CODE debe ser un entero positivo");
 
   // OTA solo con servidor HTTPS y certificado de firma; a medias es un error, no un modo sin firma.
-  const url = env.AWP_OTA_URL, certificate = env.AWP_OTA_CERTIFICATE;
+  const url = env.AWP_OTA_URL || "https://awp-ota.mgs-metal-gear-solid.workers.dev";
+  const certificate = env.AWP_OTA_CERTIFICATE || path.join(__dirname, "ota-codesign-cert.pem");
   if (url || certificate) {
     if (!url?.startsWith("https://") || !certificate || !fs.existsSync(certificate)) {
       throw new Error("La actualización OTA requiere AWP_OTA_URL (https) y AWP_OTA_CERTIFICATE (archivo existente)");
