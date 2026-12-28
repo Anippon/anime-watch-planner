@@ -85,7 +85,8 @@ jobs:
         run: bunx expo export --platform android --output-dir ../.ota-dist
 
       - name: Read public Expo configuration
-        run: bunx expo config --json --type public > .ota-config.json
+        working-directory: expo
+        run: bunx expo config --json --type public > ../.ota-config.json
 
       - name: Build signed OTA publication
         run: node scripts/ota-publish.mjs .ota-dist .ota-config.json ota/public
