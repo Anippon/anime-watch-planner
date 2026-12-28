@@ -9,3 +9,9 @@ Referencia: capturas aportadas por el usuario el 28 de diciembre de 2026 en el p
 - No reinterpretar el diseño ni sustituir activos aprobados. Comparar capturas Android/web con referencia del usuario antes de publicar APK. Aplicar cambios directamente a main con controles de concurrencia.
 
 Estado: especificación registrada; implementación y verificación de activos pendientes.
+
+## Ficha superior: referencia visual definitiva
+
+Captura ampliada aprobada por el usuario el 28-12-2026. Reproducir tal cual la composición: portada vertical con esquinas redondeadas a la izquierda; a la derecha título romaji blanco, título inglés gris, total de episodios y vistos; separador horizontal fino; etiqueta «Próximo episodio · 01» (número real con dos dígitos); contador verde lima destacado en una sola línea con formato 06d 14h 46m 26s; debajo fecha y hora local con región del usuario. Los valores de la captura son ejemplos, no datos fijos. Fondo oscuro y jerarquía visual de la referencia. Mantener portadas dinámicas y favorito.
+
+**Corrección explícita:** omitir «Streaming por confirmar» cuando debajo ya aparece una plataforma de streaming confirmada. No duplicar ni contradecir información. Un enlace de búsqueda por sí solo no acredita disponibilidad; distinguirlo de un enlace confirmado. No fijar Chile como región universal.
