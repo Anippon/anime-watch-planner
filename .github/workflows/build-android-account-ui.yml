@@ -4,13 +4,7 @@
 name: APK independiente cuenta y portadas
 run-name: Cuenta y portadas APK (${{ github.sha }})
 on:
-  push:
-    branches:
-      - build/account-ui-20261227
-    paths:
-      - .github/workflows/build-android-account-ui.yml
-      - scripts/build-android-debug-local-only.sh
-      - expo/**
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -18,7 +12,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   debug-local-only:
-    if: github.ref == 'refs/heads/build/account-ui-20261227'
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     permissions:
@@ -69,8 +63,22 @@ jobs:
           cmdline-tools-version: "15859902"
           packages: "platforms;android-36 platforms;android-37.0 build-tools;36.0.0 build-tools;37.0.0 ndk;27.1.12297006 cmake;3.22.1"
 
+      - name: Prepare public OTA certificate
+        env:
+          OTA_URL: ${{ vars.AWP_OTA_URL }}
+          OTA_CERT: ${{ vars.AWP_OTA_CERTIFICATE_PEM }}
+        run: |
+          set -euo pipefail
+          test -n "$OTA_URL" && test -n "$OTA_CERT"
+          test -n "${{ vars.AWP_VERSION_CODE }}"
+          printf '%s\n' "$OTA_CERT" > "$RUNNER_TEMP/awp-ota-cert.pem"
+          openssl x509 -in "$RUNNER_TEMP/awp-ota-cert.pem" -noout
+          echo "AWP_OTA_CERTIFICATE=$RUNNER_TEMP/awp-ota-cert.pem" >> "$GITHUB_ENV"
       - name: Build connected standalone APK and verify embedded configuration
         env:
+          AWP_OTA_URL: ${{ vars.AWP_OTA_URL }}
+          AWP_VERSION_CODE: ${{ vars.AWP_VERSION_CODE }}
+          AWP_VERSION_NAME: ${{ vars.AWP_VERSION_NAME }}
           AWP_REQUIRE_LOVABLE_CONFIG: "1"
           AWP_PREFLIGHT_TYPES: "1"
           EXPO_NO_DOTENV: "1"
