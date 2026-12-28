@@ -245,15 +245,26 @@ jobs:
           (async () => {
             const prefix = process.env.AWP_OTA_URL.replace(/\/+$/, "") + "/files/" + runtime + "/" + manifest.id + "/";
             const assets = [manifest.launchAsset, ...manifest.assets];
+            let totalBytes = 0;
+            const verifyAsset = async asset => {
+              if (!asset.url.startsWith(prefix)) throw new Error("Unexpected live OTA asset URL");
+              let response;
+              for (let attempt = 1; attempt <= 15; attempt++) {
+                response = await fetch(asset.url, { redirect: "error", headers: { "Cache-Control": "no-cache" } });
+                if (response.ok || response.status !== 404) break;
+                if (attempt < 15) await new Promise(resolve => setTimeout(resolve, 2000));
+              }
+              if (!response.ok) throw new Error("Live OTA asset unavailable after propagation retries: " + response.status + " for " + asset.url);
+              const bytes = Buffer.from(await response.arrayBuffer());
+              const digest = createHash("sha256").update(bytes).digest("base64url");
+              if (digest !== asset.hash) throw new Error("Live OTA asset hash mismatch: " + asset.url);
+              return bytes.length;
+            };
             for (let i = 0; i < assets.length; i += 8) {
-              await Promise.all(assets.slice(i, i + 8).map(async asset => {
-                if (!asset.url.startsWith(prefix)) throw new Error("Unexpected live OTA asset URL");
-                const response = await fetch(asset.url, { redirect: "error" });
-                if (!response.ok) throw new Error("Live OTA asset unavailable: " + response.status);
-                const digest = createHash("sha256").update(Buffer.from(await response.arrayBuffer())).digest("base64url");
-                if (digest !== asset.hash) throw new Error("Live OTA asset hash mismatch");
-              }));
+              const sizes = await Promise.all(assets.slice(i, i + 8).map(verifyAsset));
+              totalBytes += sizes.reduce((sum, size) => sum + size, 0);
             }
-            console.log("OK [ota-live]: signed manifest", manifest.id, "runtime", runtime, "verified assets:", assets.length);
+            if (manifest.metadata?.awpDownloadBytes !== totalBytes) throw new Error("Published OTA download size does not match live asset bytes");
+            console.log("OK [ota-live]: signed manifest", manifest.id, "runtime", runtime, "verified assets:", assets.length, "download bytes:", totalBytes);
           })().catch(error => { console.error(error); process.exitCode = 1; });
           NODE
