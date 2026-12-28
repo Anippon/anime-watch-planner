@@ -135,7 +135,7 @@ provocan rechazo; no se ofrece continuar sin verificación.
 `app.config.js` la activa solo con `AWP_OTA_URL` (HTTPS) y `AWP_OTA_CERTIFICATE` (certificado público PEM); el script
 de compilación transmite ambas y las variables de versión, y anota la huella nativa del APK (`runtimeVersion`).
 1. En tu equipo: `npx expo-updates codesigning:generate` crea certificado y clave RSA. El certificado es público; la
-   clave privada va solo al secreto `AWP_OTA_PRIVATE_KEY` del entorno `release` de GitHub, nunca al repositorio.
+   clave privada va solo al secreto de Actions `AWP_OTA_PRIVATE_KEY` (repositorio o entorno protegido), nunca al repositorio.
 2. Desplegar `ota/` en Workers Free (`npx wrangler deploy` desde `ota/`); su dirección es `AWP_OTA_URL`.
 3. Compilar e instalar una vez el APK base con esas dos variables y la misma firma; copiar la huella del resumen.
 4. Publicar: `expo export --platform android`, `expo config --json --type public`, `node scripts/ota-publish.mjs`
@@ -149,8 +149,9 @@ El workflow `.github/workflows/ota-publish.yml` quedó en `main`. Genera la actu
 
 Configuración necesaria antes de ejecutar «Publicar actualización OTA»:
 
-- Variables públicas del repositorio: `AWP_OTA_URL`, `AWP_OTA_CERTIFICATE_PEM`, `CLOUDFLARE_ACCOUNT_ID`, y las cuatro variables `EXPO_PUBLIC_LOVABLE_*`.
-- Secretos: `AWP_OTA_PRIVATE_KEY` y `CLOUDFLARE_API_TOKEN`.
+- Ya existentes: las cuatro variables públicas `EXPO_PUBLIC_LOVABLE_*`.
+- Faltantes para activar OTA: variables públicas `AWP_OTA_URL`, `AWP_OTA_CERTIFICATE_PEM`, `CLOUDFLARE_ACCOUNT_ID`; secretos `AWP_OTA_PRIVATE_KEY` y `CLOUDFLARE_API_TOKEN`.
+- El certificado público y la clave privada forman un par; no se debe reutilizar una clave cuyo certificado no esté incluido en el APK base.
 - El input `runtime` debe ser exactamente el fingerprint del APK base que ya tiene OTA activada.
 - El APK base debe compilarse nuevamente con `AWP_OTA_URL` y `AWP_OTA_CERTIFICATE_PEM`; una APK anterior con OTA desactivada no puede recibir actualizaciones OTA.
 
