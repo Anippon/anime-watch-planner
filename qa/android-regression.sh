@@ -16,7 +16,7 @@ sudo chmod g+rw /dev/kvm
 test -w /dev/kvm
 sdkmanager --install "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
 avdmanager create avd --force --name awp-qa --package "system-images;android-35;google_apis;x86_64" <<< no
-emulator -avd awp-qa -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on -wipe-data > "$evidence/emulator.log" 2>&1 &
+emulator -avd awp-qa -port 5554 -memory 3072 -cores 2 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -accel on -wipe-data > "$evidence/emulator.log" 2>&1 &
 emulator_pid=$!
 export ANDROID_SERIAL=emulator-5554
 fixture_pid=""
@@ -73,6 +73,14 @@ if [[ "$mode" == fixture ]]; then
   curl -fsS http://127.0.0.1:4174/healthz >/dev/null
   adb reverse tcp:4174 tcp:4174
 fi
+# Give Android a moment to settle after install and port forwarding; Maestro needs a live ADB transport.
+for i in $(seq 1 15); do
+  if [[ "$(adb -s "$ANDROID_SERIAL" get-state 2>/dev/null || true)" == device && "$(adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed 2>/dev/null | tr -d "\\r" || true)" == 1 ]]; then break; fi
+  adb reconnect offline >/dev/null 2>&1 || true
+  sleep 2
+done
+adb -s "$ANDROID_SERIAL" get-state | grep -qx device
+adb -s "$ANDROID_SERIAL" shell getprop sys.boot_completed | tr -d "\\r" | grep -qx 1
 cd "$evidence"
 maestro test --format junit --output "$evidence/junit.xml" --debug-output "$evidence/debug" "$root/qa/maestro/guest-regression.yaml" 2>&1 | tee "$evidence/maestro.log"
 test -s "$evidence/junit.xml"
