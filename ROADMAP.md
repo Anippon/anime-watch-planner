@@ -758,3 +758,10 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] Android y web: botones de plataforma anchos con forma cápsula, degradado por marca, logo oficial sin recolorear dentro de un contenedor compacto y enlace externo.
 - [C] Eliminados los reemplazos con iniciales/abreviaturas de logos que no están disponibles como recurso oficial; esos servicios quedan como enlaces de texto.
 - [R] Publicado directamente en `main` para que Lovable use la misma fuente visual.
+
+
+### 2026-12-28 — OTA desplegada; activación en la app pendiente
+- [C] Worker `awp-ota` publicado en Cloudflare desde `main`; GitHub Actions run [52285395469](https://github.com/Anippon/anime-watch-planner/actions/runs/52285395469) terminó correctamente. Variables OTA y secretos de despliegue configurados; `ota/public` preparado sin bundle.
+- [C] No se generó APK base. La instalación existente se compiló con OTA desactivada, por lo que no puede recibir actualizaciones remotas. El endpoint no tiene un manifiesto firmado publicado todavía.
+- [Pend] Para aplicar cambios OTA a una instalación se necesita primero una compilación nativa con `AWP_OTA_URL` y `AWP_OTA_CERTIFICATE_PEM`, instalada con su certificado de firma original. Después, publicar desde el workflow usando el fingerprint exacto de esa compilación. No ejecutar la publicación con un runtime supuesto.
+- [R] Esta entrada actualiza el estado de las notas OTA anteriores: el servidor sí está desplegado; la activación OTA en la app y el primer bundle siguen pendientes.
