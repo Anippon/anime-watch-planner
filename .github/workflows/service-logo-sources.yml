@@ -56,6 +56,32 @@ jobs:
               except Exception as e:
                   results[name]={"url":url,"error":str(e)}
                   print(name,"not retrieved:",type(e).__name__,str(e))
+          # The two ICO files expose only a 16 px favicon. Prefer the developer's
+          # own App Store artwork when the official listing returns a match.
+          for name,app_id in {"primevideo":545519333,"universalplus":1596965981}.items():
+              lookup=f"https://itunes.apple.com/lookup?id={app_id}&country=cl"
+              try:
+                  with urllib.request.urlopen(urllib.request.Request(lookup,headers={"User-Agent":"Mozilla/5.0"}),timeout=20) as r:
+                      listing=json.load(r)
+                  item=next(x for x in listing["results"] if x.get("trackId")==app_id)
+                  art=item.get("artworkUrl512") or item.get("artworkUrl100")
+                  if not art or not art.startswith("https://"): raise ValueError("No official artwork URL")
+                  with urllib.request.urlopen(urllib.request.Request(art,headers={"User-Agent":"Mozilla/5.0"}),timeout=20) as r:
+                      data=r.read(4_194_305)
+                  if not data or len(data)>4_194_304: raise ValueError("invalid artwork size")
+                  im=Image.open(io.BytesIO(data))
+                  fmt=im.format
+                  if fmt not in {"PNG","JPEG","WEBP"} or max(im.size)>4096 or min(im.size)<64: raise ValueError("invalid artwork")
+                  im=im.convert("RGBA")
+                  im.thumbnail((64,64),Image.Resampling.LANCZOS)
+                  canvas=Image.new("RGBA",(64,64))
+                  canvas.alpha_composite(im,((64-im.width)//2,(64-im.height)//2))
+                  canvas.save(root/(name+".png"))
+                  (root/(name+"-source."+fmt.lower())).write_bytes(data)
+                  results[name]={"url":art,"listing":lookup,"appId":app_id,"seller":item.get("sellerName"),"sha256":hashlib.sha256(data).hexdigest(),"format":fmt}
+                  print(name,"developer artwork verified",fmt)
+              except Exception as e:
+                  print(name,"developer artwork unavailable; retaining official favicon:",type(e).__name__,str(e))
           (root/"provenance.json").write_text(json.dumps(results,indent=2))
           if not list(root.glob("*.png")): raise SystemExit("No official assets retrieved")
           PY
