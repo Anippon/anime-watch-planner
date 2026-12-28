@@ -1,5 +1,5 @@
 # Roadmap permanente — Anime Watch Planner
-Actualizado: 2026-12-27 (fase 1: continuidad de distribución Android y emulador Android 15 arrancado; fase 5: protección publicitaria; fase 6: corrección de redirección OpenRouter desplegada y acciones de IA aprobadas en CI; APK corregido en compilación).
+Actualizado: 2026-12-28 (OTA firmada verificada en Cloudflare y nueva APK 1.0.1, compilación 2; conservada la firma Android; prueba en teléfono pendiente).
 
 ## Panel visual de avance — 2026-12-27
 
@@ -779,3 +779,12 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] expo/components/app/UpdatePanel.tsx separa “OTA · código y recursos” de “APK completa · cambios nativos”; el control OTA consulta, descarga y permite reiniciar para aplicar.
 - [C] ota-publish.yml ahora valida el manifiesto firmado y la URL del bundle mediante una consulta real al Worker después del despliegue.
 - [R] El dispositivo debe tener una compilación nativa OTA habilitada para recibir bundles. Una APK instalada antes de habilitar OTA no puede actualizarse mediante Expo OTA.
+
+
+### 2026-12-28 — APK OTA 1.0.1 / compilación 2 (ChatGPT)
+- [C][P] Se incrementó la versión Android de 1 a 2 (versión 1.0.1) en `expo/app.json` y se preparó una nueva APK desde `main`. El workflow verifica la versión real con aapt2 y bloquea la subida si el bundle no contiene el panel «Buscar e instalar OTA». El nombre del APK es único; se conserva la firma Android anterior y el identificador de paquete `app.animewatchplanner.rmzg3s` para actualizar sin desinstalar.
+- [P] [Compilación 52310420878](https://github.com/Anippon/anime-watch-planner/actions/runs/52310420878) correcta, artefacto [18055139862](https://github.com/Anippon/anime-watch-planner/actions/runs/52310420878/artifacts/18055139862), APK `Mi-anime-OTA-v1.0.1-b2-52310420878.apk`, 59.319.781 bytes, SHA-256 `e9045b64c802911a3df94c9506383d2538a2cbbb8eed962c62622696bc9f67b3`. Retención de 7 días. Archivo extraído y su hash verificado antes de entregarlo al usuario.
+- [C][P] La publicación OTA automática se activa al terminar correctamente el workflow Android de main; obtiene la huella nativa del APK y exporta el código del commit exacto. Verifica criptográficamente el manifiesto servido; conserva publicaciones de runtimes diferentes con firmas y hashes comprobados. Prueba simulada de conservación y rechazo de un recurso alterado superada.
+- [P] [Publicación automática 52312992524](https://github.com/Anippon/anime-watch-planner/actions/runs/52312992524) correcta: runtime `810c975938b085064b5c71c25ae5039e1e99d77d` (igual al anterior), actualización `86dfa0f8-609a-4323-88af-cc1d7ac61798`; el Worker devolvió un manifiesto de ese runtime con firma RSA válida. La nueva APK contiene el panel sin necesitar una OTA inicial.
+- [P] [Validación 52311117187](https://github.com/Anippon/anime-watch-planner/actions/runs/52311117187) correcta, incluidas las nuevas pruebas de configuración OTA, descarga firmada de APK, tipos Expo y web, y regresiones.
+- [Pend] Confirmación del usuario en Android: actualización sobre la instalación existente, pantalla Ajustes con compilación 2, búsqueda/descarga/reinicio OTA y conservación de datos. El canal separado de APK completa todavía no tiene manifiesto publicado; no confundirlo con el canal OTA firmado. No es necesario generar otra APK para cambios JS/recursos compatibles.
