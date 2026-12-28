@@ -301,7 +301,7 @@ export function DetailSheet({ date }: { date: string }) {
               </DialogDescription>
               {live?.schedule?.find((airing) => airing.at > Date.now() / 1000) && (() => {
                 const airing = live.schedule.find((candidate) => candidate.at > Date.now() / 1000)!;
-                return <AiringCountdown at={airing.at} episode={airing.episode} header />;
+                return <AiringCountdown at={airing.at} episode={airing.episode} header streamingConfirmed={links.some((link) => link.direct && !link.manual)} />;
               })()}
               <p className="mt-1 text-sm text-muted-foreground">{film ? (film.watched ? "Vista" : "Pendiente") : <>{total ? `${total} episodios` : "Episodios por confirmar"} · {seen.length} vistos</>}</p>
             </div>
