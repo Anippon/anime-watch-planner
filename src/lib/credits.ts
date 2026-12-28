@@ -143,6 +143,40 @@ const idsByTitle = new Map<string, string>([
   ["yaiba: samurai legend season 2","yaiba-samurai-legend-season-2"],
 ]);
 
+// Editorial readings; retain the original credit table and use readings only for display.
+const romanizedCredits: Record<string,string> = {
+  "オノガミ": "Onogami",
+  "メガテラ・ゼロ": "Megatera Zero",
+  "完璧のペキ": "Kanpeki no Peki",
+  "ビッケブランカ": "Vickeblanka",
+  "脳内妄想フルコンボ！": "Nounai Mousou Full Combo!",
+  "ふたりごと": "Futarigoto",
+  "鷲見友美ジェナ": "Tomomi Jiena Sumi",
+  "パパはいまだにJuvenile": "Papa wa Imada ni Juvenile",
+  "惑星の片隅": "Wakusei no Katasumi",
+  "古川慎": "Makoto Furukawa",
+  "ふたりがふたりでいるために": "Futari ga Futari de Iru Tame ni",
+  "車輪": "Sharin",
+  "キミイロヒラリ": "Kimiiro Hirari",
+  "セリフはいらない": "Serifu wa Iranai",
+  "インナージャーニー": "Inner Journey",
+  "魅せられてしまった": "Miserarete Shimatta",
+  "ひとに": "Hito ni",
+  "風味絶佳": "Fuumi Zekka",
+  "ラブプロモーション(feat. Eve)": "Love Promotion (feat. Eve)",
+  "家入レオ": "Leo Ieiri",
+  "水星": "Suisei",
+  "理芽": "Rim",
+  "真っ白": "Masshiro",
+  "ヨルシカ": "Yorushika",
+  "アンフィリア": "Anfiria",
+  "レトロリロン": "Retro Riron",
+  "ブルーデイジー": "Blue Daisy",
+  "合言葉": "Aikotoba",
+  "約束の場所": "Yakusoku no Basho",
+  "月の裏側": "Tsuki no Uragawa",
+  "やなぎなぎ": "yanaginagi"
+};
 export function displayTracks(s: Series, fetched: Theme[]): Theme[] {
   const id = idsByTitle.get(s.title.trim().toLowerCase()) ?? s.id;
   const rows = Object.prototype.hasOwnProperty.call(credits, id) ? credits[id] : undefined;
@@ -153,5 +187,5 @@ export function displayTracks(s: Series, fetched: Theme[]): Theme[] {
   const local = s.themes.map(t => id === "mashle-magic-and-muscles-season-3" && t.kind === "ED" && t.title === "Pilaf Seijin" && t.artist === "Gu-Pan"
     ? { ...t, title: t.artist, artist: t.title } : t);
   const base = [...local, ...bundled.filter(t => !local.some(x => x.kind === t.kind))];
-  return combineTracks(base, fetched);
+  return combineTracks(base, fetched).map(t => ({ ...t, title: romanizedCredits[t.title] ?? t.title, artist: romanizedCredits[t.artist] ?? t.artist }));
 }
