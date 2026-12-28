@@ -1,5 +1,5 @@
 # Roadmap permanente — Anime Watch Planner
-Actualizado: 2026-12-28 (OTA firmada verificada en Cloudflare y nueva APK 1.0.1, compilación 2; conservada la firma Android; prueba en teléfono pendiente).
+Actualizado: 2026-12-28 (OTA firmada verificada en Cloudflare y nueva APK 1.0.1, compilación 2; conservada la firma Android; activación OTA visible en Android, prueba de descarga y aplicación pendiente).
 
 ## Panel visual de avance — 2026-12-27
 
@@ -787,4 +787,4 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C][P] La publicación OTA automática se activa al terminar correctamente el workflow Android de main; obtiene la huella nativa del APK y exporta el código del commit exacto. Verifica criptográficamente el manifiesto servido; conserva publicaciones de runtimes diferentes con firmas y hashes comprobados. Prueba simulada de conservación y rechazo de un recurso alterado superada.
 - [P] [Publicación automática 52312992524](https://github.com/Anippon/anime-watch-planner/actions/runs/52312992524) correcta: runtime `810c975938b085064b5c71c25ae5039e1e99d77d` (igual al anterior), actualización `86dfa0f8-609a-4323-88af-cc1d7ac61798`; el Worker devolvió un manifiesto de ese runtime con firma RSA válida. La nueva APK contiene el panel sin necesitar una OTA inicial.
 - [P] [Validación 52311117187](https://github.com/Anippon/anime-watch-planner/actions/runs/52311117187) correcta, incluidas las nuevas pruebas de configuración OTA, descarga firmada de APK, tipos Expo y web, y regresiones.
-- [Pend] Confirmación del usuario en Android: actualización sobre la instalación existente, pantalla Ajustes con compilación 2, búsqueda/descarga/reinicio OTA y conservación de datos. El canal separado de APK completa todavía no tiene manifiesto publicado; no confundirlo con el canal OTA firmado. No es necesario generar otra APK para cambios JS/recursos compatibles.
+- [A] Captura del usuario en Android (28 dic, 11:39): compilación 2 instalada, pantalla Ajustes con el panel OTA visible y estado «OTA habilitada». [Pend] Confirmar el resultado de la búsqueda manual, descarga y reinicio OTA, y conservación de datos. El canal separado de APK completa todavía no tiene manifiesto publicado; no confundirlo con el canal OTA firmado. No es necesario generar otra APK para cambios JS/recursos compatibles.
