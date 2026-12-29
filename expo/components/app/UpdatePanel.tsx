@@ -51,13 +51,16 @@ export function UpdatePanel({ backup }: { backup: () => Promise<void> }) {
         return;
       }
       const notes = updateNotes(available.manifest);
-      if (notes) {
-        const proceed = await new Promise<boolean>(resolve => Alert.alert("Cambios disponibles", notes, [
-          { text: "Después", style: "cancel", onPress: () => resolve(false) },
+      const proceed = await new Promise<boolean>(resolve => Alert.alert(
+        "Actualización disponible",
+        (notes ? "Cambios:\\n" + notes + "\\n\\n" : "") + "¿Quieres descargar esta actualización ahora?",
+        [
+          { text: "Más tarde", style: "cancel", onPress: () => resolve(false) },
           { text: "Descargar", onPress: () => resolve(true) },
-        ], { cancelable: true, onDismiss: () => resolve(false) }));
-        if (!proceed) { setOtaStatus("Hay una actualización disponible."); return; }
-      }
+        ],
+        { cancelable: true, onDismiss: () => resolve(false) },
+      ));
+      if (!proceed) { setOtaStatus("Actualización disponible. Puedes descargarla cuando quieras."); return; }
       const fetched = await Updates.fetchUpdateAsync();
       if (!fetched.isNew) {
         setOtaStatus("La actualización no se pudo descargar como una versión nueva.");
