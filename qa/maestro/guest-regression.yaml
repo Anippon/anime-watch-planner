@@ -14,7 +14,12 @@ name: Synthetic guest user flows and persistence
 - extendedWaitUntil:
     visible: "Tu semana de anime"
     timeout: 15000
-- assertVisible: "QA Serie del Día"
+- assertVisible: "Cupo finalizado"
+- scrollUntilVisible:
+    element:
+      text: "QA Serie del Día"
+    direction: DOWN
+    timeout: 10000
 - takeScreenshot: 02-calendar-with-fixture
 - tapOn:
     text: "Pendientes"
