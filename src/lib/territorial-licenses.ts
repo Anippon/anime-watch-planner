@@ -7,7 +7,7 @@ const LATAM_LICENSE_SERVICES = ["crunchyroll", "hidive", "netflix", "disney+", "
 
 function scope(value: unknown): TerritoryScope | null {
   if (typeof value !== "string") return null;
-  const normalized = value.trim().toUpperCase().replace(/[\\s-]+/g, "_");
+  const normalized = value.trim().toUpperCase().replace(/[\s-]+/g, "_");
   return validScopes.has(normalized) ? (normalized as TerritoryScope) : null;
 }
 
@@ -23,7 +23,7 @@ function sourceUrl(value: unknown): string | null {
 }
 
 function checkedDate(value: unknown): string | null {
-  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return null;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
   const year = Number(value.slice(0, 4));
   const month = Number(value.slice(5, 7));
   const day = Number(value.slice(8, 10));
