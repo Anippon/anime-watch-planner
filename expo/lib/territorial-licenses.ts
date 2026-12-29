@@ -99,7 +99,7 @@ const KNOWN_TITLE_LICENSES: Readonly<Record<string, TerritorialLicenseEvidence[]
     { service: "Crunchyroll", variant: null, territory: "GLOBAL", exclusions: [], claim: "licensed", sourceUrl: "https://dragonball-super.com/en/index.html", checkedAt: "2026-12-29" },
     { service: "Netflix", variant: null, territory: "GLOBAL", exclusions: [], claim: "licensed", sourceUrl: "https://dragonball-super.com/en/index.html", checkedAt: "2026-12-29" },
     { service: "Disney+", variant: "LATAM", territory: "LATAM", exclusions: [], claim: "licensed", sourceUrl: "https://dragonball-super.com/en/index.html", checkedAt: "2026-12-29" },
-    { service: "HBO Max", variant: "LATAM", territory: "LATAM", exclusions: [], claim: "licensed", sourceUrl: "https://dragonball-super.com/en/index.html", checkedAt: "2026-12-29" },
+    { service: "HBO Max", variant: "LATAM", territory: "LATAM", exclusions: [{ kind: "country", value: "CL" }], claim: "licensed", sourceUrl: "https://dragonball-super.com/en/index.html", checkedAt: "2026-12-29" },
   ],
 };
 
