@@ -32,6 +32,7 @@ import type { Status } from "@/lib/types";
 import { readRating, scoreColor } from "@/lib/ratings";
 import { nextConfirmedAiring, artworkCandidate, type ArtworkCandidate } from "@/lib/work-media";
 import { officialAnime } from "@/lib/mal-source";
+import { hasNamedLatamStreamingLicense } from "@/lib/territorial-licenses";
 
 function Fact({ label, value }: { label: string; value: string }) {
   return (
@@ -112,13 +113,9 @@ export default function SeriesScreen() {
   const upcoming=nextConfirmedAiring(live?.schedule);
   const links = streamLinks(s, live);
   const [regionalAltDraft, setRegionalAltDraft] = useState(s.regionalAltUrl ?? s.hidiveAltUrl ?? "");
-  const regionalStreamingPlatforms = /hidive|crunchyroll|netflix|disney\\s*\\+?|amazon|prime\\s*video|hbo\\s*max|max\\b|paramount|universal\\s*plus|solo\\s+jap[oó]n|solo\\s+japan|jap[oó]n/i;
-  const regionalAltEligible = regionalStreamingPlatforms.test(s.platform)
-    && !(s.territorialLicenseEvidence ?? []).some((e) => {
-      const serviceMatches = !e.service || s.platform.toLowerCase().includes(e.service.toLowerCase()) || e.service.toLowerCase().includes(s.platform.toLowerCase());
-      return serviceMatches && e.claim === "licensed"
-        && ["LATAM", "SOUTH_AMERICA", "AMERICAS", "GLOBAL", "CHILE"].includes(e.territory ?? "");
-    });
+  // The alternative is independent of the platform shown on the card. Hide it only
+  // when one of the five requested services has source-backed LATAM/Chile licensing.
+  const regionalAltEligible = s.kind !== "liveaction" && !hasNamedLatamStreamingLicense(s.territorialLicenseEvidence);
   const saveRegionalAlt = () => {
     const url = regionalAltDraft.trim();
     if (!url) { patchSeries(s.id, { regionalAltUrl: null, hidiveAltUrl: null }); return; }
@@ -178,8 +175,8 @@ export default function SeriesScreen() {
       </View>
       {regionalAltEligible ? (
         <View className="gap-item rounded-xl border border-amber-500/40 p-3">
-          <Text className="font-bold">Enlace alternativo · One Piece</Text>
-          <Text className="text-[12px] text-muted-foreground">Para títulos sin streaming oficial documentado en Chile. Guarda aquí tu dirección HTTPS independiente.</Text>
+          <Text className="font-bold">Enlace alternativo de streaming</Text>
+          <Text className="text-[12px] text-muted-foreground">Para títulos sin licencia LATAM documentada en Crunchyroll, HIDIVE, Netflix, Disney+ o Prime Video. Guarda aquí una dirección HTTPS independiente.</Text>
           <TextInput
             value={regionalAltDraft}
             onChangeText={setRegionalAltDraft}
