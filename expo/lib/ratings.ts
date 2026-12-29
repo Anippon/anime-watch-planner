@@ -34,7 +34,7 @@ export function episodeRatingKey(workId: string, episode: number) {
 
 export function normalizeScore(value: unknown): number | null {
   if (typeof value !== "number" || !Number.isFinite(value)) return null;
-  const score = Math.round(value * 2) / 2;
+  const score = Math.round(value * 100) / 100;
   return score >= 0 && score <= 10 ? score : null;
 }
 
