@@ -23,6 +23,7 @@ name: Synthetic guest user flows and persistence
 - takeScreenshot: 02-calendar-with-fixture
 - tapOn:
     text: "Pendientes"
+    index: 1
     retryTapIfNoChange: false
 - extendedWaitUntil:
     visible: "1 episodios pendientes"
