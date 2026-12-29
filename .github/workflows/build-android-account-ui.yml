@@ -1,4 +1,5 @@
 # Connected standalone diagnostic, using existing public Lovable configuration and previous APK certificate.
+# Rebuild requested after Android streaming provider button updates (Prime Video and generic providers).
 # Upload separately signed arm64 phone and x86_64 emulator APKs; retain each for seven days.
 # No secrets, release signing, GitHub Release, or dependency cache.
 name: APK Android con OTA

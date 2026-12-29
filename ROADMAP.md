@@ -890,3 +890,8 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] Los proveedores sin logotipo registrado mantienen el mismo botón redondeado, degradado oscuro, borde de acento y tipografía de los servicios conocidos.
 - [C] Se reemplazó la inicial sobre una baldosa blanca por un icono neutro de reproducción/televisión dentro de la identidad cromática calculada del proveedor.
 - [Pend] Ejecutar typecheck, pruebas y build Android antes de publicar OTA.
+
+
+## Solicitud de compilación Android — 29-12-2026
+- Se activa el workflow existente `APK Android con OTA` mediante un cambio inocuo en su propio archivo de workflow para compilar el estado actual de `main` y ejecutar sus controles, sin cambiar los pasos de seguridad ni publicar un APK sin verificación.
+- La publicación OTA queda condicionada a que la compilación verificada finalice correctamente y a que estén configurados los secretos/variables de publicación.
