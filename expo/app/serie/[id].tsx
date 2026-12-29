@@ -10,10 +10,11 @@ import { AuditBox } from "@/components/app/AuditBox";
 import { ArtworkGallery } from "@/components/app/ArtworkGallery";
 import { WorkTitle } from "@/components/app/WorkTitle";
 import { useWorkArtwork } from "@/components/app/useWorkArtwork";
-import { exactArtworkIds, exactSeasonArtwork, hasExactRootArtwork, hasMusic, seasonFor, seasonMedia, seasonStartDate, seasons } from "@/lib/artwork";
+import { exactArtworkIds, exactSeasonArtwork, hasExactRootArtwork, hasMusic, seasonFor, seasonMedia, seasons } from "@/lib/artwork";
 import { AnimeProfile } from "@/components/app/AnimeProfile";
 import { replacement, changeSlot } from "@/lib/replacement";
 import { displayTracks } from "@/lib/credits";
+import { filterSeasonTracks } from "@/lib/season-music";
 import { useEffect, useMemo, useState } from "react";
 import { useLocalSearchParams } from "expo-router";
 import { Pressable, ScrollView, TextInput, View } from "react-native";
@@ -25,7 +26,7 @@ import { RatingInput } from "@/components/ui/RatingInput";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { useStore } from "@/lib/app-store";
-import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, shortDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
+import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, shortDate, seasonStartDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
 import { place } from "@/lib/season";
 import { savedTracks, songRatingIds } from "@/lib/sources";
 import type { Status } from "@/lib/types";
@@ -138,9 +139,8 @@ export default function SeriesScreen() {
   const fruitsSeasonNames = ["1st Season", "2nd Season", "The Final"];
   const selectedSeasonName = s.id === "fruits-basket" ? fruitsSeasonNames[part] : null;
   const partStart = s.id === "fruits-basket" ? seasonStartDate(s, part) : s.premiere;
-  const themes = displayTracks(s, savedTracks(songs)).filter(t => s.id !== "fruits-basket"
-    ? true
-    : t.season === selectedSeasonName || t.season === null && t.kind !== "Tema");
+  const allThemes = displayTracks(s, savedTracks(songs));
+  const themes = s.id === "fruits-basket" ? filterSeasonTracks(allThemes, part) : allThemes;
   const pick = replacement(state, s, ctx, today, rating);
   const preview = pick ? pick.series.title + " · " + pick.reason : "Sin candidatas disponibles para ese día";
   const setStatus = (status: Status) => {
