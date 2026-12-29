@@ -11,6 +11,10 @@ describe("Fruits Basket viewing sequence", () => {
     expect(seasonStartDate(series, 2)).toBe("2027-03-15");
     expect(seasons(series).map(part => part.episodes)).toEqual([25, 25, 13]);
   });
+  test("schedules the Prelude film after the final season on April 2", () => {
+    const movie = initialState().films.find(item => /Fruits Basket -prelude-/i.test(item.title));
+    expect(movie?.releaseDate).toBe("2027-04-02");
+  });
   test("keeps local song credits attached to their own season", () => {
     const all = displayTracks(series, []);
     expect(all.filter(track => track.season === "1st Season").map(track => track.title)).toEqual(["Again", "Lucky Ending", "Chime", "One Step Closer"]);
