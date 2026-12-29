@@ -4,6 +4,7 @@ import { SymbolView } from "expo-symbols";
 import { symbolProps } from "@/lib/symbols";
 import { logoAppearance, serviceBrand, serviceGradient, SERVICE_LINK_RADIUS } from "@/lib/service-brand";
 import { OnePieceMark } from "@/components/app/OnePieceMark";
+import { PrimeVideoMark } from "@/components/app/PrimeVideoMark";
 
 const serviceLogos: Record<string, ImageSourcePropType> = {
   animethemes: require("../../assets/service-logos/animethemes.png"),
@@ -82,7 +83,11 @@ export function ServiceLink({
           gap: compact ? 6 : 8,
         }}
       >
-        {pirate ? (
+        {brand.logo === "primevideo" ? (
+          <View accessible={false} style={{ width: tileSize + 18, height: tileSize, borderRadius: 8, backgroundColor: "#0F171E", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <PrimeVideoMark width={tileSize + 14} height={tileSize - 1} />
+          </View>
+        ) : pirate ? (
           <View accessible={false} style={{ width: tileSize + 4, height: tileSize + 4, borderRadius: 8, backgroundColor: "#302B3C", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
             <OnePieceMark size={tileSize + 2} />
           </View>
