@@ -440,18 +440,25 @@ export function DetailSheet({ date }: { date: string }) {
                     && e.claim === "licensed"
                     && ["LATAM", "SOUTH_AMERICA", "AMERICAS", "GLOBAL", "CHILE"].includes(e.territory ?? "")
                   )
-                  && s.hidiveAltUrl
-                  && /^https:\/\//i.test(s.hidiveAltUrl)
-                  && !/^https:\/\/[^/]*@/i.test(s.hidiveAltUrl)
                   && (
-                    <ServiceLink
-                      key="hidive-pirate"
-                      url={s.hidiveAltUrl}
-                      service="One Piece"
-                      label="Abrir alternativa"
-                      accessibilityLabel={`Abrir enlace alternativo configurado para ${s.title}`}
-                      pirate
-                    />
+                    s.hidiveAltUrl && /^https:\/\//i.test(s.hidiveAltUrl) && !/^https:\/\/[^/]*@/i.test(s.hidiveAltUrl)
+                      ? <ServiceLink
+                          key="hidive-pirate"
+                          url={s.hidiveAltUrl}
+                          service="One Piece"
+                          label="Abrir alternativa"
+                          accessibilityLabel={`Abrir enlace alternativo configurado para ${s.title}`}
+                          pirate
+                        />
+                      : <Button
+                          key="hidive-pirate-configure"
+                          type="button"
+                          onClick={() => setEditing(true)}
+                          className="rounded-xl"
+                          variant="secondary"
+                        >
+                          💀👒 Configurar enlace alternativo
+                        </Button>
                   )}
               </div>
               <p className="mt-2 text-xs text-muted-foreground">En el teléfono se abre la app de la plataforma si la tienes instalada.</p>
