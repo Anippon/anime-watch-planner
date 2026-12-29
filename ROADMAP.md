@@ -62,6 +62,7 @@ Estado revisado: 2026-12-29. La OTA Android del commit `624edf1bb254c335b3424a73
 | Notas públicas por episodio | 🟡 [C][P lógica] Cuadrícula de encuesta MAL por episodio (escala 1–5 vía Jikan); no presentar como nota oficial de MAL si la fuente es indirecta y mostrar ausencia de datos cuando no haya votos. |
 | Galería histórica de ilustraciones | ⚪ Pendiente/bloqueada por fuentes: no hay una fuente autorizada que proporcione ilustración, autoría y episodio verificables. No raspar ni atribuir imágenes sin evidencia. |
 | Notificaciones de estrenos y episodios | 🟡 Código parcial; falta auditar permisos Android, programación local, actualización de fechas/cambios y evitar duplicados en teléfono real. Las notificaciones de seguimiento OTA son independientes y permanecen desactivadas. |
+| Reporte manual privado desde Android | 🟡 El 403 se debía a que el endpoint caía por defecto en el repositorio público y además exigía ese nombre exacto. El endpoint ahora exige `GITHUB_ISSUES_REPO` explícito y acepta cualquier destino solo si GitHub confirma que es privado; la app explica falta de configuración o destino público. [Pend] Configurar en el servidor un repositorio privado y token con permisos mínimos antes de que el envío real pueda funcionar. |
 | Widget nativo | ⛔ Fuera del alcance técnico actual del proyecto Expo; se mantiene tarjeta «Hoy» y notificaciones. No bloquear el cierre de las funciones de catálogo por esta extensión. |
 
 ### Criterio de cierre de Fase 2
