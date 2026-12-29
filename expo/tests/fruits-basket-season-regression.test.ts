@@ -1,10 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { seasonStartDate, seasons } from "../lib/artwork";
-import { initialState } from "../lib/initial";
+import { SEED_MOVIES, SEED_SERIES } from "../../src/data/seed";
 import { displayTracks } from "../lib/credits";
 
 describe("Fruits Basket viewing sequence", () => {
-  const series = initialState().series.find(item => item.id === "fruits-basket")!;
+  const series = structuredClone(SEED_SERIES.find(item => item.id === "fruits-basket")!);
   test("starts each season after the previous 25 weekday episodes", () => {
     expect(seasonStartDate(series, 0)).toBe("2027-01-04");
     expect(seasonStartDate(series, 1)).toBe("2027-02-08");
@@ -12,8 +12,8 @@ describe("Fruits Basket viewing sequence", () => {
     expect(seasons(series).map(part => part.episodes)).toEqual([25, 25, 13]);
   });
   test("schedules the Prelude film after the final season on April 2", () => {
-    const movie = initialState().films.find(item => /Fruits Basket -prelude-/i.test(item.title));
-    expect(movie?.releaseDate).toBe("2027-04-02");
+    const movie = SEED_MOVIES.find(item => /Fruits Basket -prelude-/i.test(item.title));
+    expect(movie?.date).toBe("02/04/2027");
   });
   test("keeps local song credits attached to their own season", () => {
     const all = displayTracks(series, []);
