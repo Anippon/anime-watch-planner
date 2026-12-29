@@ -160,12 +160,12 @@ export default function AccountScreen() {
           images: feedbackImages.map(({ name, contentType, base64 }) => ({ name, contentType, base64 })),
         },
       });
-      if (!result.configured) setFeedbackOutcome("El envío a GitHub no está configurado en el servidor.");
+      if (!result.configured) setFeedbackOutcome("Falta configurar en el servidor el token y un repositorio privado de GitHub para recibir informes.");
       else {
         setFeedbackOutcome("Reporte enviado correctamente a GitHub."); setFeedbackIssueUrl(result.url);
         setFeedbackTitle(""); setFeedbackDescription(""); setFeedbackImages([]);
       }
-    } catch (e) { setFeedbackOutcome(e instanceof Error ? e.message : "No se pudo enviar el reporte. Reintenta con conexión."); }
+    } catch (e) { const message = e instanceof Error ? e.message : ""; setFeedbackOutcome(/403/.test(message) ? "El repositorio de informes configurado es público o no está autorizado. El reporte no se envió; configura un repositorio privado de GitHub." : message || "No se pudo enviar el reporte. Reintenta con conexión."); }
     finally { setFeedbackBusy(false); }
   };
   const [backupText, setBackupText] = useState("");
