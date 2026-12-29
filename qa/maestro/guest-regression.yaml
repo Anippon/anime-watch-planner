@@ -38,6 +38,10 @@ name: Synthetic guest user flows and persistence
 - pressKey: BACK
 - assertVisible: "1 episodios pendientes"
 - tapOn:
+    text: "Calendario"
+    retryTapIfNoChange: false
+- assertVisible: "Tu semana de anime"
+- tapOn:
     text: "Ponerme al día"
     retryTapIfNoChange: false
 - assertVisible: "Series con atraso"
