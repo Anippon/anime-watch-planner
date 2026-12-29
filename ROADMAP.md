@@ -877,3 +877,10 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] Se ajustó el wordmark vectorial nativo de Prime Video.
 - Commit: c65e6c9238eb01302348d4bf89539c2aef46a1ec (main).
 - [Pend] QA: ejecutar typecheck Expo, pruebas de streaming y build/instalación Android. No declarar OTA ni APK publicado hasta verificar la canalización de distribución.
+
+
+## Android — plataformas de streaming adicionales (29-12-2026)
+- [C] Se incluyen todos los proveedores de streaming que la fuente de datos asocia al anime, sin limitarse a los servicios más conocidos.
+- [C] Los proveedores desconocidos conservan su nombre y reciben un distintivo de inicial con paleta legible.
+- [C] Se enlaza cada botón con la URL del proveedor correspondiente y se excluyen enlaces genéricos de fuentes informativas.
+- [Pend] Typecheck, pruebas automatizadas, compilación Android y verificación visual/OTA pendientes.

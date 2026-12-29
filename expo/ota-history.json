@@ -1,5 +1,14 @@
 [
   {
+    "version": "OTA 2026.12.29.6",
+    "date": "29/12/2026",
+    "changes": [
+      "Android muestra botones de todos los proveedores de streaming detectados para cada anime, incluidos servicios menos conocidos.",
+      "Los proveedores sin logo integrado conservan su nombre y reciben un distintivo visual de inicial.",
+      "Los enlaces se emparejan por proveedor para evitar asociar el enlace de un servicio a otro."
+    ]
+  },
+  {
     "version": "OTA 2026.12.29.5",
     "date": "29/12/2026",
     "changes": [

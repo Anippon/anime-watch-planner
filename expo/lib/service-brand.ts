@@ -82,5 +82,10 @@ export function serviceBrand(service: string | undefined, url: string) {
   const match = service
     ? brands.find((brand) => brand.match.test(service.trim()))
     : brands.find((brand) => domains[brand.logo]?.some(domain => hostname === domain || hostname.endsWith("." + domain)));
-  return match ?? fallback;
+  if (match) return match;
+  const readable = service?.trim() || hostname.split(".")[0] || "Streaming";
+  const palette = [["#8B7CC7", "#393052"], ["#4D9AA8", "#1F4650"], ["#C17A45", "#59351F"], ["#6688B8", "#293B59"], ["#A45D8C", "#512C45"]];
+  const index = Array.from(readable).reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % palette.length;
+  const colors = palette[index] ?? palette[0]!;
+  return { name: readable, color: colors[0], bg: colors[1], logo: undefined };
 }

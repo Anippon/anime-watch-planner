@@ -117,6 +117,10 @@ export function ServiceLink({
               }}
             />
           </View>
+        ) : brand.name ? (
+          <View accessible={false} style={{ width: tileSize, height: tileSize, borderRadius: 8, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+            <Text style={{ color: brand.color, fontWeight: '900', fontSize: 16 }}>{brand.name.slice(0, 1).toUpperCase()}</Text>
+          </View>
         ) : null}
         <Text
           numberOfLines={1}

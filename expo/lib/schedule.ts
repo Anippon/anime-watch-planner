@@ -351,7 +351,7 @@ export function streamLinkAccessibilityLabel(link: StreamLink, title: string): s
 }
 /** Abre HTTPS manuales sin validarlos como servicio ni como disponibilidad territorial. */
 export function streamLinks(s: Series, live: LiveInfo | undefined): StreamLink[] {
-  const discovered = (live?.links ?? []).map((link) => canonicalStreamSite(link.site) ?? link.site.trim()).filter(Boolean);
+  const discovered = (live?.links ?? []).map((link) => canonicalStreamSite(link.site) ?? link.site.trim()).filter((site) => !!site && !/^(official site|website|anilist|myanimelist|wikipedia)$/i.test(site));
   const selected = s.platform === "Multi" ? [] : [canonicalStreamSite(s.platform) ?? s.platform];
   const sites = [...new Set([...selected, ...discovered])];
   const q = encodeURIComponent(s.title.replace(/\s*(Season \d+|Part \d+|S\d+)\b.*$/i, "").trim() || s.title);
@@ -361,9 +361,7 @@ export function streamLinks(s: Series, live: LiveInfo | undefined): StreamLink[]
     const savedUrl = i === 0 && s.streamUrl ? safeHttpsStreamUrl(s.streamUrl) : null;
     const direct = savedUrl && isOfficialStreamPage(site, savedUrl.href) ? savedUrl.href : null;
     const manual = savedUrl && !hasOfficialStreamHost(site, savedUrl) ? savedUrl.href : null;
-    const found = canonicalStreamSite(site)
-      ? live?.links.find((l) => canonicalStreamSite(l.site) === site && isOfficialStreamPage(site, l.url))?.url ?? null
-      : null;
+    const found = live?.links.find((l) => (canonicalStreamSite(l.site) ?? l.site.trim().toLowerCase()) === (canonicalStreamSite(site) ?? site.trim().toLowerCase()) && !!safeHttpsStreamUrl(l.url))?.url ?? null;
     const build = SEARCH[site];
     if (direct) out.push({ site, url: direct, direct: true, manual: false });
     else if (manual) out.push({ site, url: manual, direct: false, manual: true });
