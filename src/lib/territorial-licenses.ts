@@ -93,10 +93,20 @@ function includesChile(scopeValue: TerritoryScope | null, excluded: TerritorialL
  * the five requested services licenses this title in a territory covering Chile.
  * Absence of evidence is not interpreted as a confirmed license.
  */
-export function hasNamedLatamStreamingLicense(evidence: TerritorialLicenseEvidence[] | null | undefined): boolean {
-  return (evidence ?? []).some((item) =>
+export function hasNamedLatamStreamingLicense(
+  evidence: TerritorialLicenseEvidence[] | null | undefined,
+  displayedPlatform?: string | null,
+): boolean {
+  const evidenceConfirmsLicense = (evidence ?? []).some((item) =>
     item.claim === "licensed"
     && isNamedStreamingService(item.service)
     && includesChile(item.territory, item.exclusions ?? []),
   );
+  if (evidenceConfirmsLicense) return true;
+
+  // The app's selected official platform is itself a catalog availability signal.
+  // HIDIVE is deliberately excluded: its title page can be visible while the title
+  // is not licensed for LATAM, so it still needs explicit territorial evidence.
+  const platform = (displayedPlatform ?? "").toLowerCase().replace(/[^a-z0-9+]/g, "");
+  return ["crunchyroll", "netflix", "disney+", "primevideo", "amazonprimevideo"].includes(platform);
 }
