@@ -164,6 +164,13 @@ function EditForm({ series, onDone, pick }: { pick: ReturnType<typeof replacemen
         <Input id="e-url" type="url" placeholder="https://…" value={f.streamUrl ?? ""} onChange={(e) => set("streamUrl", e.target.value.trim() || null)} />
         <p className="text-xs text-muted-foreground">Los enlaces fuera del dominio oficial se abrirán como manuales y no verificados; no confirman disponibilidad territorial.</p>
       </div>
+      {/hidive/i.test(f.platform) && (
+        <div className="space-y-1.5 rounded-lg border border-amber-500/30 p-3">
+          <Label htmlFor="e-hidive-alt">Enlace alternativo · bandera One Piece</Label>
+          <Input id="e-hidive-alt" type="url" placeholder="https://…" value={f.hidiveAltUrl ?? ""} onChange={(e) => set("hidiveAltUrl", e.target.value.trim() || null)} />
+          <p className="text-xs text-muted-foreground">Este destino es independiente del botón oficial de HIDIVE. Solo se abrirá la dirección HTTPS que guardes aquí.</p>
+        </div>
+      )}
       <div className="flex flex-wrap gap-2">
         <Button type="submit">Guardar</Button>
         <Button type="button" variant="secondary" onClick={onDone}>Cancelar</Button>
@@ -427,19 +434,25 @@ export function DetailSheet({ date }: { date: string }) {
                 {links.map((link) => (
                   <ServiceLink key={link.site} url={link.url} service={link.manual ? "Manual" : link.site} label={streamLinkLabel(link)} accessibilityLabel={streamLinkAccessibilityLabel(link,s.title)} />
                 ))}
-                {/hidive/i.test(s.platform) && (() => {
-                  const hidiveLink = links.find((link) => /hidive/i.test(link.site));
-                  return hidiveLink ? (
+                {/hidive/i.test(s.platform)
+                  && !(s.territorialLicenseEvidence ?? []).some((e) =>
+                    /hidive/i.test(e.service)
+                    && e.claim === "licensed"
+                    && ["LATAM", "SOUTH_AMERICA", "AMERICAS", "GLOBAL", "CHILE"].includes(e.territory ?? "")
+                  )
+                  && s.hidiveAltUrl
+                  && /^https:\/\//i.test(s.hidiveAltUrl)
+                  && !/^https:\/\/[^/]*@/i.test(s.hidiveAltUrl)
+                  && (
                     <ServiceLink
                       key="hidive-pirate"
-                      url={hidiveLink.url}
-                      service="HIDIVE"
-                      label="Buscar en HIDIVE"
-                      accessibilityLabel={`Buscar ${s.title} en HIDIVE (enlace alternativo)`}
+                      url={s.hidiveAltUrl}
+                      service="One Piece"
+                      label="Abrir alternativa"
+                      accessibilityLabel={`Abrir enlace alternativo configurado para ${s.title}`}
                       pirate
                     />
-                  ) : null;
-                })()}
+                  )}
               </div>
               <p className="mt-2 text-xs text-muted-foreground">En el teléfono se abre la app de la plataforma si la tienes instalada.</p>
             </section>
