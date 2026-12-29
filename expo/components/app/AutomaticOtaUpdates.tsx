@@ -48,6 +48,8 @@ function askToApply(): Promise<boolean> {
 
 /** Checks silently on app entry, but always asks before downloading or applying an OTA. */
 export function AutomaticOtaUpdates() {
+  const { isUpdatePending } = Updates.useUpdates();
+
   useEffect(() => {
     if (Platform.OS !== "android" || !Updates.isEnabled) return;
 
@@ -60,7 +62,7 @@ export function AutomaticOtaUpdates() {
       lastCheckAt = Date.now();
       try {
         // A previously downloaded update must never be applied without consent.
-        if (Updates.isUpdatePending) {
+        if (isUpdatePending) {
           const apply = await askToApply();
           if (mounted && apply) await Updates.reloadAsync();
           return;
@@ -90,7 +92,7 @@ export function AutomaticOtaUpdates() {
         if (!mounted || !download) return;
 
         const fetched = await Updates.fetchUpdateAsync();
-        if (!mounted || !(fetched.isNew || Updates.isUpdatePending)) return;
+        if (!mounted || !(fetched.isNew || isUpdatePending)) return;
 
         const apply = await askToApply();
         if (mounted && apply) await Updates.reloadAsync();
