@@ -1,4 +1,4 @@
-// Server for synthetic QA only. No credentials, external APIs or real account writes.
+// Server for synthetic QA only. No credentials, external APIs or real account writes.\nimport { state } from "./fixture-state.mjs";
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
