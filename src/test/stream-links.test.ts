@@ -133,3 +133,16 @@ describe("streamLinks: directos y búsquedas", () => {
     });
   });
 });
+
+
+describe("HIDIVE alternate destination", () => {
+  it("keeps alternate destination separate from the official HIDIVE link", () => {
+    const series = blankSeries("Nia Liston", "simulcast");
+    series.platform = "HIDIVE";
+    series.hidiveAltUrl = "https://example.org/watch/nia-liston";
+    const official = streamLinks(series, undefined)[0];
+    expect(official?.site).toBe("HIDIVE");
+    expect(official?.url).not.toBe(series.hidiveAltUrl);
+    expect(series.hidiveAltUrl).toBe("https://example.org/watch/nia-liston");
+  });
+});
