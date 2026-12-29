@@ -867,3 +867,13 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] Se registra el SHA de origen en el manifiesto firmado; guardia contra publicación obsoleta o cambio de baseline. Notas OTA solas no duplican el workflow de validación independiente. Evidencia de CI disponible para revisión IA solo cuando haga falta, sin llamadas automáticas a modelos.
 - [P local] 7/7 tests del clasificador (incluye rango Git acumulado, firmas inválidas, degradación conservadora y cambios críticos). YAML y Bash analizados localmente. [Pend] Confirmar perfiles y barrera con Actions en ejecuciones reales; medir ahorro; no se ha publicado una OTA ni compilado APK en este bloque. No cambia estimaciones de fases.
 - Detalles: `docs/qa-ota-riesgo.md`. Siguiente: comparar minutos de varios runs y ampliar la cobertura Android/OTA real sin usar cuentas personales.
+
+
+## Android — corrección de botones de streaming (29-12-2026)
+- [C] La selección Multi dejó de estar limitada a Crunchyroll, Netflix y Disney+: construye los botones a partir de los proveedores enlazados en la ficha AniList y la plataforma seleccionada, sin duplicar nombres canónicos.
+- [C] Se incorporó YouTube como proveedor reconocible para los enlaces detectados.
+- [C] La regla territorial Android reconoce únicamente Crunchyroll, Netflix, Prime Video, Disney+ y HBO Max como plataformas oficiales LATAM; HIDIVE ya no cuenta como licencia oficial para ocultar la alternativa.
+- [C] El texto de ayuda del enlace alternativo se ajustó a la lista definitiva de cinco servicios y el botón deja de etiquetarse como «One Piece».
+- [C] Se ajustó el wordmark vectorial nativo de Prime Video.
+- Commit: c65e6c9238eb01302348d4bf89539c2aef46a1ec (main).
+- [Pend] QA: ejecutar typecheck Expo, pruebas de streaming y build/instalación Android. No declarar OTA ni APK publicado hasta verificar la canalización de distribución.
