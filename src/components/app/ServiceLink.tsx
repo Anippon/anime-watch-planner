@@ -23,9 +23,9 @@ const serviceLogos: Record<string, string> = {
   animethemes, applemusic, appletv, crunchyroll, disneyplus, hbomax, hidive, instagram, myanimelist, netflix, paramountplus, primevideo, spotify, tiktok, universalplus, x, youtube, youtubemusic,
 };
 export function ServiceLink({
-  url, label, service, accessibilityLabel, stretch = false, compact = false,
+  url, label, service, accessibilityLabel, stretch = false, compact = false, pirate = false,
 }: {
-  url: string; label: string; service?: string; accessibilityLabel?: string; stretch?: boolean; compact?: boolean;
+  url: string; label: string; service?: string; accessibilityLabel?: string; stretch?: boolean; compact?: boolean; pirate?: boolean;
 }) {
   const brand = serviceBrand(service, url);
   const logo = brand.logo ? serviceLogos[brand.logo] : undefined;
@@ -53,7 +53,9 @@ export function ServiceLink({
         lineHeight: 1.25,
       }}
     >
-      {logo && appearance ? (
+      {pirate ? (
+        <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center" style={{ width: tileSize, height: tileSize, borderRadius: 8, backgroundColor: "#111827", fontSize: compact ? 18 : 21 }}>🏴‍☠️</span>
+      ) : logo && appearance ? (
         <span
           aria-hidden="true"
           className="inline-flex shrink-0 items-center justify-center overflow-hidden"
