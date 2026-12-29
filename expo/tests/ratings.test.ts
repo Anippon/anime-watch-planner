@@ -1,5 +1,5 @@
 import { test, expect } from "bun:test";
-import { scoreColor, writeRating, readRating, episodeRatingKey, removeRating } from "../lib/ratings";
+import { scoreColor, writeRating, readRating, episodeRatingKey, removeRating, normalizeScore } from "../lib/ratings";
 import { DEFAULT_SETTINGS, type UserState } from "../lib/types";
 
 const base: UserState = { version: 1, series: [], films: [], watched: {}, settings: DEFAULT_SETTINGS, lastSeasonCheck: null };
@@ -31,4 +31,12 @@ test("clearing a rating removes only the selected work, song, or episode", () =>
   expect(withoutEpisode.ratings?.["song:demo:op1:general"]).toBeUndefined();
   expect(withoutEpisode.ratings?.[episodeRatingKey("demo", 3)]).toBeUndefined();
   expect(withoutEpisode.ratings?.[episodeRatingKey("demo", 4)]?.score).toBe(8);
+});
+
+
+test("rating scores preserve two decimal places", () => {
+  const next = writeRating(base, "series", "decimal", 6.67);
+  expect(readRating(next, "series", "decimal")).toBe(6.67);
+  expect(normalizeScore(6.674)).toBe(6.67);
+  expect(normalizeScore(10.01)).toBeNull();
 });
