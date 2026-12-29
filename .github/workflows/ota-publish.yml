@@ -4,11 +4,13 @@ on:
   push:
     branches: [main]
     paths:
-      - expo/ota-history.json
-  workflow_run:
-    workflows: ["APK Android con OTA"]
-    types: [completed]
-    branches: [main]
+      - expo/**
+      - agent/**
+      - ota/**
+      - scripts/ota-publish.mjs
+      - scripts/ota-certificate.mjs
+      - scripts/VerifyOtaCertificate.java
+      - .github/workflows/ota-publish.yml
   workflow_dispatch:
     inputs:
       runtime:
@@ -21,7 +23,6 @@ on:
         type: string
 permissions:
   contents: read
-  actions: read
 concurrency:
   group: awp-ota-publish
   cancel-in-progress: false
@@ -47,33 +48,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
-
-      - name: Download the verified APK from the completed main build
-        if: github.event_name == 'workflow_run'
-        uses: actions/download-artifact@v4
-        with:
-          name: Mi-anime-OTA-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
-          path: .ota-built-apk
-          github-token: ${{ github.token }}
-          run-id: ${{ github.event.workflow_run.id }}
-
-      - name: Read exact runtime from the built APK
-        if: github.event_name == 'workflow_run'
-        run: |
-          python3 - <<'PY'
-          import glob, os, re, zipfile
-          apks = glob.glob(".ota-built-apk/*.apk")
-          if len(apks) != 1:
-              raise SystemExit("Expected exactly one verified APK")
-          with zipfile.ZipFile(apks[0]) as z:
-              runtime = z.read("assets/fingerprint").decode("ascii").strip()
-          if not re.fullmatch(r"[0-9a-f]{32,64}", runtime):
-              raise SystemExit("Invalid compiled runtime fingerprint")
-          with open(os.environ["GITHUB_ENV"], "a") as f:
-              f.write(f"AWP_OTA_RUNTIME={runtime}\n")
-          print("Publishing OTA for verified APK runtime", runtime)
-          PY
+          ref: ${{ github.sha }}
 
       - name: Configure Node.js
         uses: actions/setup-node@v4
