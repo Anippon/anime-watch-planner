@@ -115,7 +115,7 @@ export default function SeriesScreen() {
   const [regionalAltDraft, setRegionalAltDraft] = useState(s.regionalAltUrl ?? s.hidiveAltUrl ?? "");
   // The alternative is independent of the platform shown on the card. Hide it only
   // when one of the five requested services has source-backed LATAM/Chile licensing.
-  const regionalAltEligible = s.kind !== "liveaction" && !hasNamedLatamStreamingLicense(s.territorialLicenseEvidence);
+  const regionalAltEligible = s.kind !== "liveaction" && !hasNamedLatamStreamingLicense(s.territorialLicenseEvidence, s.platform);
   const saveRegionalAlt = () => {
     const url = regionalAltDraft.trim();
     if (!url) { patchSeries(s.id, { regionalAltUrl: null, hidiveAltUrl: null }); return; }
