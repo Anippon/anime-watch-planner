@@ -16,7 +16,7 @@ import { replacement, changeSlot } from "@/lib/replacement";
 import { displayTracks } from "@/lib/credits";
 import { useEffect, useMemo, useState } from "react";
 import { useLocalSearchParams } from "expo-router";
-import { Pressable, ScrollView, View } from "react-native";
+import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Chip, Cover, fmt } from "@/components/app/parts";
@@ -111,6 +111,16 @@ export default function SeriesScreen() {
   const info = episodeFor(s, today, baseLive);
   const upcoming=nextConfirmedAiring(live?.schedule);
   const links = streamLinks(s, live);
+  const [hidiveAltDraft, setHidiveAltDraft] = useState(s.hidiveAltUrl ?? "");
+  const hidiveWithoutLatam = /hidive/i.test(s.platform) && !(s.territorialLicenseEvidence ?? []).some((e) => /hidive/i.test(e.service) && e.claim === "licensed" && ["LATAM", "SOUTH_AMERICA", "AMERICAS", "GLOBAL", "CHILE"].includes(e.territory ?? ""));
+  const saveHidiveAlt = () => {
+    const url = hidiveAltDraft.trim();
+    if (!url) { patchSeries(s.id, { hidiveAltUrl: null }); return; }
+    try { const parsed = new URL(url); if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw new Error(); }
+    catch { toast.show({ message: "Ingresa una dirección HTTPS válida." }); return; }
+    patchSeries(s.id, { hidiveAltUrl: url });
+    toast.show({ message: "Enlace alternativo guardado." });
+  };
   // Agent input must never inherit the root ID for a different season.
   const exactAni=s.parts.length?seasonPart?.anilistId:s.anilistId;
   const exactMal=s.parts.length?seasonPart?.malId:s.malId;
@@ -160,6 +170,32 @@ export default function SeriesScreen() {
           <ServiceLink key={l.site} service={l.manual?"Manual":l.site} url={l.url} label={streamLinkLabel(l)} accessibilityLabel={streamLinkAccessibilityLabel(l,s.title)} />
         ))}
       </View>
+      {hidiveWithoutLatam ? (
+        <View className="gap-item rounded-xl border border-amber-500/40 p-3">
+          <Text className="font-bold">💀👒 Enlace alternativo · One Piece</Text>
+          <Text className="text-[12px] text-muted-foreground">Guarda una dirección HTTPS independiente. Este botón nunca abrirá HIDIVE.</Text>
+          <TextInput
+            value={hidiveAltDraft}
+            onChangeText={setHidiveAltDraft}
+            placeholder="https://…"
+            placeholderTextColor="#888"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            className="rounded-lg border border-border bg-card px-3 py-3 text-foreground"
+          />
+          <Button onPress={saveHidiveAlt}>Guardar enlace alternativo</Button>
+          {s.hidiveAltUrl ? (
+            <ServiceLink
+              service="One Piece"
+              url={s.hidiveAltUrl}
+              label="Abrir alternativa"
+              accessibilityLabel={`Abrir enlace alternativo configurado para ${s.title}`}
+              pirate
+            />
+          ) : null}
+        </View>
+      ) : null}
 
       <View className="flex-row flex-wrap">
         <Fact label="Estudio" value={s.studio || live?.studio || "Por confirmar"} />
