@@ -1,6 +1,15 @@
 # Roadmap permanente — Anime Watch Planner
 Actualizado: 2026-12-28 (QA web + Expo y Android 15/KVM integradas en main; APK efímero solo de prueba, sin publicación; OTA firmada y tamaño contrastado registrados abajo).
 
+## QA Android funcional — 2026-12-28
+
+- La revisión independiente y la revisión de Codex coinciden: el flujo Maestro anterior era solo smoke de invitada. No ejercitaba episodios, obras ni cambios persistidos; la fixture entregaba listas vacías.
+- Run 52413620154 (main, commit 9f581206): suites web y Android pasaron. Emulador Android 15 x86_64 instaló el APK de QA, abrió seis pestañas y sobrevivió al reinicio; Maestro 1/1, 61 s, sin fallos ni errores fatales de runtime. Capturas confirmaron calendario vacío; no cuenta como recorrido funcional completo.
+- PR #35, rama `qa/android-user-flows-synthetic-20261229`: fixture exclusiva de QA con serie atrasada, episodio del día, serie en banca y OVA; Maestro intenta detalle, plan de ponerse al día (aplicar/deshacer), marcar visto, navegación, colección, catálogo, ajustes y persistencia después de reiniciar. Sin cambios de UI, secretos, cuenta real, servicios externos ni publicación.
+- Run 52417331680 pasó regresión web y prueba de fixture; recorrido Android ampliado en ejecución. Mantener este estado como pendiente hasta revisar JUnit, capturas y logs. No se ha integrado el PR ni certificado login Google/sincronización, OTA en servidor real, notificaciones, descargas, restauración, proveedores IA o dispositivo ARM físico.
+- Criterio: declarar por separado prueba unitaria, recorrido Android con datos sintéticos, aceptación de servicios externos y aceptación física. Un pase de navegación no certifica funciones fuera del flujo.
+
+
 ## Panel visual de avance — 2026-12-27
 
 Estimaciones recuperadas del análisis anterior, no mediciones de cobertura ni certificación Android. Promedio simple orientativo: **46,0 %** (antes 45,2 %, 43,5 %, 43,3 %, 41,2 %, 36,5 %, 36,3 % y 32,2 %); no pondera complejidad. Historial de estimaciones: Fase 1 73 % → 85 % → 86 % (GitHub Issues validado con envíos reales el 26 dic), Fase 2 55 % → 68 % tras la intervención Lovable del 26 dic (código y pruebas locales; sin validación en teléfono). Segunda intervención Lovable del 26 dic (noche): Fase 1 86 % → 89 %, Fase 2 68 % → 71 %, Fase 3 20 % → 42 % (código, 32 pruebas del teléfono y recorrido en Quick view; nada validado en Android; API oficial MAL sin probar contra MAL real hasta guardar `MAL_CLIENT_ID`). Tercera intervención Lovable (27 dic): solo Fase 3, 42 % → 55 % (código, 44 pruebas del teléfono y recorrido en Quick view; validación Android parcial posterior: APK instalado y traducción Google visible en Frieren; descarga de modelos, modo avión y persistencia aún pendientes). Cuarta intervención Lovable (27 dic): solo Fase 1, 89 % → 90 % (código y 4 pruebas nuevas; API oficial MAL comprobada contra MAL real; nada validado en Android; **PR #16 sin revisar ni integrar**: el entorno no pudo leer su código). Fase 2 sin cambios.
