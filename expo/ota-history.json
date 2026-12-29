@@ -1,12 +1,12 @@
 [
   {
-    "version": "OTA 2026.12.29.4",
+    "version": "OTA 2026.12.29.5",
     "date": "29/12/2026",
     "changes": [
-      "El enlace alternativo se muestra en todos los animes sin licencia LATAM documentada en Crunchyroll, HIDIVE, Netflix, Disney+ o Prime Video, sin depender de que HIDIVE figure como plataforma.",
-      "Cuando la ficha ya identifica Crunchyroll, Netflix, Disney+ o Prime Video como plataforma oficial, se conserva el acceso oficial y no se duplica con un enlace alternativo; HIDIVE requiere evidencia territorial explícita para ocultarlo.",
-      "El recuadro se llama «Enlace alternativo de streaming» y ya no contiene el texto One Piece; el acceso usa el distintivo gráfico Jolly Roger.",
-      "Se reemplaza el icono reducido de Prime Video por un wordmark vectorial más legible."
+      "El enlace alternativo ya no depende de que HIDIVE, Crunchyroll u otra plataforma sea la que aparece en la ficha: se aplica por anime y se oculta cuando la ficha identifica Crunchyroll, Netflix, Disney+ o Prime Video como plataforma oficial, o existe evidencia territorial válida de licencia LATAM para cualquiera de las cinco empresas.",
+      "HIDIVE conserva el enlace alternativo salvo que exista evidencia explícita y verificable de licencia que cubra Chile.",
+      "El recuadro cambia a «Enlace alternativo de streaming»; se elimina el texto One Piece del encabezado y se conserva únicamente el distintivo gráfico Jolly Roger en el botón.",
+      "El botón de Prime Video usa un distintivo vectorial horizontal legible en lugar del icono de aplicación reducido."
     ]
   },
   {
