@@ -425,7 +425,7 @@ export function DetailSheet({ date }: { date: string }) {
               <h3 className="mb-2 font-bold">Streaming</h3>
               <div className="flex flex-wrap gap-2">
                 {links.map((link) => (
-                  <ServiceLink key={link.site} url={link.url} service={link.manual ? "Manual" : link.site} label={streamLinkLabel(link)} accessibilityLabel={streamLinkAccessibilityLabel(link,s.title)} />
+                  <ServiceLink key={link.site} url={link.url} service={link.manual ? "Manual" : link.site} label={streamLinkLabel(link)} accessibilityLabel={streamLinkAccessibilityLabel(link,s.title)} pirate={link.manual && (/hidive/i.test(s.platform) || (/sin/i.test(s.platform) && /licen/i.test(s.platform)))} />
                 ))}
               </div>
               <p className="mt-2 text-xs text-muted-foreground">En el teléfono se abre la app de la plataforma si la tienes instalada.</p>
