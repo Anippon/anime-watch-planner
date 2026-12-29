@@ -3,6 +3,7 @@ import { LinearGradient } from "expo-linear-gradient";
 import { SymbolView } from "expo-symbols";
 import { symbolProps } from "@/lib/symbols";
 import { logoAppearance, serviceBrand, serviceGradient, SERVICE_LINK_RADIUS } from "@/lib/service-brand";
+import { OnePieceMark } from "@/components/app/OnePieceMark";
 
 const serviceLogos: Record<string, ImageSourcePropType> = {
   animethemes: require("../../assets/service-logos/animethemes.png"),
@@ -58,13 +59,14 @@ export function ServiceLink({
         flex: stretch ? 1 : undefined,
         opacity: pressed ? 0.78 : 1,
         borderWidth: 1,
-        borderColor: `${brand.color}33`,
+        borderColor: pirate ? "#D6AD42" : `${brand.color}33`,
         borderRadius: SERVICE_LINK_RADIUS,
         overflow: "hidden",
+        backgroundColor: pirate ? "#211E2B" : "transparent",
       })}
     >
       <LinearGradient
-        colors={serviceGradient(brand.bg)}
+        colors={pirate ? ["#292536", "#191722"] : serviceGradient(brand.bg)}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{
@@ -81,19 +83,8 @@ export function ServiceLink({
         }}
       >
         {pirate ? (
-          <View
-            accessible={false}
-            style={{
-              width: tileSize,
-              height: tileSize,
-              borderRadius: 8,
-              backgroundColor: "#111827",
-              alignItems: "center",
-              justifyContent: "center",
-              flexShrink: 0,
-            }}
-          >
-            <Text style={{ fontSize: compact ? 17 : 20 }}>💀👒</Text>
+          <View accessible={false} style={{ width: tileSize + 4, height: tileSize + 4, borderRadius: 8, backgroundColor: "#302B3C", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <OnePieceMark size={tileSize + 2} />
           </View>
         ) : logo && appearance ? (
           <View
