@@ -35,6 +35,7 @@ type ServiceLinkProps = {
   stretch?: boolean;
   compact?: boolean;
   pirate?: boolean;
+  forceLabel?: boolean;
   disabled?: boolean;
 };
 
@@ -46,6 +47,7 @@ export function ServiceLink({
   stretch = false,
   compact = false,
   pirate = false,
+  forceLabel = false,
   disabled = false,
 }: ServiceLinkProps) {
   const brand = serviceBrand(service, url);
@@ -54,7 +56,7 @@ export function ServiceLink({
   const tileSize = compact ? 26 : 30;
   const glyphSize = appearance?.original || appearance?.wide ? tileSize - 4 : tileSize - 10;
   const logoOnly = ["crunchyroll", "netflix", "primevideo", "disneyplus", "hbomax", "youtube", "appletv", "hidive", "youtubemusic", "spotify", "applemusic"].includes(brand.logo ?? "");
-  const showLabel = pirate || !logoOnly;
+  const showLabel = forceLabel || pirate || !logoOnly;
 
   return (
     <Pressable
