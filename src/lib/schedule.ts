@@ -74,6 +74,23 @@ export function effectivePremiere(s: Series, live: LiveInfo | undefined): string
 }
 
 /** Qué episodio de la serie toca ver en esa fecha; null si no toca (sin estrenar o terminada). */
+/** Fecha de inicio de cada parte al ver episodios en secuencia, respetando los días asignados. */
+export function seasonStartDate(s: Series, index: number): string | null {
+  if (!s.premiere) return null;
+  const days = s.days.length ? s.days : [0, 1, 2, 3, 4];
+  let date = s.premiere;
+  for (let part = 0; part < index; part++) {
+    let remaining = s.parts[part]?.episodes ?? 0;
+    while (remaining > 0) {
+      if (days.includes(weekday(date))) remaining--;
+      if (remaining > 0) date = addDays(date, 1);
+    }
+    date = addDays(date, 1);
+    while (!days.includes(weekday(date))) date = addDays(date, 1);
+  }
+  return date;
+}
+
 export function episodeFor(s: Series, date: string, live: LiveInfo | undefined): EpisodeInfo | null {
   if (s.kind === "finalizado") {
     if (!s.premiere || date < s.premiere || !s.days.includes(weekday(date))) return null;
