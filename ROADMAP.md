@@ -47,19 +47,28 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 
 #### Fase 2 — Catálogo y fichas
 
+Estado revisado: 2026-12-29. La OTA Android del commit `624edf1bb254c335b3424a73f4145a1777126917` compiló correctamente (Actions `52514294434`) y su publicación OTA terminó correctamente (Actions `52517011702`). La validación de CI es automatizada y sin emuladores; no equivale a inspección física de cada pantalla en el teléfono del usuario.
+
 | Bloque | Estado |
 |---|---|
-| Filtros, orden y rankings | 🟡 [C][P] género, estudio, «En mi lista», «Por descubrir» y «Solo sin nota» en SQL antes de paginar; rankings y temporadas por API oficial MAL cuando hay consulta equivalente exacta; nota MAL original sin ponderar, votantes y seguidores separados. [B] Filtro por plataforma: el catálogo no trae plataforma de streaming por país. Validar Android |
-| Valoraciones personales y episodios | 🟡 Código; corregida la pérdida de valoraciones al sincronizar con la cuenta; validar Android |
-| «Ponerme al día» | 🟢 Código, 13 pruebas automáticas y recorrido en Quick view; falta validar en Android |
-| Edición de días y añadir al calendario desde el teléfono | 🟡 Código; validar Android |
-| Estrellas de canciones ocultas por TV/Full | 🟢 Corregido y medido en Quick view (sin solapamiento); falta confirmar en Android |
-| Galería de portadas | 🟡 [C][Q] Portada + imágenes de la ficha oficial MAL de esa misma obra/temporada (requiere `MAL_CLIENT_ID`); sin autor ni fecha porque la fuente no los da |
-| Fichas completas, relaciones y producción | 🟡 Parcial; relaciones con respaldo en API oficial MAL; películas/OVA/ONA/especiales cubiertos por la misma ficha y por pruebas de formato [P]; pendiente auditoría en Android. [B] Imágenes de personaje por temporada (caso Beerus): sin fuente autorizada que distinga diseño por obra |
-| Notas públicas por episodio | 🟡 Cuadrícula con encuesta MAL por episodio (escala 1–5, vía Jikan); otras fuentes sin integrar |
-| Galería histórica de ilustraciones | ⚪ Pendiente: no hay fuente autorizada con autoría y episodio verificables |
-| Notificaciones | 🟡 Código parcial; validar Android |
-| Widget nativo | ⛔ Bloqueado: Lovable no puede compilar extensiones de app (widgets); alternativa vigente: tarjeta «Hoy» en inicio y notificaciones |
+| Filtros, orden y rankings | 🟡 [C][P] género, estudio, «En mi lista», «Por descubrir» y «Solo sin nota» en SQL antes de paginar; rankings y temporadas por API oficial MAL cuando hay consulta equivalente exacta; nota MAL original sin ponderar, votantes y seguidores separados. [B] Filtro por plataforma de streaming aún requiere una fuente regional fiable por título/país; no inferirlo desde la plataforma principal ni mostrar disponibilidad sin evidencia. |
+| Valoraciones personales y episodios | 🟢 [C][P] Valoraciones separadas y sincronizadas; acción «Quitar nota» vuelve a «Sin valorar» y elimina la clave persistida (series, temporadas, episodios y canciones mediante la operación compartida). OTA `624edf1`; falta confirmación de interacción en teléfono real. |
+| «Ponerme al día» | 🟢 [C][P] 13 pruebas automáticas y recorrido histórico en Quick view; CI Android sin emulador superada en build reciente. Inspección física final pendiente. |
+| Edición de días y añadir al calendario desde el teléfono | 🟡 Código existente; requiere inspección funcional en teléfono real para confirmar gestos, guardado y sincronización. |
+| Estrellas de canciones ocultas por TV/Full | 🟢 Corrección y pruebas de regresión registradas; inspección física pendiente. |
+| Galería de portadas | 🟡 [C][Q] Portada + imágenes de la ficha oficial MAL de la misma obra/adaptación (requiere `MAL_CLIENT_ID`); no atribuir autor ni fecha cuando la fuente no los proporciona. Pendiente comprobar carga y expansión HD en teléfono real y revisar enlaces de origen. |
+| Fichas completas, relaciones y producción | 🟡 [C][P] Relaciones con respaldo en API oficial MAL; películas/OVA/ONA/especiales cubiertos por la misma ficha y pruebas de formato. La ficha debe conservar identidad independiente por adaptación/temporada. Falta auditoría funcional integral en teléfono real. |
+| Reparto e imágenes de personajes por temporada | 🟡 Datos e identidad por adaptación parcialmente implementados; no sustituir retratos por imágenes genéricas de otra temporada. [B] No se incorporarán retratos de temporada sin fuente oficial/licenciada verificable para esa adaptación. |
+| Notas públicas por episodio | 🟡 [C][P lógica] Cuadrícula de encuesta MAL por episodio (escala 1–5 vía Jikan); no presentar como nota oficial de MAL si la fuente es indirecta y mostrar ausencia de datos cuando no haya votos. |
+| Galería histórica de ilustraciones | ⚪ Pendiente/bloqueada por fuentes: no hay una fuente autorizada que proporcione ilustración, autoría y episodio verificables. No raspar ni atribuir imágenes sin evidencia. |
+| Notificaciones de estrenos y episodios | 🟡 Código parcial; falta auditar permisos Android, programación local, actualización de fechas/cambios y evitar duplicados en teléfono real. Las notificaciones de seguimiento OTA son independientes y permanecen desactivadas. |
+| Widget nativo | ⛔ Fuera del alcance técnico actual del proyecto Expo; se mantiene tarjeta «Hoy» y notificaciones. No bloquear el cierre de las funciones de catálogo por esta extensión. |
+
+### Criterio de cierre de Fase 2
+- Cerrar los defectos reproducibles de catálogo/fichas con pruebas unitarias y de integración sin emulador.
+- Para validación visual/interactiva nativa, usar únicamente un teléfono Android físico ARM64 cuando esté disponible; no ejecutar Maestro, Android 15 virtual, AVD, KVM, x86_64 ni pruebas de dispositivo virtual.
+- No declarar completos el filtro de plataformas regionales, retratos específicos, ni galería histórica mientras falten fuentes verificables; registrar el bloqueo en vez de inventar datos.
+- Mantener cada publicación OTA con seguimiento automatizado específico y comprobar manifiesto, runtime, firma y hashes de assets en vivo.
 
 #### Fase 3 — Idioma e identificación
 
