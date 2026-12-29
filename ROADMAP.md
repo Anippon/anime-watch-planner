@@ -1,4 +1,9 @@
 # Roadmap permanente — Anime Watch Planner
+
+## Actualización pendiente — enlace manual en streaming
+- [Código] En `DetailSheet`, el enlace HTTPS que ya puede guardar el usuario se presenta con un botón secundario con bandera pirata cuando la plataforma sea HIDIVE o esté marcada como sin licencia. El enlace sigue siendo editable desde Editar; no se preconfiguran URLs.
+- [Pendiente] Ejecutar validación web selectiva y publicar/confirmar la OTA desde el flujo correspondiente; no declarar OTA activa hasta verificarla.
+
 Actualizado: 2026-12-28 (QA web + Expo y Android 15/KVM integradas en main; APK efímero solo de prueba, sin publicación; OTA firmada y tamaño contrastado registrados abajo).
 
 ## Panel visual de avance — 2026-12-27
