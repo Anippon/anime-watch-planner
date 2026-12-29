@@ -73,6 +73,9 @@ export interface Series {
   malId: number | null;
   streamUrl: string | null;
   /** URL alternativa editable para títulos HIDIVE sin licencia LATAM confirmada. */
+  /** URL alternativa configurable para títulos sin streaming oficial en Chile. */
+  regionalAltUrl?: string | null;
+  /** Legacy compatibility for previously saved HIDIVE links. */
   hidiveAltUrl?: string | null;
   /** Licensing evidence only; actual catalog availability is modeled separately. */
   territorialLicenseEvidence?: TerritorialLicenseEvidence[];
