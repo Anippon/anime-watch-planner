@@ -1,9 +1,11 @@
 [
   {
-    "version": "OTA pendiente de validación",
+    "version": "OTA 2026.12.28.8",
     "date": "28/12/2026",
     "changes": [
-      "Streaming: botón secundario editable con insignia lúdica de calavera y sombrero de paja estilo One Piece, para abrir el enlace HTTPS guardado por el usuario en fichas HIDIVE y sin licencia."
+      "Cada ficha HIDIVE sin licencia LATAM documentada puede mostrar un segundo botón independiente con insignia estilo One Piece.",
+      "El destino del botón alternativo se configura y guarda por anime; nunca abre HIDIVE ni una búsqueda de HIDIVE.",
+      "El botón oficial de HIDIVE permanece separado y sin cambios."
     ]
   },
   {
