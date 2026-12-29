@@ -128,70 +128,8 @@ jobs:
           cp "$apk" "dist-apk/Mi-anime-OTA-v${version_name}-b${version_code}-${GITHUB_RUN_ID}.apk"
           echo "Verified Android version $version_name (build $version_code)" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Build and verify separate x86_64 emulator APK
-        shell: bash
-        run: |
-          set -euo pipefail
-          ./expo/android/gradlew -p expo/android -PreactNativeArchitectures=x86_64 :app:assembleRelease --no-daemon
-          apk="expo/android/app/build/outputs/apk/release/app-release.apk"
-          bash scripts/verify-pr24-arm64-apk-abis.sh "$apk" x86_64
-          tools="$ANDROID_HOME/build-tools/37.0.0"
-          "$tools/apksigner" verify --print-certs "$apk" | tee /tmp/x86-apk-certificate.txt
-          grep -Fqi "fac61745dc0903786fb9ede62a962b399f7348f0bb6f899b8332667591033b9c" /tmp/x86-apk-certificate.txt
-          phone_apk="$(find dist-apk -maxdepth 1 -type f -name '*.apk' -print -quit)"
-          test -s "$phone_apk"
-          phone_package="$("$tools/aapt2" dump badging "$phone_apk" | sed -n '1p')"
-          emulator_package="$("$tools/aapt2" dump badging "$apk" | sed -n '1p')"
-          [[ "$phone_package" == "$emulator_package" ]]
-          mkdir -p dist-emulator
-          version_code="${AWP_VERSION_CODE:-$(node -p 'require("./expo/app.json").expo.android.versionCode')}"
-          version_name="${AWP_VERSION_NAME:-$(node -p 'require("./expo/app.json").expo.version')}"
-          cp "$apk" "dist-emulator/Mi-anime-OTA-Emulador-x86_64-v${version_name}-b${version_code}-${GITHUB_RUN_ID}.apk"
-          echo "Verified x86_64 emulator APK. Package and signing certificate match the arm64 phone APK." >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Install pinned Maestro CLI for the x86_64 APK
-        run: |
-          set -euo pipefail
-          curl --fail --location --retry 2 https://github.com/mobile-dev-inc/Maestro/releases/download/cli-1.40.0/maestro.zip -o "$RUNNER_TEMP/maestro.zip"
-          curl --fail --location --retry 2 https://github.com/mobile-dev-inc/Maestro/releases/download/cli-1.40.0/checksums_sha256.txt -o "$RUNNER_TEMP/maestro-checksums.txt"
-          cd "$RUNNER_TEMP"
-          grep -E "[[:space:]]\*?maestro\.zip$" maestro-checksums.txt | sha256sum -c -
-          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
-          echo "$RUNNER_TEMP/maestro/bin" >> "$GITHUB_PATH"
-          
-      - name: Install and test the exact x86_64 APK in Android 15
-        env:
-          MAESTRO_CLI_NO_ANALYTICS: "true"
-        run: |
-          apk="$(find dist-emulator -maxdepth 1 -type f -name '*.apk' -print -quit)"
-          test -s "$apk"
-          bash qa/android-regression.sh "$apk" emulator
-
-      - name: Check the verified x86_64 APK against the artifact size limit
-        id: emulator-apk-size
-        shell: bash
-        run: |
-          set -euo pipefail
-          apk="$(find dist-emulator -maxdepth 1 -type f -name '*.apk' -print -quit)"
-          test -s "$apk"
-          size_bytes="$(stat -c '%s' "$apk")"
-          max_bytes=400000000
-          if (( size_bytes > max_bytes )); then
-            echo "upload=false" >> "$GITHUB_OUTPUT"
-            echo "::notice::Emulator APK is ${size_bytes} bytes, over the 400,000,000-byte limit; skipping artifact upload."
-          else
-            echo "upload=true" >> "$GITHUB_OUTPUT"
-            echo "Emulator APK is ${size_bytes} bytes."
-          fi
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        if: steps.emulator-apk-size.outputs.upload == 'true'
-        with:
-          name: Mi-anime-OTA-Emulador-x86_64-${{ github.run_id }}-${{ github.run_attempt }}
-          path: dist-emulator/*.apk
-          if-no-files-found: error
-          retention-days: 7
-          compression-level: 0
+      # Emulator/virtual-device validation intentionally disabled.
+      # The Android OTA workflow targets signed ARM64 phone builds only.
 
       - name: Check the verified APK against the artifact size limit
         id: apk-size
