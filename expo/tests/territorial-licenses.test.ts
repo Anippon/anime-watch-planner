@@ -2,7 +2,7 @@ import { expect, test } from "bun:test";
 
 import { parseBackup, serializeBackup } from "../lib/backup";
 import { reconcile } from "../lib/offline";
-import { normalizeTerritorialLicenses } from "../lib/territorial-licenses";
+import { applyKnownTerritorialLicenses, licensedLatamServices, normalizeTerritorialLicenses } from "../lib/territorial-licenses";
 import type { Series, UserState } from "../lib/types";
 
 // Synthetic-only fixture. The reserved .invalid host is not a real licensing source.
@@ -63,4 +63,13 @@ test("importar un respaldo sin referencia source-backed reduce el claim a descon
   };
   const restored = parseBackup(JSON.stringify(document));
   expect(restored.series[0]?.territorialLicenseEvidence?.[0]?.claim).toBe("unknown");
+});
+
+
+test("la disponibilidad LATAM de Beerus excluye HBO Max en Chile", () => {
+  const beerus = applyKnownTerritorialLicenses({
+    ...series("Dragon Ball Super: Beerus", []),
+    id: "dragon-ball-super-beerus",
+  });
+  expect(licensedLatamServices(beerus.territorialLicenseEvidence)).toEqual(["Crunchyroll", "Netflix", "Disney+"]);
 });
