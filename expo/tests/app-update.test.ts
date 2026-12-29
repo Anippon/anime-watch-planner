@@ -108,7 +108,7 @@ test("OTA habilitada por defecto, firma obligatoria y versión Android consisten
     expect(config.updates).toMatchObject({
       enabled: true,
       url: "https://awp-ota.mgs-metal-gear-solid.workers.dev",
-      checkAutomatically: "ON_LOAD",
+      checkAutomatically: "NEVER",
       fallbackToCacheTimeout: 0,
       codeSigningCertificate: "ota-codesign-cert.pem",
       codeSigningMetadata: { keyid: "main", alg: "rsa-v1_5-sha256" },

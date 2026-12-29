@@ -6,27 +6,10 @@ let checking = false;
 let lastCheckAt = 0;
 const CHECK_INTERVAL_MS = 15 * 60 * 1000;
 
-function askToDownload(): Promise<boolean> {
-  return new Promise(resolve => {
-    let settled = false;
-    const finish = (value: boolean) => {
-      if (settled) return;
-      settled = true;
-      resolve(value);
-    };
-    Alert.alert(
-      "Actualización disponible",
-      "Hay una nueva actualización de Anime Watch Planner. ¿Quieres descargarla ahora?",
-      [
-        { text: "Más tarde", style: "cancel", onPress: () => finish(false) },
-        { text: "Ver cambios y descargar", onPress: () => finish(true) },
-      ],
-      { cancelable: true, onDismiss: () => finish(false) },
-    );
-  });
-}
-
-function askToApply(): Promise<boolean> {
+function askToInstall(notes: string, sizeBytes?: number): Promise<boolean> {
+  const size = typeof sizeBytes === "number" && Number.isFinite(sizeBytes) && sizeBytes > 0
+    ? `\n\nDescarga: ${(sizeBytes / 1048576).toFixed(1)} MB.`
+    : "";
   return new Promise(resolve => {
     let settled = false;
     const finish = (value: boolean) => {
@@ -36,20 +19,20 @@ function askToApply(): Promise<boolean> {
     };
     Alert.alert(
       "Actualización lista",
-      "La actualización se descargó y verificó. ¿Quieres reiniciar la aplicación ahora para aplicarla?",
+      "Hay una nueva versión de Anime Watch Planner. Al continuar se descargará y la aplicación se reiniciará para aplicar los cambios."
+        + (notes ? "\n\nCambios:\n" + notes.slice(0, 1600) : "")
+        + size,
       [
-        { text: "Después", style: "cancel", onPress: () => finish(false) },
-        { text: "Reiniciar ahora", onPress: () => finish(true) },
+        { text: "Ahora no", style: "cancel", onPress: () => finish(false) },
+        { text: "Actualizar y reiniciar", onPress: () => finish(true) },
       ],
       { cancelable: true, onDismiss: () => finish(false) },
     );
   });
 }
 
-/** Checks silently on app entry, but always asks before downloading or applying an OTA. */
+/** Checks silently, then asks before downloading and restarting for an OTA. */
 export function AutomaticOtaUpdates() {
-  const { isUpdatePending } = Updates.useUpdates();
-
   useEffect(() => {
     if (Platform.OS !== "android" || !Updates.isEnabled) return;
 
@@ -61,43 +44,28 @@ export function AutomaticOtaUpdates() {
       checking = true;
       lastCheckAt = Date.now();
       try {
-        // A previously downloaded update must never be applied without consent.
-        if (isUpdatePending) {
-          const apply = await askToApply();
-          if (mounted && apply) await Updates.reloadAsync();
-          return;
-        }
-
         const result = await Updates.checkForUpdateAsync();
         if (!mounted || !result.isAvailable) return;
 
-        const notes = result.manifest && typeof result.manifest === "object"
-          ? (result.manifest as { metadata?: { awpReleaseNotes?: unknown } }).metadata?.awpReleaseNotes
+        const metadata = result.manifest && typeof result.manifest === "object"
+          ? (result.manifest as { metadata?: { awpReleaseNotes?: unknown; awpDownloadBytes?: unknown } }).metadata
           : undefined;
-        const detail = typeof notes === "string" && notes.trim()
-          ? "\n\nCambios:\n" + notes.slice(0, 1600)
-          : "";
-
-        const download = await new Promise<boolean>(resolve => {
-          Alert.alert(
-            "Actualización disponible",
-            "Hay una nueva actualización compatible." + detail + "\n\n¿Quieres descargarla ahora?",
-            [
-              { text: "Más tarde", style: "cancel", onPress: () => resolve(false) },
-              { text: "Descargar", onPress: () => resolve(true) },
-            ],
-            { cancelable: true, onDismiss: () => resolve(false) },
-          );
-        });
-        if (!mounted || !download) return;
+        const notes = typeof metadata?.awpReleaseNotes === "string" ? metadata.awpReleaseNotes : "";
+        const sizeBytes = typeof metadata?.awpDownloadBytes === "number" ? metadata.awpDownloadBytes : undefined;
+        const consent = await askToInstall(notes, sizeBytes);
+        if (!mounted || !consent) return;
 
         const fetched = await Updates.fetchUpdateAsync();
-        if (!mounted || !(fetched.isNew || isUpdatePending)) return;
-
-        const apply = await askToApply();
-        if (mounted && apply) await Updates.reloadAsync();
+        if (!mounted || !fetched.isNew) return;
+        await Updates.reloadAsync();
       } catch (error) {
         console.warn("[AutomaticOtaUpdates] Check/download failed:", error);
+        if (mounted) {
+          Alert.alert(
+            "No se pudo aplicar la actualización",
+            "La app seguirá con la versión actual. Puedes intentarlo otra vez más tarde.",
+          );
+        }
       } finally {
         checking = false;
       }

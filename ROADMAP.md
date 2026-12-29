@@ -1,5 +1,12 @@
 # Roadmap permanente — Anime Watch Planner
 
+## Confirmación antes de aplicar OTA — 2026-12-29
+- [Código] La carga nativa automática se deshabilita (`checkAutomatically: NEVER`); la app consulta la OTA y pide confirmación antes de descargarla y reiniciar.
+- [CI] Se corrigió la compilación fallida por el acceso a `isUpdatePending`, no disponible en la versión instalada de `expo-updates`; la acción ahora presenta un solo aviso claro antes del proceso.
+- [Distribución] Este cambio requiere instalar una nueva APK. Se omite la publicación OTA en el commit de reconstrucción para que las APK antiguas no apliquen otra actualización sin aviso.
+- [Verificación] La compilación ARM64 de teléfono se ejecutará en GitHub Actions. No se usan emuladores.
+
+
 ## Corrección Fruits Basket y aviso OTA — 2026-12-29
 - [Código] La ficha calcula el inicio secuencial de T1, T2 y Final según 25/25/13 episodios de lunes a viernes: 04/01, 08/02 y 15/03 de 2027.
 - [Código] La película *Fruits Basket -prelude-* queda programada para el viernes 02/04/2027, después de completar la serie.
