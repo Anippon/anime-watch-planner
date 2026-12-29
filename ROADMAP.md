@@ -5,7 +5,7 @@
 - [Código] La película *Fruits Basket -prelude-* queda programada para el viernes 02/04/2027, después de completar la serie.
 - [Código] La sección de canciones filtra los temas locales por temporada y conserva los temas recuperados para la adaptación seleccionada.
 - [Aviso] Se incorpora el resumen de estos cambios al diálogo de actualización OTA dentro de la app, incluyendo el peso total que calcula el publicador.
-- [Pendiente] Validar typecheck/regresión, publicación firmada para el runtime Android instalado y verificación del manifiesto servido antes de declarar la OTA disponible.
+- [Completado 29/12/2026] Regresión y TypeScript aprobados; OTA firmada publicada para runtime Android `536594cb2874020939a9e7a93b5a090128bf6c3f`. Manifiesto vivo y 49 assets verificados por SHA-256; descarga total 8.745.609 bytes (8,75 MB). El publicador incorpora automáticamente `awpReleaseNotes` desde `ota-history.json`, por lo que el aviso dentro de la app muestra versión, peso y los tres cambios.
 
 
 ## Actualización pendiente — enlace manual en streaming
