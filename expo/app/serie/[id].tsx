@@ -111,14 +111,20 @@ export default function SeriesScreen() {
   const info = episodeFor(s, today, baseLive);
   const upcoming=nextConfirmedAiring(live?.schedule);
   const links = streamLinks(s, live);
-  const [hidiveAltDraft, setHidiveAltDraft] = useState(s.hidiveAltUrl ?? "");
-  const hidiveWithoutLatam = /hidive/i.test(s.platform) && !(s.territorialLicenseEvidence ?? []).some((e) => /hidive/i.test(e.service) && e.claim === "licensed" && ["LATAM", "SOUTH_AMERICA", "AMERICAS", "GLOBAL", "CHILE"].includes(e.territory ?? ""));
-  const saveHidiveAlt = () => {
-    const url = hidiveAltDraft.trim();
-    if (!url) { patchSeries(s.id, { hidiveAltUrl: null }); return; }
+  const [regionalAltDraft, setRegionalAltDraft] = useState(s.regionalAltUrl ?? s.hidiveAltUrl ?? "");
+  const regionalStreamingPlatforms = /hidive|crunchyroll|netflix|disney\s*\+?|amazon|prime\s*video|solo\s+jap[oó]n|solo\s+japan|jap[oó]n/i;
+  const regionalAltEligible = regionalStreamingPlatforms.test(s.platform)
+    && !(s.territorialLicenseEvidence ?? []).some((e) =>
+      e.claim === "licensed"
+      && ["LATAM", "SOUTH_AMERICA", "AMERICAS", "GLOBAL", "CHILE"].includes(e.territory ?? "")
+      && (!e.service || new RegExp(e.service.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&"), "i").test(s.platform))
+    );
+  const saveRegionalAlt = () => {
+    const url = regionalAltDraft.trim();
+    if (!url) { patchSeries(s.id, { regionalAltUrl: null, hidiveAltUrl: null }); return; }
     try { const parsed = new URL(url); if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw new Error(); }
     catch { toast.show({ message: "Ingresa una dirección HTTPS válida." }); return; }
-    patchSeries(s.id, { hidiveAltUrl: url });
+    patchSeries(s.id, { regionalAltUrl: url });
     toast.show({ message: "Enlace alternativo guardado." });
   };
   // Agent input must never inherit the root ID for a different season.
@@ -170,13 +176,13 @@ export default function SeriesScreen() {
           <ServiceLink key={l.site} service={l.manual?"Manual":l.site} url={l.url} label={streamLinkLabel(l)} accessibilityLabel={streamLinkAccessibilityLabel(l,s.title)} />
         ))}
       </View>
-      {hidiveWithoutLatam ? (
+      {regionalAltEligible ? (
         <View className="gap-item rounded-xl border border-amber-500/40 p-3">
-          <Text className="font-bold">💀👒 Enlace alternativo · One Piece</Text>
-          <Text className="text-[12px] text-muted-foreground">Guarda una dirección HTTPS independiente. Este botón nunca abrirá HIDIVE.</Text>
+          <Text className="font-bold">Enlace alternativo · One Piece</Text>
+          <Text className="text-[12px] text-muted-foreground">Para títulos sin streaming oficial documentado en Chile. Guarda aquí tu dirección HTTPS independiente.</Text>
           <TextInput
-            value={hidiveAltDraft}
-            onChangeText={setHidiveAltDraft}
+            value={regionalAltDraft}
+            onChangeText={setRegionalAltDraft}
             placeholder="https://…"
             placeholderTextColor="#888"
             autoCapitalize="none"
@@ -184,11 +190,11 @@ export default function SeriesScreen() {
             keyboardType="url"
             className="rounded-lg border border-border bg-card px-3 py-3 text-foreground"
           />
-          <Button onPress={saveHidiveAlt}>Guardar enlace alternativo</Button>
-          {s.hidiveAltUrl ? (
+          <Button onPress={saveRegionalAlt}>Guardar enlace alternativo</Button>
+          {(s.regionalAltUrl ?? s.hidiveAltUrl) ? (
             <ServiceLink
               service="One Piece"
-              url={s.hidiveAltUrl}
+              url={(s.regionalAltUrl ?? s.hidiveAltUrl)!}
               label="Abrir alternativa"
               accessibilityLabel={`Abrir enlace alternativo configurado para ${s.title}`}
               pirate
