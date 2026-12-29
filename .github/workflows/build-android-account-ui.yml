@@ -1,5 +1,4 @@
-# Connected standalone diagnostic, using existing public Lovable configuration and previous APK certificate.
-# Rebuild requested after Android streaming provider button updates (Prime Video and generic providers).
+# Android-only build and regression pipeline. Publish code-compatible changes through the OTA worker.
 # Upload separately signed arm64 phone and x86_64 emulator APKs; retain each for seven days.
 # No secrets, release signing, GitHub Release, or dependency cache.
 name: APK Android con OTA
@@ -10,6 +9,18 @@ on:
     branches: [main]
     paths:
       - .github/workflows/build-android-account-ui.yml
+      - expo/**
+      - agent/**
+      - qa/**
+      - scripts/android-debug-apk-verification.sh
+      - scripts/build-android-debug-local-only.sh
+      - scripts/ota-certificate.mjs
+      - scripts/VerifyOtaCertificate.java
+      - scripts/verify-pr24-arm64-apk-abis.sh
+      - scripts/test-pr24-arm64-apk-abis.sh
+      - src/lib/api-route.ts
+      - src/lib/api-schemas/issue-report.ts
+      - src/routes/api/public/report-issues.ts
 permissions:
   contents: read
 concurrency:
@@ -35,6 +46,9 @@ jobs:
             /src/lib/account-preferences.ts
             /src/lib/work-media.ts
             /src/lib/agent-identity.server.ts
+            /src/lib/api-route.ts
+            /src/lib/api-schemas/issue-report.ts
+            /src/routes/api/public/report-issues.ts
             /scripts/android-debug-apk-verification.sh
             /scripts/build-android-debug-local-only.sh
             /scripts/ota-certificate.mjs
