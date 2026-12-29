@@ -1,12 +1,10 @@
-// Server for synthetic QA only. No credentials, external APIs or real account writes.\nimport { state } from "./fixture-state.mjs";
+// Server for synthetic QA only. No credentials, external APIs or real account writes.
+import { state } from "./fixture-state.mjs";
 import { createServer } from "node:http";
 import { readFile, stat } from "node:fs/promises";
 import { resolve, extname, sep } from "node:path";
 const root = resolve(process.argv[2] ?? "expo/dist");
 const port = Number(process.env.QA_PORT ?? 4174);
-const state = { version: 1, series: [], films: [], watched: {}, settings: {
-  weekdayTotal: 4, finishedPerDay: 1, weekendPerBlock: 4, liveActionPerDay: 1
-}, lastSeasonCheck: null, personalPreferences: {} };
 const mime = { ".html":"text/html", ".js":"application/javascript", ".css":"text/css", ".json":"application/json", ".png":"image/png", ".svg":"image/svg+xml", ".woff2":"font/woff2", ".ttf":"font/ttf", ".jpg":"image/jpeg", ".wasm":"application/wasm" };
 createServer(async (req,res) => {
   const path = new URL(req.url, "http://localhost").pathname;
