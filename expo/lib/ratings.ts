@@ -67,12 +67,6 @@ export function removeRating(state: UserState, target: RatingTarget, id: string,
   return { ...state, ratings };
 }
 
-export function removeEpisodeRating(state: UserState, workId: string, episode: number): UserState {
-  const ratings = { ...(state.ratings ?? {}) };
-  delete ratings[episodeRatingKey(workId, episode)];
-  return { ...state, ratings };
-}
-
 export function scoreColor(score: number | null | undefined): string {
   if (score == null || score <= 0) return "#9ca3af";
   if (score < 5) return "#ef4444";
