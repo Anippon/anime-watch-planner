@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { once } from "node:events";
-test("fixture supplies only synthetic guest data and rejects authenticated writes", async t=>{
+test("fixture serves synthetic guest data and rejects authenticated writes", async t=>{
  const probe=createServer(); probe.listen(0,"127.0.0.1"); await once(probe,"listening");
  const port=probe.address().port; await new Promise(r=>probe.close(r));
  const child=spawn(process.execPath,[new URL("./fixture-server.mjs",import.meta.url).pathname],{env:{...process.env,QA_PORT:String(port)},stdio:["ignore","pipe","inherit"]});
@@ -16,7 +16,8 @@ test("fixture supplies only synthetic guest data and rejects authenticated write
  const body=await starter.json();
  assert.equal(body.state.settings.weekdayTotal,4);
  assert.equal(body.state.settings.weekendPerBlock,4);
- assert.deepEqual(body.state.series,[]);
+ assert.deepEqual(body.state.series.map(x=>x.id),["qa-pending","qa-today","qa-bank"]);
+ assert.equal(body.state.films[0].id,"qa-ova");
  assert.equal((await fetch(base+"/api/public/state",{method:"PUT",body:"{}"})).status,403);
  assert.equal((await fetch(base+"/api/public/starter",{headers:{Authorization:"Bearer synthetic"}})).status,403);
  assert.equal((await fetch(base+"/api/public/state")).status,404);
