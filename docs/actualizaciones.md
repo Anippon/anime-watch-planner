@@ -170,3 +170,10 @@ Resultado del 28-12-2026: APK 1.0.2 (3) verificada; runtime 536594cb2874020939a9
 
 ### Confirmación en teléfono real — 28-12-2026, 14:30–14:31 Chile
 La compilación 3 descargó y verificó la OTA desde Ajustes; tras reiniciar, la aplicación muestra «Código activo: OTA aplicada · 2ffdbe76», y una segunda búsqueda indica que tiene el código más reciente. El ID coincide con `2ffdbe76-019f-4254-9aaa-bab84c15f5c6`. [Verificación independiente del servidor](https://github.com/Anippon/anime-watch-planner/actions/runs/52342558598): 49/49 recursos, manifiesto y firma válidos. La incidencia de OTA queda cerrada para ese runtime y esa compilación; las futuras actualizaciones compatibles de código y recursos no requieren reinstalar un APK. La comprobación visual de fichas y conservación general de datos es independiente. El canal APK completa sigue sin configurar; no se modificó por esta confirmación.
+
+
+## Comprobación OTA automática en Android (2026-12-29)
+
+La configuración nativa conserva `checkAutomatically: "ON_LOAD"`. Además, `AutomaticOtaUpdates` ejecuta una comprobación silenciosa al iniciar (después de dar tiempo al chequeo nativo) y al volver la app a primer plano. Si encuentra una OTA compatible y firmada, la descarga y la aplica reiniciando la app, sin notificaciones ni intervención manual. Las consultas se limitan a una cada 15 minutos por proceso y se evita más de una descarga simultánea. Si no hay conexión o falla la consulta, la app continúa con el bundle instalado o en caché.
+
+Esta mejora es JavaScript/Expo y se distribuye por OTA al runtime compatible; no cambia la configuración nativa ni requiere recompilar APK. La validación del workflow y la confirmación en teléfono real siguen siendo necesarias antes de considerar cerrada la incidencia.

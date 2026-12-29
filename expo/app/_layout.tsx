@@ -24,6 +24,7 @@ import { BottomNav } from "../components/app/BottomNav";
 import { StoreProvider } from "../lib/app-store";
 import { AnimeNotificationBridge } from "../components/app/AnimeNotificationBridge";
 import { DiagnosticsBridge } from "../components/app/DiagnosticsBridge";
+import { AutomaticOtaUpdates } from "../components/app/AutomaticOtaUpdates";
 
 // Only Quick view has a document; the phone's type check has no DOM types.
 declare const document: {
@@ -93,6 +94,7 @@ export default function RootLayout() {
                 <StoreProvider>
                   <AnimeNotificationBridge />
                   <DiagnosticsBridge />
+                  <AutomaticOtaUpdates />
                   <LovableApiGate>
                     <ExpandHost>
                       <View style={{flex:1}}>
