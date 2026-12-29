@@ -1,7 +1,5 @@
 import * as WebBrowser from "expo-web-browser";
 import Constants from "expo-constants";
-import * as Updates from "expo-updates";
-import { File } from "expo-file-system";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
 import { symbolProps } from "@/lib/symbols";
@@ -23,7 +21,6 @@ import { backgroundTaskAvailable, backgroundTaskStatus, type BackgroundTaskStatu
 import { providerHealth, loadProviderHealth } from "@/lib/public-api";
 import { useRouter } from "expo-router";
 import { diagnose, deepDiagnose, detailedIssueReport, issueReport, issueStates, lastAutoDiagnosis, recordIssues, repairIssues, sendIssueReport, type AutoDiagnosis, type DiagnosticIssue, type IssueState } from "@/lib/diagnostics";
-import { reportIssues } from "@/lib/api.gen";
 import { parseBackup, serializeBackup } from "@/lib/backup";
 import { AgentPanel } from "@/components/app/AgentPanel";
 import { TranslationPanel } from "@/components/app/TranslationPanel";
@@ -32,23 +29,6 @@ import { malOfficialReady } from "@/lib/mal-source";
 import { askNotificationPermission, useNotificationPermission } from "@/lib/anime-notifications";
 
 const ISSUER = (process.env.EXPO_PUBLIC_LOVABLE_AUTH_ISSUER ?? "").replace(/\/+$/, "");
-
-function encodeBase64(bytes: Uint8Array): string {
-  const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  let output = "";
-  for (let i = 0; i < bytes.length; i += 3) {
-    const a = bytes[i] ?? 0;
-    const hasB = i + 1 < bytes.length;
-    const hasC = i + 2 < bytes.length;
-    const b = hasB ? bytes[i + 1]! : 0;
-    const c = hasC ? bytes[i + 2]! : 0;
-    output += alphabet[a >> 2];
-    output += alphabet[((a & 3) << 4) | (b >> 4)];
-    output += hasB ? alphabet[((b & 15) << 2) | (c >> 6)] : "=";
-    output += hasC ? alphabet[c & 63] : "=";
-  }
-  return output;
-}
 
 export default function AccountScreen() {
   const router=useRouter();
@@ -117,56 +97,6 @@ export default function AccountScreen() {
       const sent=await sendIssueReport(chosen);
       setOutcome(!sent?"No hay incidencias reportables en la selección.":!sent.configured?"El envío a GitHub aún no está activado: falta guardar el token del repositorio en los secretos del proyecto. Mientras tanto puedes compartir el informe.":`Reporte enviado a GitHub: ${sent.created} nuevas, ${sent.updated} actualizadas.${!sent.created&&!sent.updated?" Las incidencias ya están registradas; se limita la repetición diaria.":""}`);
     }catch{setOutcome("No se pudo enviar el reporte. Reintenta con conexión o comparte el informe.");}finally{setChecking(false);}
-  };
-  const [feedbackTitle, setFeedbackTitle] = useState("");
-  const [feedbackDescription, setFeedbackDescription] = useState("");
-  const [feedbackImages, setFeedbackImages] = useState<{ name: string; contentType: "image/png" | "image/jpeg" | "image/webp"; base64: string; size: number }[]>([]);
-  const [feedbackBusy, setFeedbackBusy] = useState(false);
-  const [feedbackOutcome, setFeedbackOutcome] = useState("");
-  const [feedbackIssueUrl, setFeedbackIssueUrl] = useState<string | null>(null);
-  const pickFeedbackImages = async () => {
-    try {
-      const picked = await File.pickFileAsync({ multipleFiles: true, mimeTypes: ["image/png", "image/jpeg", "image/webp"] });
-      if (picked.canceled) return;
-      const next: typeof feedbackImages = [];
-      for (const file of picked.result.slice(0, 2)) {
-        const contentType = file.type === "image/png" ? "image/png" : file.type === "image/webp" ? "image/webp" : file.type === "image/jpeg" || file.type === "image/jpg" ? "image/jpeg" : null;
-        if (!contentType) { Alert.alert("Captura no compatible", "Selecciona una imagen PNG, JPG o WebP."); continue; }
-        if (file.size > 1_200_000) { Alert.alert("Imagen demasiado grande", `${file.name} supera 1,2 MB. Recórtala o selecciona una captura más ligera.`); continue; }
-        const bytes = new Uint8Array(await file.arrayBuffer());
-        next.push({ name: file.name.slice(0, 120), contentType, base64: encodeBase64(bytes), size: file.size });
-      }
-      setFeedbackImages(next);
-    } catch (e) { Alert.alert("Adjuntar capturas", e instanceof Error ? e.message : "No se pudo abrir el selector de archivos."); }
-  };
-  const submitFeedback = async () => {
-    if (feedbackBusy) return;
-    if (mode !== "account") { setFeedbackOutcome("Inicia sesión para enviar el informe privado a GitHub."); return; }
-    if (feedbackTitle.trim().length < 4 || feedbackDescription.trim().length < 8) {
-      setFeedbackOutcome("Escribe un título y describe el problema con un poco más de detalle."); return;
-    }
-    setFeedbackBusy(true); setFeedbackOutcome(""); setFeedbackIssueUrl(null);
-    try {
-      const result = await reportIssues({
-        issues: [],
-        appVersion: Constants.nativeAppVersion ?? Constants.expoConfig?.version ?? "desconocida",
-        platform: `Android ${String(Platform.Version)}`,
-        feedback: {
-          title: feedbackTitle.trim(), description: feedbackDescription.trim(),
-          screen: "Cuenta y ajustes · Reportar un problema",
-          runtimeVersion: String(Updates.runtimeVersion ?? "No disponible"),
-          updateId: Updates.updateId ?? "No disponible",
-          device: `Android ${String(Platform.Version)}`,
-          images: feedbackImages.map(({ name, contentType, base64 }) => ({ name, contentType, base64 })),
-        },
-      });
-      if (!result.configured) setFeedbackOutcome("Falta configurar en el servidor el token y un repositorio privado de GitHub para recibir informes.");
-      else {
-        setFeedbackOutcome("Reporte enviado correctamente a GitHub."); setFeedbackIssueUrl(result.url);
-        setFeedbackTitle(""); setFeedbackDescription(""); setFeedbackImages([]);
-      }
-    } catch (e) { const message = e instanceof Error ? e.message : ""; setFeedbackOutcome(/403/.test(message) ? "El repositorio de informes configurado es público o no está autorizado. El reporte no se envió; configura un repositorio privado de GitHub." : message || "No se pudo enviar el reporte. Reintenta con conexión."); }
-    finally { setFeedbackBusy(false); }
   };
   const [backupText, setBackupText] = useState("");
   const [imageUsage,setImageUsage]=useState<ReturnType<typeof persistentImageUsage>>();
@@ -299,22 +229,6 @@ export default function AccountScreen() {
         <Button variant="tinted" disabled={!state} onPress={() => void exportBackup()}>Compartir / guardar respaldo</Button>
         <TextInput value={backupText} onChangeText={setBackupText} multiline placeholder="Pega aquí un respaldo JSON para restaurarlo" className="min-h-[100px] rounded-control bg-secondary p-item text-foreground" />
         <Button variant="ghost" disabled={!backupText.trim()} onPress={()=>Alert.alert("Restaurar respaldo","Esto reemplazará tus datos actuales. Guarda primero un respaldo si quieres conservarlos.",[{text:"Cancelar",style:"cancel"},{text:"Restaurar",style:"destructive",onPress:importBackup}])}>Restaurar respaldo pegado</Button>
-      </View>
-
-      <View className="gap-item rounded-card bg-card p-inset">
-        <Text className="text-[17px] font-bold">Reportar un problema</Text>
-        <Text className="text-[13px] text-muted-foreground">Describe el error y adjunta hasta dos capturas. El informe se convierte en un issue privado de GitHub con versión, pantalla y runtime OTA para que los agentes puedan investigarlo.</Text>
-        <TextInput value={feedbackTitle} onChangeText={setFeedbackTitle} maxLength={120} placeholder="Título breve del problema" placeholderTextColor="#888" className="rounded-control bg-secondary px-3 py-3 text-foreground" />
-        <TextInput value={feedbackDescription} onChangeText={setFeedbackDescription} multiline textAlignVertical="top" maxLength={4000} placeholder="Explica qué hiciste, qué esperabas y qué ocurrió…" placeholderTextColor="#888" className="min-h-[120px] rounded-control bg-secondary p-item text-foreground" />
-        <Button variant="tinted" disabled={feedbackBusy || feedbackImages.length >= 2} onPress={() => void pickFeedbackImages()}>{feedbackImages.length ? `Añadir capturas (${feedbackImages.length}/2)` : "Adjuntar capturas"}</Button>
-        {feedbackImages.map((image, index) => <View key={image.name + index} className="flex-row items-center justify-between gap-2 rounded-control bg-secondary p-item">
-          <Text className="flex-1 text-[13px]">{image.name} · {(image.size / 1024).toFixed(0)} KB</Text>
-          <Button variant="ghost" onPress={() => setFeedbackImages(items => items.filter((_, i) => i !== index))}>Quitar</Button>
-        </View>)}
-        <Button disabled={feedbackBusy || mode !== "account"} onPress={() => void submitFeedback()}>{feedbackBusy ? "Enviando informe…" : "Enviar informe a GitHub"}</Button>
-        {mode !== "account" ? <Text className="text-[12px] text-muted-foreground">Debes iniciar sesión para enviar informes privados.</Text> : null}
-        {feedbackOutcome ? <Text accessibilityLiveRegion="polite" className="text-[13px] text-muted-foreground">{feedbackOutcome}</Text> : null}
-        {feedbackIssueUrl ? <Button variant="ghost" onPress={() => void Linking.openURL(feedbackIssueUrl!)}>Abrir informe en GitHub</Button> : null}
       </View>
 
       <View className="gap-item rounded-card bg-card p-inset">
