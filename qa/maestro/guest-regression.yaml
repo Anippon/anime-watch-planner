@@ -101,6 +101,7 @@ name: Synthetic guest user flows and persistence
 - stopApp
 - launchApp:
     clearState: false
+    stopApp: false
 - extendedWaitUntil:
     visible: "Tu semana de anime"
     timeout: 15000
