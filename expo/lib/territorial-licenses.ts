@@ -1,4 +1,4 @@
-import type { TerritorialLicenseEvidence, TerritorialLicenseExclusion, TerritoryScope } from "./types";
+import type { Series, TerritorialLicenseEvidence, TerritorialLicenseExclusion, TerritoryScope } from "./types";
 
 export const TERRITORY_SCOPES = ["CHILE", "LATAM", "SOUTH_AMERICA", "AMERICAS", "GLOBAL"] as const;
 const validScopes = new Set<string>(TERRITORY_SCOPES);
@@ -86,6 +86,28 @@ function includesChile(scopeValue: TerritoryScope | null, excluded: TerritorialL
   return !excluded.some((item) => item.kind === "country"
     ? item.value === "CL"
     : ["CHILE", "LATAM", "SOUTH_AMERICA", "AMERICAS"].includes(item.value));
+}
+
+/** Services with dated, source-backed licensing that covers Chile. */
+export function licensedLatamServices(evidence: TerritorialLicenseEvidence[] | null | undefined): string[] {
+  return [...new Set((evidence ?? []).filter((item) => item.claim === "licensed" && includesChile(item.territory, item.exclusions ?? []))
+    .map((item) => item.service.trim()).filter(Boolean))];
+}
+
+const KNOWN_TITLE_LICENSES: Readonly<Record<string, TerritorialLicenseEvidence[]>> = {
+  "dragon-ball-super-beerus": [
+    { service: "Crunchyroll", variant: null, territory: "GLOBAL", exclusions: [], claim: "licensed", sourceUrl: "https://dragonball-super.com/en/index.html", checkedAt: "2026-12-29" },
+    { service: "Netflix", variant: null, territory: "GLOBAL", exclusions: [], claim: "licensed", sourceUrl: "https://dragonball-super.com/en/index.html", checkedAt: "2026-12-29" },
+    { service: "Disney+", variant: "LATAM", territory: "LATAM", exclusions: [], claim: "licensed", sourceUrl: "https://dragonball-super.com/en/index.html", checkedAt: "2026-12-29" },
+    { service: "HBO Max", variant: "LATAM", territory: "LATAM", exclusions: [], claim: "licensed", sourceUrl: "https://dragonball-super.com/en/index.html", checkedAt: "2026-12-29" },
+  ],
+};
+
+/** Adds verified provider evidence to existing local records without replacing user data. */
+export function applyKnownTerritorialLicenses(series: Series): Series {
+  const known = KNOWN_TITLE_LICENSES[series.id];
+  if (!known) return series;
+  return { ...series, territorialLicenseEvidence: normalizeTerritorialLicenses([...(series.territorialLicenseEvidence ?? []), ...known]) };
 }
 
 /**

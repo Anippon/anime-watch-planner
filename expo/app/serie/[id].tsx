@@ -188,15 +188,14 @@ export default function SeriesScreen() {
             className="rounded-lg border border-border bg-card px-3 py-3 text-foreground"
           />
           <Button onPress={saveRegionalAlt}>Guardar enlace alternativo</Button>
-          {(s.regionalAltUrl ?? s.hidiveAltUrl) ? (
-            <ServiceLink
-              service="Alternativa"
-              url={(s.regionalAltUrl ?? s.hidiveAltUrl)!}
-              label="Abrir alternativa"
-              accessibilityLabel={`Abrir enlace alternativo configurado para ${s.title}`}
-              pirate
-            />
-          ) : null}
+          <ServiceLink
+            service="Manual"
+            url={s.regionalAltUrl ?? s.hidiveAltUrl ?? ""}
+            label={(s.regionalAltUrl ?? s.hidiveAltUrl) ? "Abrir alternativa" : "Configurar alternativa"}
+            accessibilityLabel={(s.regionalAltUrl ?? s.hidiveAltUrl) ? `Abrir enlace alternativo configurado para ${s.title}` : `Enlace alternativo de ${s.title}; guarda una dirección HTTPS para activarlo`}
+            pirate
+            disabled={!(s.regionalAltUrl ?? s.hidiveAltUrl)}
+          />
         </View>
       ) : null}
 

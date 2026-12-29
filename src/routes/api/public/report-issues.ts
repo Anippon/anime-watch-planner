@@ -42,6 +42,38 @@ export const Route = createFileRoute("/api/public/report-issues")({
             }
             return res.json() as Promise<unknown>;
           };
+          if (input.feedback) {
+            const metadata = await gh("") as { private?: boolean };
+            if (repo.toLowerCase() !== "anippon/anime-watch-planner" || metadata.private !== true) {
+              throw apiError(403, "Los reportes manuales y sus capturas requieren el repositorio privado autorizado");
+            }
+            const attachments: string[] = [];
+            for (const [index, image] of input.feedback.images.entries()) {
+              const extension = image.contentType === "image/png" ? "png" : image.contentType === "image/webp" ? "webp" : "jpg";
+              const path = `feedback-attachments/${Date.now()}-${crypto.randomUUID()}-${index + 1}.${extension}`;
+              await gh(`/contents/${path}`, { method: "PUT", body: JSON.stringify({ message: "Add private Android feedback screenshot", content: image.base64, branch: "main" }) });
+              attachments.push(`![Captura ${index + 1}](https://github.com/${repo}/blob/main/${path}?raw=1)`);
+            }
+            const cleanDescription = input.feedback.description.replace(/[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]/g, "").replace(/</g, "&lt;").replace(/>/g, "&gt;").trim();
+            const body = [
+              "## Reporte enviado desde Anime Watch Planner para Android", "",
+              "### Descripción del usuario", cleanDescription, "",
+              "### Contexto técnico",
+              `- Versión de la app: ${plain(input.appVersion) || "desconocida"}`,
+              `- Plataforma: ${plain(input.platform) || "Android"}`,
+              `- Pantalla: ${plain(input.feedback.screen ?? "No indicada")}`,
+              `- Runtime OTA: ${plain(input.feedback.runtimeVersion ?? "No disponible")}`,
+              `- Update ID: ${plain(input.feedback.updateId ?? "No disponible")}`,
+              `- Dispositivo: ${plain(input.feedback.device ?? "Android")}`, "",
+              "### Capturas", attachments.length ? attachments.join("\\n\\n") : "El usuario no adjuntó capturas.", "",
+              "_Informe manual. No incluye correo, credenciales, cookies, tokens ni identificadores de cuenta._",
+            ].join("\\n");
+            const made = await gh("/issues", { method: "POST", body: JSON.stringify({
+              title: `[feedback] ${plain(input.feedback.title).slice(0, 100) || "Reporte Android"}`,
+              body, labels: [LABEL],
+            }) }) as GitHubIssue;
+            return { configured: true, created: 1, updated: 0, url: made.html_url };
+          }
           // Los títulos de la biblioteca solo pueden llegar al repositorio privado autorizado.
           const detailed = input.issues.some(i=>i.cases?.length);
           if(detailed){

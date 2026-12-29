@@ -1,6 +1,6 @@
 import { type SFSymbol, SymbolView } from "expo-symbols";
 import { useEffect } from "react";
-import { type ColorValue, StyleSheet, View } from "react-native";
+import { Pressable, Text, type ColorValue, StyleSheet, View } from "react-native";
 import { GestureDetector, useCompetingGestures, usePanGesture, useTapGesture } from "react-native-gesture-handler";
 import Animated, {
   Easing,
@@ -119,38 +119,27 @@ export function RatingInput({
   const said = describe ? describe(value) : value === 0 ? "Not rated" : `${value} of ${max} ${glyph.noun}`;
   const marks = Array.from({ length: max }, (_, i) => i);
   return (
-    <View
-      accessible
-      accessibilityRole="adjustable"
-      accessibilityLabel={accessibilityLabel}
-      accessibilityValue={{ text: said }}
-      accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
-      onAccessibilityAction={(e) => {
-        const up = e.nativeEvent.actionName === "increment";
-        const next = up ? value + step : value - step;
-        // Decrement stops at the lowest rating and leaves "Not rated" alone.
-        if (!up && next < step) return;
-        const clamped = Math.min(max, Math.max(step, next));
-        if (clamped !== value) onChange(clamped);
-      }}
-      style={styles.frame}
-    >
-      <GestureDetector gesture={gesture}>
-        <View style={[styles.row, { gap, paddingVertical: Math.max(6, (44 - size) / 2) }]}>
-          {marks.map((i) => (
-            <Mark
-              key={i}
-              index={i}
-              level={level}
-              from={from}
-              size={size}
-              glyph={glyph}
-              color={color}
-              reduceMotion={reduceMotion}
-            />
-          ))}
-        </View>
-      </GestureDetector>
+    <View style={styles.controlRow}>
+      <View accessible accessibilityRole="adjustable" accessibilityLabel={accessibilityLabel}
+        accessibilityValue={{ text: said }} accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}
+        onAccessibilityAction={(e) => {
+          const up = e.nativeEvent.actionName === "increment";
+          const next = up ? value + step : value - step;
+          if (!up && next < step) { level.value = 0; from.value = -1; onChange(0); return; }
+          const clamped = Math.min(max, Math.max(step, next));
+          if (clamped !== value) onChange(clamped);
+        }}
+        style={styles.frame}>
+        <GestureDetector gesture={gesture}>
+          <View style={[styles.row, { gap, paddingVertical: Math.max(6, (44 - size) / 2) }]}>
+            {marks.map((i) => <Mark key={i} index={i} level={level} from={from} size={size} glyph={glyph} color={color} reduceMotion={reduceMotion} />)}
+          </View>
+        </GestureDetector>
+      </View>
+      {value > 0 ? <Pressable accessibilityRole="button" accessibilityLabel="Quitar valoración" hitSlop={8}
+        onPress={() => { level.value = 0; from.value = -1; onChange(0); }} style={styles.clearButton}>
+        <Text style={styles.clearText}>Quitar nota</Text>
+      </Pressable> : null}
     </View>
   );
 }
@@ -202,7 +191,10 @@ function Mark({ index, level, from, size, glyph, color, reduceMotion }: MarkProp
 }
 
 const styles = StyleSheet.create({
+  controlRow: { flexDirection: "row", alignItems: "center", gap: 10 },
   frame: { alignSelf: "flex-start" },
+  clearButton: { minHeight: 36, justifyContent: "center", paddingHorizontal: 8, borderRadius: 8, backgroundColor: "rgba(156,163,175,0.12)" },
+  clearText: { color: "#9ca3af", fontSize: 11, fontWeight: "600" },
   row: { flexDirection: "row", alignItems: "center" },
   clip: { position: "absolute", left: 0, top: 0, overflow: "hidden" },
 });

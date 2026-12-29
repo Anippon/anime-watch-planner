@@ -189,6 +189,10 @@ export interface ReportIssuesInput {
   }[];
   appVersion: string;
   platform: string;
+  feedback?: {
+    title: string; description: string; screen?: string; runtimeVersion?: string; updateId?: string; device?: string;
+    images: { name: string; contentType: "image/png" | "image/jpeg" | "image/webp"; base64: string }[];
+  };
   persistent?: boolean;
 }
 export interface ReportIssuesOutput {

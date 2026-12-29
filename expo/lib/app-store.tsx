@@ -21,9 +21,9 @@ import { toggleEpisode, toISO, type LiveCtx } from "./schedule";
 import { targetSeason } from "./season";
 import { applySync, needsLink, syncLive, syncMal } from "./sync";
 import { DEFAULT_NOTIFICATION_SETTINGS, DEFAULT_SETTINGS, type Film, type LiveInfo, type MalInfo, type Series, type UserState } from "./types";
-import { writeRating, type RatingCategory, type RatingTarget } from "./ratings";
+import { removeRating, writeRating, type RatingCategory, type RatingTarget } from "./ratings";
 import { normalizeCatchUp, pruneCatchUp } from "./catchup";
-import { normalizeTerritorialLicenses } from "./territorial-licenses";
+import { applyKnownTerritorialLicenses, normalizeTerritorialLicenses } from "./territorial-licenses";
 
 type Status = "loading" | "welcome" | "ready" | "error";
 interface Store {
@@ -65,9 +65,9 @@ function normalize(raw: unknown): UserState {
   const r = (raw ?? {}) as Partial<UserState>;
   return {
     version: 1,
-    series: Array.isArray(r.series) ? r.series.map((s) => s.territorialLicenseEvidence === undefined
+    series: Array.isArray(r.series) ? r.series.map((s) => applyKnownTerritorialLicenses(s.territorialLicenseEvidence === undefined
       ? s
-      : { ...s, territorialLicenseEvidence: normalizeTerritorialLicenses(s.territorialLicenseEvidence) }) : [],
+      : { ...s, territorialLicenseEvidence: normalizeTerritorialLicenses(s.territorialLicenseEvidence) })) : [],
     films: Array.isArray(r.films) ? r.films.map(connectFilm) : [],
     watched: r.watched ?? {},
     settings: { ...DEFAULT_SETTINGS, ...(r.settings ?? {}) },
@@ -388,7 +388,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const patchSeries = useCallback((id: string, patch: Partial<Series>) => update((s) => ({ ...s, series: s.series.map((x) => (x.id === id ? { ...x, ...patch } : x)) })), [update]);
   const patchFilm = useCallback((id: string, patch: Partial<Film>) => update((s) => ({ ...s, films: s.films.map((x) => (x.id === id ? { ...x, ...(patch.watched===false && !patch.seenEpisodes ? {seenEpisodes:[]} : {}), ...patch } : x)) })), [update]);
-  const rate = useCallback((target: RatingTarget, id: string, score: number, category: RatingCategory = "general") => update((s) => writeRating(s, target, id, score, category)), [update]);
+  const rate = useCallback((target: RatingTarget, id: string, score: number, category: RatingCategory = "general") => update((s) => score <= 0 ? removeRating(s, target, id, category) : writeRating(s, target, id, score, category)), [update]);
   const toggleWatched = useCallback(
     (id: string, ep: number) =>
       update((s) => {

@@ -5,6 +5,7 @@ import { symbolProps } from "@/lib/symbols";
 import { logoAppearance, serviceBrand, serviceGradient, SERVICE_LINK_RADIUS } from "@/lib/service-brand";
 import { OnePieceMark } from "@/components/app/OnePieceMark";
 import { PrimeVideoMark } from "@/components/app/PrimeVideoMark";
+import { HidiveMark } from "@/components/app/HidiveMark";
 
 const serviceLogos: Record<string, ImageSourcePropType> = {
   animethemes: require("../../assets/service-logos/animethemes.png"),
@@ -34,6 +35,7 @@ type ServiceLinkProps = {
   stretch?: boolean;
   compact?: boolean;
   pirate?: boolean;
+  disabled?: boolean;
 };
 
 export function ServiceLink({
@@ -44,21 +46,25 @@ export function ServiceLink({
   stretch = false,
   compact = false,
   pirate = false,
+  disabled = false,
 }: ServiceLinkProps) {
   const brand = serviceBrand(service, url);
   const logo = brand.logo ? serviceLogos[brand.logo] : undefined;
   const appearance = logoAppearance(brand.logo);
   const tileSize = compact ? 26 : 30;
   const glyphSize = appearance?.original || appearance?.wide ? tileSize - 4 : tileSize - 10;
+  const logoOnly = ["crunchyroll", "netflix", "primevideo", "disneyplus", "hbomax", "youtube", "appletv", "hidive", "youtubemusic", "spotify", "applemusic"].includes(brand.logo ?? "");
+  const showLabel = pirate || !logoOnly;
 
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={accessibilityLabel ?? label}
-      onPress={() => void Linking.openURL(url)}
+      accessibilityState={{ disabled }}
+      onPress={() => { if (!disabled && url) void Linking.openURL(url); }}
       style={({ pressed }) => ({
         flex: stretch ? 1 : undefined,
-        opacity: pressed ? 0.78 : 1,
+        opacity: disabled ? 0.48 : pressed ? 0.78 : 1,
         borderWidth: 1,
         borderColor: pirate ? "#D6AD42" : `${brand.color}33`,
         borderRadius: SERVICE_LINK_RADIUS,
@@ -75,7 +81,7 @@ export function ServiceLink({
           borderRadius: SERVICE_LINK_RADIUS,
           overflow: "hidden",
           minHeight: 44,
-          paddingHorizontal: compact ? 10 : 12,
+          paddingHorizontal: compact ? 10 : (logoOnly && !pirate ? 14 : 12),
           paddingVertical: compact ? 4 : 6,
           flexDirection: "row",
           alignItems: "center",
@@ -83,13 +89,17 @@ export function ServiceLink({
           gap: compact ? 6 : 8,
         }}
       >
-        {brand.logo === "primevideo" ? (
-          <View accessible={false} style={{ width: tileSize + 18, height: tileSize, borderRadius: 8, backgroundColor: "#0F171E", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-            <PrimeVideoMark width={tileSize + 14} height={tileSize - 1} />
-          </View>
-        ) : pirate ? (
+        {pirate ? (
           <View accessible={false} style={{ width: tileSize + 4, height: tileSize + 4, borderRadius: 8, backgroundColor: "#302B3C", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
             <OnePieceMark size={tileSize + 2} />
+          </View>
+        ) : brand.logo === "primevideo" ? (
+          <View accessible={false} style={{ width: tileSize + 38, height: tileSize + 2, borderRadius: 8, backgroundColor: "#0F171E", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <PrimeVideoMark width={tileSize + 34} height={tileSize + 1} />
+          </View>
+        ) : brand.logo === "hidive" ? (
+          <View accessible={false} style={{ width: tileSize + 34, height: tileSize - 2, borderRadius: 8, backgroundColor: "#111922", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <HidiveMark width={tileSize + 32} height={tileSize - 3} />
           </View>
         ) : logo && appearance ? (
           <View
@@ -135,19 +145,12 @@ export function ServiceLink({
             <SymbolView {...symbolProps("play.rectangle.on.rectangle", { android: "live_tv" })} size={compact ? 15 : 18} tintColor={brand.color} />
           </View>
         ) : null}
-        <Text
-          numberOfLines={1}
-          style={{
-            color: "#FFFFFF",
-            fontWeight: "700",
-            fontSize: compact ? 11 : 12,
-            flexShrink: 1,
-            letterSpacing: 0.1,
-          }}
-        >
-          {label}
-        </Text>
-        <SymbolView {...symbolProps("link", { android: "open_in_new" })} size={compact ? 15 : 17} tintColor="#FFFFFF" />
+        {showLabel ? (
+          <Text numberOfLines={1} style={{ color: "#FFFFFF", fontWeight: "700", fontSize: compact ? 11 : 12, flexShrink: 1, letterSpacing: 0.1 }}>
+            {label}
+          </Text>
+        ) : null}
+        {!disabled ? <SymbolView {...symbolProps("link", { android: "open_in_new" })} size={compact ? 15 : 17} tintColor="#FFFFFF" /> : null}
       </LinearGradient>
     </Pressable>
   );

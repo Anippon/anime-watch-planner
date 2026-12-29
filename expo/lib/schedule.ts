@@ -1,5 +1,6 @@
 // Copia de src/lib/schedule.ts: edita ese archivo y vuelve a copiarlo aquí.
 import type { Block, Film, FilmType, LiveInfo, MalInfo, Series, UserState } from "./types";
+import { licensedLatamServices } from "./territorial-licenses";
 
 export const DAY_NAMES = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 export const DAY_SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -353,7 +354,8 @@ export function streamLinkAccessibilityLabel(link: StreamLink, title: string): s
 export function streamLinks(s: Series, live: LiveInfo | undefined): StreamLink[] {
   const discovered = (live?.links ?? []).map((link) => canonicalStreamSite(link.site) ?? link.site.trim()).filter((site) => !!site && !/^(official site|website|anilist|myanimelist|wikipedia)$/i.test(site));
   const selected = s.platform === "Multi" ? [] : [canonicalStreamSite(s.platform) ?? s.platform];
-  const sites = [...new Set([...selected, ...discovered])];
+  const evidenced = licensedLatamServices(s.territorialLicenseEvidence);
+  const sites = [...new Set([...selected, ...discovered, ...evidenced])];
   const q = encodeURIComponent(s.title.replace(/\s*(Season \d+|Part \d+|S\d+)\b.*$/i, "").trim() || s.title);
   const out: StreamLink[] = [];
   sites.forEach((requestedSite, i) => {

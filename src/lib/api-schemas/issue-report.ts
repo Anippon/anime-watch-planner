@@ -17,12 +17,18 @@ const IssueCase = z.object({
 });
 
 export const IssueReport = z.object({
-  issues: z
-    .array(z.object({ type: z.enum(ISSUE_TYPES), severity: z.enum(["error", "warning", "info"]), title: z.string().trim().min(1).max(120), count: z.number().int().min(1).max(100000), evidence: z.string().max(300).optional(), cases: z.array(IssueCase).max(100).optional() }))
-    .min(1)
-    .max(ISSUE_TYPES.length),
+  issues: z.array(z.object({ type: z.enum(ISSUE_TYPES), severity: z.enum(["error", "warning", "info"]), title: z.string().trim().min(1).max(120), count: z.number().int().min(1).max(100000), evidence: z.string().max(300).optional(), cases: z.array(IssueCase).max(100).optional() })).max(ISSUE_TYPES.length),
+  feedback: z.object({
+    title: z.string().trim().min(4).max(120),
+    description: z.string().trim().min(8).max(4000),
+    screen: z.string().max(100).optional(),
+    runtimeVersion: z.string().max(100).optional(),
+    updateId: z.string().max(100).optional(),
+    device: z.string().max(100).optional(),
+    images: z.array(z.object({ name: z.string().max(120), contentType: z.enum(["image/png", "image/jpeg", "image/webp"]), base64: z.string().max(1_600_000).regex(/^[A-Za-z0-9+/]+={0,2}$/) })).max(2),
+  }).optional(),
   appVersion: z.string().max(24),
-  platform: z.string().max(16),
+  platform: z.string().max(64),
   persistent: z.boolean().optional(),
-});
+}).refine((input) => input.issues.length > 0 || !!input.feedback, { message: "A report needs diagnostic issues or user feedback." });
 export const IssueReportResult = z.object({ configured: z.boolean(), created: z.number().int(), updated: z.number().int(), url: z.string().nullable() });

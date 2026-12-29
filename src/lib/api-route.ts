@@ -168,7 +168,7 @@ export const apiPatch = define("PATCH");
 export const apiDelete = define("DELETE");
 
 const ALLOWED_HEADERS = "Content-Type, Authorization, API-Version, App-Version, App-Platform, App-Env";
-const MAX_BODY_BYTES = 1 << 20;
+const MAX_BODY_BYTES = 5 << 20; // Allows up to two compressed Android screenshots in a manual GitHub report.
 
 function corsHeaders(methods: string): Record<string, string> {
   return {
