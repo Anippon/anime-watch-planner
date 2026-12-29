@@ -25,7 +25,7 @@ import { RatingInput } from "@/components/ui/RatingInput";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { useStore } from "@/lib/app-store";
-import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, addDays, weekday, episodeFor, hypeOf, liveOf, malOf, shortDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
+import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, shortDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
 import { place } from "@/lib/season";
 import { savedTracks, songRatingIds } from "@/lib/sources";
 import type { Status } from "@/lib/types";
@@ -166,7 +166,7 @@ export default function SeriesScreen() {
         <View className="flex-1 gap-inline">
           <Chip tone="warn">{s.platform}</Chip>
           <WorkTitle romaji={artLive?.titleRomaji} english={artLive?.titleEnglish} fallback={s.title} primaryClassName="text-[19px] font-extrabold leading-[23px]" secondaryClassName="text-[13px] text-muted-foreground" />
-          <Text className="text-[15px] text-muted-foreground">{[s.category, partStart ? `comienza ${shortDate(partStart)}` : s.premiereNote].filter(Boolean).join(" · ")}</Text>
+          <Text className="text-[15px] text-muted-foreground">{[s.category, partStart ? `${s.id === "fruits-basket" ? "comienza" : "estrena"} ${shortDate(partStart)}` : s.premiereNote].filter(Boolean).join(" · ")}</Text>
           <Text className="text-[15px] text-muted-foreground">
             {film ? (film.watched ? "Vista" : "Pendiente") : (total ? `${total} episodios` : "Episodios por confirmar")+" · "+(state.watched[s.id] ?? []).length+" vistos"}
           </Text>
