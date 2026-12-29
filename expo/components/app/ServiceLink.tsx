@@ -31,6 +31,7 @@ type ServiceLinkProps = {
   accessibilityLabel?: string;
   stretch?: boolean;
   compact?: boolean;
+  pirate?: boolean;
 };
 
 export function ServiceLink({
@@ -40,6 +41,7 @@ export function ServiceLink({
   accessibilityLabel,
   stretch = false,
   compact = false,
+  pirate = false,
 }: ServiceLinkProps) {
   const brand = serviceBrand(service, url);
   const logo = brand.logo ? serviceLogos[brand.logo] : undefined;
@@ -78,7 +80,22 @@ export function ServiceLink({
           gap: compact ? 6 : 8,
         }}
       >
-        {logo && appearance ? (
+        {pirate ? (
+          <View
+            accessible={false}
+            style={{
+              width: tileSize,
+              height: tileSize,
+              borderRadius: 8,
+              backgroundColor: "#111827",
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
+          >
+            <Text style={{ fontSize: compact ? 17 : 20 }}>💀👒</Text>
+          </View>
+        ) : logo && appearance ? (
           <View
             accessible={false}
             style={{
