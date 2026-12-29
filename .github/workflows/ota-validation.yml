@@ -9,6 +9,8 @@ on:
       - 'scripts/VerifyOtaCertificate.java'
       - 'src/**'
       - 'expo/**'
+      - '!expo/ota-history.json'
+      - 'qa/ota-risk*.mjs'
       - '.github/workflows/ota-validation.yml'
       - '.github/workflows/ota-publish.yml'
   workflow_dispatch:
@@ -28,7 +30,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - run: node --test ota/ota.test.mjs
+      - run: node --test ota/ota.test.mjs qa/ota-risk.test.mjs
       - uses: actions/setup-java@v4
         with:
           distribution: temurin

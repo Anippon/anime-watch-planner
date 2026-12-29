@@ -27,8 +27,67 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  publish:
+  risk:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      level: ${{ steps.classify.outputs.level }}
+      base: ${{ steps.classify.outputs.base }}
+      native_required: ${{ steps.native.outputs.required }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Test risk classifier
+        run: node --test qa/ota-risk.test.mjs
+      - name: Classify cumulative changes from the last signed OTA
+        id: classify
+        env:
+          AWP_OTA_URL: ${{ vars.AWP_OTA_URL }}
+          AWP_OTA_RUNTIME: ${{ github.event_name == 'push' && '536594cb2874020939a9e7a93b5a090128bf6c3f' || inputs.runtime }}
+        run: node qa/ota-risk.mjs
+      - name: Determine whether a new Android run is necessary
+        id: native
+        env:
+          LEVEL: ${{ steps.classify.outputs.level }}
+          BUILD_RUN: ${{ github.event.workflow_run.id }}
+          BUILD_ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          case "$LEVEL" in 0|1|2|3) ;; *) echo "Invalid risk classification"; exit 1 ;; esac
+          required=false
+          if [[ "$LEVEL" == 3 ]]; then
+            required=true
+            # Reuse only the successful Android test from the exact upstream build attempt.
+            if [[ "$GITHUB_EVENT_NAME" == workflow_run && "$BUILD_RUN" =~ ^[0-9]+$ && "$BUILD_ATTEMPT" =~ ^[0-9]+$ ]]; then
+              if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN/attempts/$BUILD_ATTEMPT/jobs" --paginate --jq '.jobs[] | select(.conclusion == "success") | .steps[] | select(.name == "Install and test the exact x86_64 APK in Android 15" and .conclusion == "success") | .name' | grep -Fx "Install and test the exact x86_64 APK in Android 15"; then
+                required=false
+                echo "Reused verified Android evidence from build $BUILD_RUN attempt $BUILD_ATTEMPT" >> "$GITHUB_STEP_SUMMARY"
+              fi
+            fi
+          fi
+          echo "required=$required" >> "$GITHUB_OUTPUT"
+
+  qa:
+    needs: risk
+    if: needs.risk.outputs.level != '0'
+    uses: ./.github/workflows/qa-regression.yml
+    with:
+      target_ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+      profile: ${{ needs.risk.outputs.level == '1' && 'visual' || needs.risk.outputs.level == '2' && 'mobile' || 'full' }}
+      run_android: ${{ needs.risk.outputs.native_required == 'true' }}
+      ota_gate: true
+
+  publish:
+    needs: [risk, qa]
+    if: ${{ !cancelled() && needs.risk.result == 'success' && ((needs.risk.outputs.level == '0' && needs.qa.result == 'skipped') || (needs.risk.outputs.level != '0' && needs.qa.result == 'success')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -47,6 +106,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
           ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Download the verified APK from the completed main build
@@ -121,9 +181,21 @@ jobs:
         working-directory: expo
         run: bun install --frozen-lockfile
 
+      - name: Validate OTA protocol and signatures before publication
+        run: node --test ota/ota.test.mjs
+
       - name: Validate Expo types before publication
+        if: needs.risk.outputs.level == '0'
         working-directory: expo
-        run: bunx tsc --noEmit
+        run: bun run typecheck
+
+      - name: Validate app update regressions on light publication
+        if: needs.risk.outputs.level == '0'
+        working-directory: expo
+        run: bun test tests/app-update.test.ts
+
+      - name: Bind signed manifest to the exact checked-out commit
+        run: echo "AWP_OTA_SOURCE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
       - name: Export the OTA update
         working-directory: expo
@@ -195,6 +267,11 @@ jobs:
           await save("files/runtimes.json", JSON.stringify([...retained, active]));
           console.log("Retained runtimes:", retained.length);
           NODE
+
+      - name: Refuse stale publication
+        env:
+          AWP_OTA_EXPECTED_BASE: ${{ needs.risk.outputs.base }}
+        run: node qa/ota-risk.mjs --guard
 
       - name: Deploy OTA Worker to Cloudflare
         run: bunx wrangler@4 deploy --config ota/wrangler.toml

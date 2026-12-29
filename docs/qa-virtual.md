@@ -30,3 +30,7 @@ Run 52206128493: 71/71 Vitest y 1/1 fixture pasaron; 15 errores Web TypeScript (
 Run 52206392870: también pasó el protocolo/servidor Node (51/51), Bun Expo (79/79), TypeScript Expo y exportación Expo Web. Playwright recorrió inicio invitado, semana, seis pestañas y cambio búsqueda; falló por texto duplicado al regresar al calendario (selector, no se atribuye a un fallo funcional comprobado). Ajustado a pestaña seleccionada y barra de avance accesible. Android diagnóstico de este run se ejecuta por separado; no lanzar otro emulador por un ajuste exclusivamente web.
 
 Run 52206753260: el selector de pestaña seleccionada tampoco encontró su estado esperado. El artefacto descargado confirmó cero excepciones JS, las cuatro etapas anteriores completadas, URL final raíz y captura de calendario. Se cambia a comprobación de URL raíz más marcador visible; el retorno y persistencia aún deben pasar juntos. No confundir fallo del selector con botón roto.
+
+
+## Pruebas OTA proporcionales
+Desde la incorporación de la [política de riesgo OTA](qa-ota-riesgo.md), el publicador invoca perfiles visual, móvil o completo según el diff acumulado del manifiesto firmado. El flujo manual y el de distribución conservan su cobertura completa.

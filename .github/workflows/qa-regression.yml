@@ -26,6 +26,18 @@ on:
       run_android:
         type: boolean
         default: true
+      target_ref:
+        description: Exact commit to test (OTA caller)
+        type: string
+        default: ""
+      profile:
+        description: full, mobile, or visual
+        type: string
+        default: full
+      ota_gate:
+        description: Require all selected OTA checks to pass
+        type: boolean
+        default: false
       release_artifact:
         description: Test the unsigned release candidate from this same run
         type: boolean
@@ -40,28 +52,43 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          ref: ${{ inputs.target_ref || github.sha }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "24"
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version: "1.4.5"
+      - name: Validate QA profile
+        env:
+          PROFILE: ${{ inputs.profile || 'full' }}
+          RELEASE: ${{ inputs.release_artifact }}
+        run: |
+          case "$PROFILE" in full|mobile|visual) ;; *) exit 1 ;; esac
+          if [[ "$RELEASE" == true ]]; then test "$PROFILE" = full; fi
       - run: bun install --frozen-lockfile
+        if: inputs.profile == 'full' || inputs.profile == ''
       - run: bun install --frozen-lockfile
         working-directory: expo
-      - run: node --test qa/fixture-server.test.mjs
+      - run: node --test qa/fixture-server.test.mjs qa/ota-risk.test.mjs
       - name: Validate separate APK ABI rules
+        if: inputs.profile == 'full' || inputs.profile == ''
         run: |
           bash -n scripts/verify-pr24-arm64-apk-abis.sh scripts/test-pr24-arm64-apk-abis.sh scripts/build-android-debug-local-only.sh qa/android-regression.sh
           bash scripts/test-pr24-arm64-apk-abis.sh
       - run: npm test
+        if: inputs.profile == 'full' || inputs.profile == ''
       - run: npx tsc --noEmit
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (inputs.profile == 'full' || inputs.profile == '') }}
       - run: node --test agent/test/*.test.mjs expo/tests/agent-protocol.test.mjs
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && (inputs.profile == 'full' || inputs.profile == '') }}
       - run: bun test
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.profile != 'visual' }}
         working-directory: expo
+      - name: Focused visual regressions
+        if: ${{ !cancelled() && inputs.profile == 'visual' }}
+        working-directory: expo
+        run: bun test tests/layout-audit.test.ts tests/stream-links.test.ts tests/artwork-identity.test.ts
       - run: bun run typecheck
         if: ${{ !cancelled() }}
         working-directory: expo
@@ -119,6 +146,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           persist-credentials: false
+          ref: ${{ inputs.target_ref || github.sha }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "24"
@@ -209,3 +237,22 @@ jobs:
           test "$WEB" = success
           test "$NATIVE" = success
           echo "Candidate UI gate passed. Real Google, provider and physical-device acceptance remain separate."
+
+  ota-gate:
+    if: always() && inputs.ota_gate == true
+    needs: [regression, android]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require selected regression and native checks
+        env:
+          WEB: ${{ needs.regression.result }}
+          NATIVE: ${{ needs.android.result }}
+          REQUIRE_ANDROID: ${{ inputs.run_android }}
+        run: |
+          test "$WEB" = success
+          if [[ "$REQUIRE_ANDROID" == true ]]; then
+            test "$NATIVE" = success
+          else
+            test "$NATIVE" = skipped
+          fi
