@@ -32,7 +32,9 @@
     "items": [
       "Completar canciones y variantes TV/Full.",
       "Verificar enlaces y disponibilidad territorial con fuentes oficiales.",
-      "Añadir reproductor donde los derechos y fuentes lo permitan."
+      "Añadir reproductor donde los derechos y fuentes lo permitan.",
+      "Aplicar enlaces alternativos por obra cuando no exista licencia LATAM en Crunchyroll, HIDIVE, Netflix, Disney+ o Prime Video; validar evidencia territorial y destinos HTTPS.",
+      "Verificar en Android los distintivos vectoriales de One Piece y Prime Video en los botones de streaming."
     ]
   },
   {
