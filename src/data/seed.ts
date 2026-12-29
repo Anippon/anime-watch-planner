@@ -2809,10 +2809,10 @@ export const SEED_MOVIES: Movie[] = [
   "notes": "Estreno en cines de Japón"
  },
  {
-  "date": "2022 (Ref.)",
+  "date": "02/04/2027",
   "title": "Fruits Basket -prelude- (88 min)",
   "studio": "TMS Entertainment / 8PAN",
   "director": "Por confirmar",
-  "notes": "Ver seguimiento en pestaña 'Fruits Basket (L-V #4)' · ED: Niji to Kite (ohashiTrio)"
+  "notes": "Programada para el viernes 02/04/2027, después de completar las tres temporadas · ED: Niji to Kite (ohashiTrio)"
  }
 ];
