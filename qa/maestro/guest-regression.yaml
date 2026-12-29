@@ -1,5 +1,5 @@
 appId: app.animewatchplanner.rmzg3s
-name: Guest critical navigation and restart
+name: Synthetic guest user flows and persistence
 ---
 - launchApp:
     clearState: true
@@ -14,25 +14,66 @@ name: Guest critical navigation and restart
 - extendedWaitUntil:
     visible: "Tu semana de anime"
     timeout: 15000
-- takeScreenshot: 02-calendar
-- tapOn:
-    text: "Banca"
-    retryTapIfNoChange: false
-- assertVisible: "Explorar catálogo"
-- takeScreenshot: 03-banca
+- assertVisible: "QA Serie del Día"
+- takeScreenshot: 02-calendar-with-fixture
 - tapOn:
     text: "Pendientes"
     retryTapIfNoChange: false
-- assertVisible: "Ponerme al día"
+- extendedWaitUntil:
+    visible: "1 episodios pendientes"
+    timeout: 10000
+- assertVisible: "QA Serie Pendiente"
+- takeScreenshot: 03-pending-row
+- tapOn:
+    text: "QA Serie Pendiente"
+    retryTapIfNoChange: false
+- assertVisible: "QA Serie Pendiente"
+- takeScreenshot: 04-series-detail
+- pressKey: BACK
+- assertVisible: "1 episodios pendientes"
+- tapOn:
+    text: "Ponerme al día"
+    retryTapIfNoChange: false
+- assertVisible: "Series con atraso"
+- assertVisible: "Revisar y aplicar plan temporal"
+- takeScreenshot: 05-catchup-preview
+- tapOn:
+    text: "Revisar y aplicar plan temporal"
+    retryTapIfNoChange: false
+- assertVisible: "Confirmar"
+- tapOn:
+    text: "Confirmar"
+    retryTapIfNoChange: false
+- assertVisible: "Plan temporal activo"
+- assertVisible: "Deshacer plan temporal"
+- takeScreenshot: 06-catchup-active
+- tapOn:
+    text: "Deshacer plan temporal"
+    retryTapIfNoChange: false
+- assertVisible: "Revisar y aplicar plan temporal"
+- tapOn:
+    text: "Pendientes"
+    retryTapIfNoChange: false
+- assertVisible: "1 episodios pendientes"
+- tapOn:
+    text: "Visto: QA Serie Pendiente"
+    retryTapIfNoChange: false
+- assertVisible: "0 episodios pendientes"
+- takeScreenshot: 07-pending-marked-seen
+- tapOn:
+    text: "Banca"
+    retryTapIfNoChange: false
+- assertVisible: "QA Serie en banca"
 - tapOn:
     text: "Colección"
     retryTapIfNoChange: false
 - assertVisible: "Películas, OVA, ONA y especiales"
+- assertVisible: "QA OVA"
+- takeScreenshot: 08-collection
 - tapOn:
     text: "Catálogo"
     retryTapIfNoChange: false
 - assertVisible: "Por personajes"
-- takeScreenshot: 04-catalog
 - tapOn:
     text: "Por personajes"
     retryTapIfNoChange: false
@@ -41,12 +82,13 @@ name: Guest critical navigation and restart
     text: "Por título"
     retryTapIfNoChange: false
 - assertVisible: "Buscar anime por título"
+- takeScreenshot: 09-catalog
 - tapOn:
     text: "Ajustes"
     retryTapIfNoChange: false
 - assertVisible: "Sin cuenta"
 - assertVisible: "Cupo por día"
-- takeScreenshot: 05-settings
+- takeScreenshot: 10-settings
 - tapOn:
     text: "Calendario"
     retryTapIfNoChange: false
@@ -58,4 +100,8 @@ name: Guest critical navigation and restart
     visible: "Tu semana de anime"
     timeout: 15000
 - assertNotVisible: "Seguir sin cuenta"
-- takeScreenshot: 06-restart
+- tapOn:
+    text: "Pendientes"
+    retryTapIfNoChange: false
+- assertVisible: "0 episodios pendientes"
+- takeScreenshot: 11-restart-persisted
