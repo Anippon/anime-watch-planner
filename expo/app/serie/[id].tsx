@@ -266,8 +266,8 @@ export default function SeriesScreen() {
                 <RatingInput value={mine ?? 0} max={10} half accessibilityLabel={"Nota de " + t.title} onChange={(score) => rate("song", songId, score)} size={22} gap={4} />
               </AuditBox>
               <AuditBox name={`song-links-${i}`} group={`song-${i}`} className="flex-row gap-stack">
-                <ServiceLink stretch accessibilityLabel={`${t.kind} ${t.title}: versión TV${t.tvUrl ? "" : " (buscar)"}`} url={t.tvUrl ?? youtubeSearch(`${s.title} ${t.kind} ${t.title} ${t.artist} TV size`)} label={t.tvUrl ? "TV" : "Buscar TV"} />
-                <ServiceLink stretch accessibilityLabel={`${t.kind} ${t.title}: versión completa${t.fullUrl ? "" : " (buscar)"}`} url={t.fullUrl ?? youtubeSearch(`${t.title} ${t.artist} full`)} label={t.fullUrl ? "Full" : "Buscar Full"} />
+                <ServiceLink stretch forceLabel accessibilityLabel={`${t.kind} ${t.title}: versión TV${t.tvUrl ? "" : " (buscar)"}`} url={t.tvUrl ?? youtubeSearch(`${s.title} ${t.kind} ${t.title} ${t.artist} TV size`)} label={t.tvUrl ? "TV" : "Buscar TV"} />
+                <ServiceLink stretch forceLabel accessibilityLabel={`${t.kind} ${t.title}: versión completa${t.fullUrl ? "" : " (buscar)"}`} url={t.fullUrl ?? youtubeSearch(`${t.title} ${t.artist} full`)} label={t.fullUrl ? "Completa" : "Buscar completa"} />
               </AuditBox>
             </View>
           );
