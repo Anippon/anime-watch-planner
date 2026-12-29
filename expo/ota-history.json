@@ -1,11 +1,12 @@
 [
   {
-    "version": "OTA pendiente de validación",
+    "version": "OTA 2026.12.29.3",
     "date": "29/12/2026",
     "changes": [
-      "Corrección aplicada a la pantalla nativa Android: el botón alternativo One Piece ahora aparece en fichas HIDIVE sin licencia LATAM documentada.",
-      "Se puede ingresar y guardar una URL HTTPS independiente por anime desde la propia ficha.",
-      "El botón oficial de HIDIVE conserva su destino original; el botón alternativo abre solo la URL guardada."
+      "El enlace alternativo One Piece se amplía a títulos de HIDIVE, Crunchyroll, Netflix, Disney+, Amazon/Prime Video y otras plataformas admitidas cuando no hay licencia para Chile documentada; incluye obras marcadas como Solo Japón.",
+      "El destino alternativo HTTPS se configura y guarda por obra, sin reemplazar el botón oficial de su plataforma.",
+      "Se reemplaza el marcador de emojis por un distintivo vectorial Jolly Roger con sombrero amarillo.",
+      "El botón alternativo usa un fondo oscuro integrado con el tema de la aplicación, no un fondo blanco."
     ]
   },
   {
