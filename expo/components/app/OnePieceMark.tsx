@@ -1,4 +1,4 @@
-import Svg, { Circle, Ellipse, Path, Rect } from "react-native-svg";
+import Svg, { Circle, Path, Rect } from "react-native-svg";
 
 /** Compact Straw Hat Jolly Roger mark, drawn as transparent vector artwork. */
 export function OnePieceMark({ size = 34 }: { size?: number }) {
