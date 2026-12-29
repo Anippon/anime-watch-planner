@@ -112,13 +112,13 @@ export default function SeriesScreen() {
   const upcoming=nextConfirmedAiring(live?.schedule);
   const links = streamLinks(s, live);
   const [regionalAltDraft, setRegionalAltDraft] = useState(s.regionalAltUrl ?? s.hidiveAltUrl ?? "");
-  const regionalStreamingPlatforms = /hidive|crunchyroll|netflix|disney\s*\+?|amazon|prime\s*video|solo\s+jap[oó]n|solo\s+japan|jap[oó]n/i;
+  const regionalStreamingPlatforms = /hidive|crunchyroll|netflix|disney\\s*\\+?|amazon|prime\\s*video|hbo\\s*max|max\\b|paramount|universal\\s*plus|solo\\s+jap[oó]n|solo\\s+japan|jap[oó]n/i;
   const regionalAltEligible = regionalStreamingPlatforms.test(s.platform)
-    && !(s.territorialLicenseEvidence ?? []).some((e) =>
-      e.claim === "licensed"
-      && ["LATAM", "SOUTH_AMERICA", "AMERICAS", "GLOBAL", "CHILE"].includes(e.territory ?? "")
-      && (!e.service || new RegExp(e.service.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&"), "i").test(s.platform))
-    );
+    && !(s.territorialLicenseEvidence ?? []).some((e) => {
+      const serviceMatches = !e.service || s.platform.toLowerCase().includes(e.service.toLowerCase()) || e.service.toLowerCase().includes(s.platform.toLowerCase());
+      return serviceMatches && e.claim === "licensed"
+        && ["LATAM", "SOUTH_AMERICA", "AMERICAS", "GLOBAL", "CHILE"].includes(e.territory ?? "");
+    });
   const saveRegionalAlt = () => {
     const url = regionalAltDraft.trim();
     if (!url) { patchSeries(s.id, { regionalAltUrl: null, hidiveAltUrl: null }); return; }
