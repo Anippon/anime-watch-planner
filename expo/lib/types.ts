@@ -72,6 +72,8 @@ export interface Series {
   anilistId: number | null;
   malId: number | null;
   streamUrl: string | null;
+  /** URL alternativa editable para títulos HIDIVE sin licencia LATAM confirmada. */
+  hidiveAltUrl?: string | null;
   /** Licensing evidence only; actual catalog availability is modeled separately. */
   territorialLicenseEvidence?: TerritorialLicenseEvidence[];
   cover: string | null;
