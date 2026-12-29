@@ -98,7 +98,7 @@ jobs:
 
       - name: Run Android feature regression tests
         working-directory: expo
-        run: bun test tests/ratings.test.ts tests/stream-links.test.ts tests/territorial-licenses.test.ts tests/streaming-feedback-regression.test.ts
+        run: bun test tests/ratings.test.ts tests/stream-links.test.ts tests/territorial-licenses.test.ts tests/streaming-feedback-regression.test.ts tests/fruits-basket-season-regression.test.ts
 
       - name: Validate OTA protocol and signatures before publication
         run: node --test ota/ota.test.mjs
