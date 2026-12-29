@@ -36,7 +36,7 @@ module.exports = ({ config }) => {
       ? {
           enabled: true,
           url,
-          checkAutomatically: "ON_LOAD",
+          checkAutomatically: "NEVER",
           fallbackToCacheTimeout: 0,
           codeSigningCertificate: certificatePath,
           codeSigningMetadata: { keyid: "main", alg: "rsa-v1_5-sha256" },
