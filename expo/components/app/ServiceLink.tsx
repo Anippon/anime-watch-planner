@@ -118,8 +118,21 @@ export function ServiceLink({
             />
           </View>
         ) : brand.name ? (
-          <View accessible={false} style={{ width: tileSize, height: tileSize, borderRadius: 8, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-            <Text style={{ color: brand.color, fontWeight: '900', fontSize: 16 }}>{brand.name.slice(0, 1).toUpperCase()}</Text>
+          <View
+            accessible={false}
+            style={{
+              width: tileSize,
+              height: tileSize,
+              borderRadius: 8,
+              backgroundColor: brand.bg,
+              borderWidth: 1,
+              borderColor: `${brand.color}66`,
+              alignItems: "center",
+              justifyContent: "center",
+              flexShrink: 0,
+            }}
+          >
+            <SymbolView {...symbolProps("play.rectangle.on.rectangle", { android: "live_tv" })} size={compact ? 15 : 18} tintColor={brand.color} />
           </View>
         ) : null}
         <Text

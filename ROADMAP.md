@@ -884,3 +884,9 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] Los proveedores desconocidos conservan su nombre y reciben un distintivo de inicial con paleta legible.
 - [C] Se enlaza cada botón con la URL del proveedor correspondiente y se excluyen enlaces genéricos de fuentes informativas.
 - [Pend] Typecheck, pruebas automatizadas, compilación Android y verificación visual/OTA pendientes.
+
+
+## Android — estilo genérico para servicios de streaming poco conocidos
+- [C] Los proveedores sin logotipo registrado mantienen el mismo botón redondeado, degradado oscuro, borde de acento y tipografía de los servicios conocidos.
+- [C] Se reemplazó la inicial sobre una baldosa blanca por un icono neutro de reproducción/televisión dentro de la identidad cromática calculada del proveedor.
+- [Pend] Ejecutar typecheck, pruebas y build Android antes de publicar OTA.
