@@ -3,7 +3,7 @@ import type { TerritorialLicenseEvidence, TerritorialLicenseExclusion, Territory
 export const TERRITORY_SCOPES = ["CHILE", "LATAM", "SOUTH_AMERICA", "AMERICAS", "GLOBAL"] as const;
 const validScopes = new Set<string>(TERRITORY_SCOPES);
 const validClaims = new Set(["licensed", "not_licensed", "unknown"]);
-const LATAM_LICENSE_SERVICES = ["crunchyroll", "hidive", "netflix", "disney+", "prime video", "amazon prime video"] as const;
+const LATAM_LICENSE_SERVICES = ["crunchyroll", "netflix", "disney+", "prime video", "amazon prime video", "hbomax", "max"] as const;
 
 function scope(value: unknown): TerritoryScope | null {
   if (typeof value !== "string") return null;
@@ -108,5 +108,5 @@ export function hasNamedLatamStreamingLicense(
   // HIDIVE is deliberately excluded: its title page can be visible while the title
   // is not licensed for LATAM, so it still needs explicit territorial evidence.
   const platform = (displayedPlatform ?? "").toLowerCase().replace(/[^a-z0-9+]/g, "");
-  return ["crunchyroll", "netflix", "disney+", "primevideo", "amazonprimevideo"].includes(platform);
+  return ["crunchyroll", "netflix", "disney+", "primevideo", "amazonprimevideo", "hbomax", "max"].includes(platform);
 }

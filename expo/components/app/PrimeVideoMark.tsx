@@ -1,12 +1,13 @@
 import Svg, { Path, Text as SvgText } from "react-native-svg";
 
-export function PrimeVideoMark({ width = 44, height = 30 }: { width?: number; height?: number }) {
+/** Compact Prime Video wordmark for the dark brand tile. */
+export function PrimeVideoMark({ width = 54, height = 30 }: { width?: number; height?: number }) {
   return (
-    <Svg width={width} height={height} viewBox="0 0 120 72">
-      <SvgText x="5" y="31" fill="#FFFFFF" fontSize="29" fontWeight="700" letterSpacing="-1.2">prime</SvgText>
-      <SvgText x="8" y="52" fill="#FFFFFF" fontSize="18" fontWeight="600" letterSpacing="0.2">video</SvgText>
-      <Path d="M12 57 C38 72 79 70 105 54" fill="none" stroke="#00A8E1" strokeWidth="4" strokeLinecap="round" />
-      <Path d="M94 51 L106 53 L101 64" fill="none" stroke="#00A8E1" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+    <Svg width={width} height={height} viewBox="0 0 150 72">
+      <SvgText x="8" y="31" fill="#FFFFFF" fontSize="30" fontWeight="700" letterSpacing="-1.1">prime</SvgText>
+      <SvgText x="10" y="53" fill="#FFFFFF" fontSize="19" fontWeight="600">video</SvgText>
+      <Path d="M12 57 C43 73 101 71 137 51" fill="none" stroke="#00A8E1" strokeWidth="4.5" strokeLinecap="round" />
+      <Path d="M125 49 L139 50 L132 63" fill="none" stroke="#00A8E1" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }

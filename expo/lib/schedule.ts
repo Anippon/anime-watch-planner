@@ -270,6 +270,7 @@ const SEARCH: Record<string, (q: string) => string> = {
   "Apple TV+": (q) => `https://tv.apple.com/search?term=${q}`,
   "Universal+": (q) => `https://www.universalplus.com/search?q=${q}`,
   HIDIVE: (q) => `https://www.hidive.com/search?q=${q}`,
+  YouTube: (q) => `https://www.youtube.com/results?search_query=${q}`,
 };
 const SERVICE_BY_KEY: Record<string, string> = {
   crunchyroll: "Crunchyroll",
@@ -287,6 +288,7 @@ const SERVICE_BY_KEY: Record<string, string> = {
   universal: "Universal+",
   universalplus: "Universal+",
   hidive: "HIDIVE",
+  youtube: "YouTube",
 };
 const OFFICIAL_STREAM_HOSTS: Record<string, string[]> = {
   Crunchyroll: ["crunchyroll.com"],
@@ -298,6 +300,7 @@ const OFFICIAL_STREAM_HOSTS: Record<string, string[]> = {
   "Apple TV+": ["tv.apple.com"],
   "Universal+": ["universalplus.com"],
   HIDIVE: ["hidive.com"],
+  YouTube: ["youtube.com", "youtu.be"],
 };
 function canonicalStreamSite(value: string): string | null {
   const key = value.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -348,7 +351,9 @@ export function streamLinkAccessibilityLabel(link: StreamLink, title: string): s
 }
 /** Abre HTTPS manuales sin validarlos como servicio ni como disponibilidad territorial. */
 export function streamLinks(s: Series, live: LiveInfo | undefined): StreamLink[] {
-  const sites = s.platform === "Multi" ? ["Crunchyroll", "Netflix", "Disney+"] : [canonicalStreamSite(s.platform) ?? s.platform];
+  const discovered = (live?.links ?? []).map((link) => canonicalStreamSite(link.site) ?? link.site.trim()).filter(Boolean);
+  const selected = s.platform === "Multi" ? [] : [canonicalStreamSite(s.platform) ?? s.platform];
+  const sites = [...new Set([...selected, ...discovered])];
   const q = encodeURIComponent(s.title.replace(/\s*(Season \d+|Part \d+|S\d+)\b.*$/i, "").trim() || s.title);
   const out: StreamLink[] = [];
   sites.forEach((requestedSite, i) => {

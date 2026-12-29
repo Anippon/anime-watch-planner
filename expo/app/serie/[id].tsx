@@ -176,7 +176,7 @@ export default function SeriesScreen() {
       {regionalAltEligible ? (
         <View className="gap-item rounded-xl border border-amber-500/40 p-3">
           <Text className="font-bold">Enlace alternativo de streaming</Text>
-          <Text className="text-[12px] text-muted-foreground">Para títulos sin licencia LATAM documentada en Crunchyroll, HIDIVE, Netflix, Disney+ o Prime Video. Guarda aquí una dirección HTTPS independiente.</Text>
+          <Text className="text-[12px] text-muted-foreground">Para títulos que no están disponibles en Crunchyroll, Netflix, Prime Video, Disney+ o HBO Max en LATAM. Aunque exista en otro servicio, conserva este enlace alternativo editable.</Text>
           <TextInput
             value={regionalAltDraft}
             onChangeText={setRegionalAltDraft}
@@ -190,7 +190,7 @@ export default function SeriesScreen() {
           <Button onPress={saveRegionalAlt}>Guardar enlace alternativo</Button>
           {(s.regionalAltUrl ?? s.hidiveAltUrl) ? (
             <ServiceLink
-              service="One Piece"
+              service="Alternativa"
               url={(s.regionalAltUrl ?? s.hidiveAltUrl)!}
               label="Abrir alternativa"
               accessibilityLabel={`Abrir enlace alternativo configurado para ${s.title}`}
