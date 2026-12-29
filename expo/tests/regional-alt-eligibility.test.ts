@@ -23,6 +23,12 @@ test("does not infer a license from unrelated services, unsupported territories 
   expect(hasNamedLatamStreamingLicense(normalizeTerritorialLicenses([{service:"Netflix",territory:"LATAM",claim:"licensed"}]))).toBe(false);
   expect(hasNamedLatamStreamingLicense(evidence("Bilibili"))).toBe(false);
 });
+test("the platform field suppresses duplicate alternatives for officially assigned services, but not HIDIVE", () => {
+  expect(hasNamedLatamStreamingLicense([], "Crunchyroll")).toBe(true);
+  expect(hasNamedLatamStreamingLicense([], "Prime Video")).toBe(true);
+  expect(hasNamedLatamStreamingLicense([], "HIDIVE")).toBe(false);
+  expect(hasNamedLatamStreamingLicense([], "Otra")).toBe(false);
+});
 test("a source excluding Chile does not hide the alternative", () => {
   expect(hasNamedLatamStreamingLicense(evidence("Crunchyroll", "GLOBAL", [{kind:"country",value:"CL"}]))).toBe(false);
 });
