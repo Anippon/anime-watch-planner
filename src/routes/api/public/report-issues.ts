@@ -29,7 +29,7 @@ export const Route = createFileRoute("/api/public/report-issues")({
         handler: async ({ input }) => {
           // El token vive solo en el servidor; la app nunca lo recibe.
           const token = process.env["GITHUB_ISSUES_TOKEN"];
-          const repo = process.env["GITHUB_ISSUES_REPO"] ?? "Anippon/anime-watch-planner";
+          const repo = process.env["GITHUB_ISSUES_REPO"]?.trim() ?? "";
           if (!token || !/^[\w.-]+\/[\w.-]+$/.test(repo)) return { configured: false, created: 0, updated: 0, url: null };
           const gh = async (path: string, init?: RequestInit) => {
             const res = await fetch(`https://api.github.com/repos/${repo}${path}`, {
@@ -44,7 +44,7 @@ export const Route = createFileRoute("/api/public/report-issues")({
           };
           if (input.feedback) {
             const metadata = await gh("") as { private?: boolean };
-            if (repo.toLowerCase() !== "anippon/anime-watch-planner" || metadata.private !== true) {
+            if (metadata.private !== true) {
               throw apiError(403, "Los reportes manuales y sus capturas requieren el repositorio privado autorizado");
             }
             const attachments: string[] = [];
@@ -77,7 +77,6 @@ export const Route = createFileRoute("/api/public/report-issues")({
           // Los títulos de la biblioteca solo pueden llegar al repositorio privado autorizado.
           const detailed = input.issues.some(i=>i.cases?.length);
           if(detailed){
-            if(repo.toLowerCase()!=="anippon/anime-watch-planner")throw apiError(403,"Repositorio de diagnóstico no autorizado");
             const metadata=await gh("") as {private?:boolean};
             if(metadata.private!==true)throw apiError(403,"El repositorio de diagnóstico debe ser privado");
           }
