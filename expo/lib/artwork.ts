@@ -2,6 +2,7 @@
 import type { Series, LiveInfo, MalInfo } from "./types";
 import { displayTracks } from "./credits";
 import { savedTracks } from "./sources";
+import { addDays, weekday } from "./schedule";
 
 export const fruits = [
   {name:"T1", episodes:25, anilistId:105334, malId:38680},
@@ -11,6 +12,23 @@ export const fruits = [
 
 export function seasons(s: Series) {
   return s.id === "fruits-basket" ? fruits : s.parts;
+}
+
+/** Inicio estimado de cada parte al verla en secuencia, respetando los días asignados. */
+export function seasonStartDate(s: Series, index: number): string | null {
+  if (!s.premiere) return null;
+  const days = s.days.length ? s.days : [0, 1, 2, 3, 4];
+  let date = s.premiere;
+  for (let part = 0; part < index; part++) {
+    let remaining = seasons(s)[part]?.episodes ?? 0;
+    while (remaining > 0) {
+      if (days.includes(weekday(date))) remaining--;
+      if (remaining > 0) date = addDays(date, 1);
+    }
+    date = addDays(date, 1);
+    while (!days.includes(weekday(date))) date = addDays(date, 1);
+  }
+  return date;
 }
 
 export function seasonFor(s: Series, ep: number) {
