@@ -54,7 +54,7 @@ export function ServiceLink({
       }}
     >
       {pirate ? (
-        <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center" style={{ width: tileSize, height: tileSize, borderRadius: 8, backgroundColor: "#111827", fontSize: compact ? 18 : 21 }}>🏴‍☠️</span>
+        <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center" style={{ width: tileSize, height: tileSize, borderRadius: 8, backgroundColor: "#111827", fontSize: compact ? 18 : 21 }}>💀👒</span>
       ) : logo && appearance ? (
         <span
           aria-hidden="true"
