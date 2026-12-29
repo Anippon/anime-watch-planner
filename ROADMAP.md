@@ -1,5 +1,13 @@
 # Roadmap permanente — Anime Watch Planner
 
+## Corrección Fruits Basket y aviso OTA — 2026-12-29
+- [Código] La ficha calcula el inicio secuencial de T1, T2 y Final según 25/25/13 episodios de lunes a viernes: 04/01, 08/02 y 15/03 de 2027.
+- [Código] La película *Fruits Basket -prelude-* queda programada para el viernes 02/04/2027, después de completar la serie.
+- [Código] La sección de canciones filtra los temas locales por temporada y conserva los temas recuperados para la adaptación seleccionada.
+- [Aviso] Se incorpora el resumen de estos cambios al diálogo de actualización OTA dentro de la app, incluyendo el peso total que calcula el publicador.
+- [Pendiente] Validar typecheck/regresión, publicación firmada para el runtime Android instalado y verificación del manifiesto servido antes de declarar la OTA disponible.
+
+
 ## Actualización pendiente — enlace manual en streaming
 - [Código] En `DetailSheet`, el enlace HTTPS que ya puede guardar el usuario se presenta con un botón secundario editable con calavera y sombrero de paja estilo One Piece cuando la plataforma sea HIDIVE o esté marcada como sin licencia. El enlace sigue siendo editable desde Editar; no se preconfiguran URLs.
 - [Pendiente] Ejecutar validación web selectiva y publicar/confirmar la OTA desde el flujo correspondiente; no declarar OTA activa hasta verificarla.
