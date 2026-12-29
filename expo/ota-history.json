@@ -1,12 +1,11 @@
 [
   {
-    "version": "OTA 2026.12.29.1",
+    "version": "OTA pendiente de validación",
     "date": "29/12/2026",
     "changes": [
-      "Cada ficha HIDIVE sin licencia LATAM documentada muestra el botón alternativo con insignia estilo One Piece.",
-      "Si aún no hay destino configurado, el botón permite abrir directamente la edición de la ficha para guardar una URL HTTPS propia.",
-      "Una vez guardada, la alternativa abre exclusivamente esa URL; nunca redirige a HIDIVE ni a una búsqueda.",
-      "El botón oficial de HIDIVE permanece independiente y sin cambios."
+      "Corrección aplicada a la pantalla nativa Android: el botón alternativo One Piece ahora aparece en fichas HIDIVE sin licencia LATAM documentada.",
+      "Se puede ingresar y guardar una URL HTTPS independiente por anime desde la propia ficha.",
+      "El botón oficial de HIDIVE conserva su destino original; el botón alternativo abre solo la URL guardada."
     ]
   },
   {
