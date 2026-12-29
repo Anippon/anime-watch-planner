@@ -11,6 +11,7 @@ const CHECK_INTERVAL_MS = 15 * 60 * 1000;
  * otherwise checks, downloads and applies a compatible signed OTA.
  */
 export function AutomaticOtaUpdates() {
+  const { isUpdatePending } = Updates.useUpdates();
   useEffect(() => {
     if (Platform.OS !== "android" || !Updates.isEnabled) return;
 
@@ -24,7 +25,7 @@ export function AutomaticOtaUpdates() {
         // ON_LOAD may already have downloaded the bundle before JS starts.
         // In that case checkForUpdateAsync can report no new update, while
         // isUpdatePending tells us the downloaded bundle still needs reload.
-        if (Updates.isUpdatePending) {
+        if (isUpdatePending) {
           await Updates.reloadAsync();
           return;
         }
@@ -35,7 +36,7 @@ export function AutomaticOtaUpdates() {
         const result = await Updates.checkForUpdateAsync();
         if (!mounted) return;
 
-        if (Updates.isUpdatePending) {
+        if (isUpdatePending) {
           await Updates.reloadAsync();
           return;
         }
@@ -44,7 +45,7 @@ export function AutomaticOtaUpdates() {
         const downloaded = await Updates.fetchUpdateAsync();
         if (!mounted) return;
 
-        if (downloaded.isNew || Updates.isUpdatePending) {
+        if (downloaded.isNew || isUpdatePending) {
           await Updates.reloadAsync();
         }
       } catch (error) {
@@ -71,7 +72,7 @@ export function AutomaticOtaUpdates() {
       clearTimeout(startup);
       subscription.remove();
     };
-  }, []);
+  }, [isUpdatePending]);
 
   return null;
 }
