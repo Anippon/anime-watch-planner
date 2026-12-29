@@ -54,7 +54,7 @@ export const Route = createFileRoute("/api/public/report-issues")({
               await gh(`/contents/${path}`, { method: "PUT", body: JSON.stringify({ message: "Add private Android feedback screenshot", content: image.base64, branch: "main" }) });
               attachments.push(`![Captura ${index + 1}](https://github.com/${repo}/blob/main/${path}?raw=1)`);
             }
-            const cleanDescription = input.feedback.description.replace(/[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]/g, "").replace(/</g, "&lt;").replace(/>/g, "&gt;").trim();
+            const cleanDescription = input.feedback.description.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "").replace(/</g, "&lt;").replace(/>/g, "&gt;").trim();
             const body = [
               "## Reporte enviado desde Anime Watch Planner para Android", "",
               "### Descripción del usuario", cleanDescription, "",
@@ -65,9 +65,9 @@ export const Route = createFileRoute("/api/public/report-issues")({
               `- Runtime OTA: ${plain(input.feedback.runtimeVersion ?? "No disponible")}`,
               `- Update ID: ${plain(input.feedback.updateId ?? "No disponible")}`,
               `- Dispositivo: ${plain(input.feedback.device ?? "Android")}`, "",
-              "### Capturas", attachments.length ? attachments.join("\\n\\n") : "El usuario no adjuntó capturas.", "",
+              "### Capturas", attachments.length ? attachments.join("\n\n") : "El usuario no adjuntó capturas.", "",
               "_Informe manual. No incluye correo, credenciales, cookies, tokens ni identificadores de cuenta._",
-            ].join("\\n");
+            ].join("\n");
             const made = await gh("/issues", { method: "POST", body: JSON.stringify({
               title: `[feedback] ${plain(input.feedback.title).slice(0, 100) || "Reporte Android"}`,
               body, labels: [LABEL],
