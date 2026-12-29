@@ -2,45 +2,68 @@ import { useEffect } from "react";
 import { AppState, Platform } from "react-native";
 import * as Updates from "expo-updates";
 
-// A single in-flight check prevents duplicate requests when Android resumes the app.
 let checking = false;
 let lastCheckAt = 0;
 const CHECK_INTERVAL_MS = 15 * 60 * 1000;
 
 /**
- * Silently checks for compatible signed OTA updates on startup and whenever
- * Android brings the app back to the foreground. Downloads and applies them
- * automatically; no notification or manual action is required.
+ * Applies any update already downloaded by expo-updates at native ON_LOAD,
+ * otherwise checks, downloads and applies a compatible signed OTA.
  */
 export function AutomaticOtaUpdates() {
   useEffect(() => {
     if (Platform.OS !== "android" || !Updates.isEnabled) return;
 
     let mounted = true;
-    const checkAndApply = async () => {
-      if (!mounted || checking || Date.now() - lastCheckAt < CHECK_INTERVAL_MS) return;
+    let appWasBackgrounded = false;
+
+    const applyPending = async () => {
+      if (!mounted || checking) return;
       checking = true;
-      lastCheckAt = Date.now();
       try {
+        // ON_LOAD may already have downloaded the bundle before JS starts.
+        // In that case checkForUpdateAsync can report no new update, while
+        // isUpdatePending tells us the downloaded bundle still needs reload.
+        if (Updates.isUpdatePending) {
+          await Updates.reloadAsync();
+          return;
+        }
+
+        if (Date.now() - lastCheckAt < CHECK_INTERVAL_MS) return;
+        lastCheckAt = Date.now();
+
         const result = await Updates.checkForUpdateAsync();
-        if (!mounted || !result.isAvailable) return;
+        if (!mounted) return;
+
+        if (Updates.isUpdatePending) {
+          await Updates.reloadAsync();
+          return;
+        }
+        if (!result.isAvailable) return;
 
         const downloaded = await Updates.fetchUpdateAsync();
-        if (!mounted || !downloaded.isNew) return;
+        if (!mounted) return;
 
-        // The bundle has been downloaded and signature-verified by expo-updates.
-        await Updates.reloadAsync();
-      } catch {
-        // Keep the current embedded/cached bundle when offline or when a check fails.
+        if (downloaded.isNew || Updates.isUpdatePending) {
+          await Updates.reloadAsync();
+        }
+      } catch (error) {
+        // Do not interrupt startup/offline use; a later foreground event retries.
+        console.warn("[AutomaticOtaUpdates] Check/apply failed:", error);
       } finally {
         checking = false;
       }
     };
 
-    // Let expo-updates finish its native ON_LOAD check first.
-    const startup = setTimeout(() => void checkAndApply(), 10_000);
+    // Allow the native ON_LOAD check/download to finish before inspecting pending state.
+    const startup = setTimeout(() => void applyPending(), 12_000);
     const subscription = AppState.addEventListener("change", state => {
-      if (state === "active") void checkAndApply();
+      if (state === "background" || state === "inactive") {
+        appWasBackgrounded = true;
+      } else if (state === "active" && appWasBackgrounded) {
+        appWasBackgrounded = false;
+        void applyPending();
+      }
     });
 
     return () => {
