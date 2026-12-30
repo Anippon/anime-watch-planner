@@ -968,3 +968,11 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] Añade al mismo informe la revisión profunda local existente: integridad SQLite, catálogo descargado, cabeceras de portadas y duplicados. Se puede cancelar; no descarga ni modifica el calendario.
 - [P][R] Regresiones de Android, typecheck Expo y protocolo de firma pasaron; OTA verificada en Actions 52663425714 (manifiesto firmado 86673f0f-1106-4d98-b98b-65254cd01b31, runtime Android 79478580694d44f678d795293957430bd2b366f3, 49 recursos, 8.757.748 bytes). Notas actualizadas a OTA 2026.12.30.2.
 - [Pend] El dispositivo confirma sus resultados al abrir Ajustes → «Comprobar este teléfono» tras recibir la OTA. No usar Android 15 ni emuladores.
+
+
+### 2026-12-30 — HIDIVE: descarte territorial y marca oficial
+- [C] Los estrenos con HIDIVE y sin proveedor oficial LATAM identificado se guardan en «Descartadas»; el alta desde temporada y desde catálogo ya no los pasa a banca o calendario.
+- [C] Al actualizar datos de una obra ya registrada, se corrige el estado si solo se confirma HIDIVE. El selector de reemplazo excluye esas obras.
+- [C] El botón utiliza el recurso oficial de HIDIVE en presentación horizontal.
+- [P] Código publicado y manifiesto firmado verificado por Actions `52670015340` (commit `1cf9b2dedd0ddb8103ce2f7820a264a60adb67da`, manifiesto `c63bac8b-2585-47b0-a784-fc708f45b7bd`, runtime Android `79478580694d44f678d795293957430bd2b366f3`, 49 recursos, 8.792.636 bytes). Regresiones, protocolo OTA y typecheck pasaron.
+- [C] Historial de OTA actualizado a `2026.12.30.5` para mostrar el cambio; su publicación final corre con este commit.
