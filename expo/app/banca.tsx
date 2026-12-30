@@ -47,9 +47,10 @@ export default function Bank(){
         const mal=malId!=null?ctx.mal[malId]:undefined;
         const personal=readRating(state,"series",s.id);
         const sites=[...(live?.links.map(link=>link.site)??[]),s.platform].filter((site):site is string=>!!site);
-        const seasonName=live?.season??s.season;
-        const seasonLabel=seasonName?({WINTER:"Invierno",SPRING:"Primavera",SUMMER:"Verano",FALL:"Otoño"} as Record<string,string>)[seasonName.toUpperCase()]??seasonName:"";
-        const detail=[live?.format??s.kind,live?.year??s.year??s.premiere?.slice(0,4),seasonLabel].filter(Boolean).join(" · ");
+        const startDate=live?.startDate??s.premiere;
+        const month=Number(startDate?.slice(5,7)??0);
+        const seasonLabel=month?(month<=3?"Invierno":month<=6?"Primavera":month<=9?"Verano":"Otoño"):"";
+        const detail=[live?.format??s.kind,startDate?.slice(0,4),seasonLabel].filter(Boolean).join(" · ");
         return <Pressable className="flex-row gap-item bg-card rounded-card p-item" onPress={()=>router.push({pathname:"/serie/[id]",params:{id:s.id}})}>
           <WorkArtworkCover ids={ids} candidates={images} fallbackUrl={hasExactRootArtwork(s,index)?s.cover:null} title={s.title} className="w-[62px] h-[92px]"/>
           <View className="flex-1 justify-center gap-inline">
