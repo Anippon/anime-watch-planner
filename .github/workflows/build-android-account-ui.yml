@@ -5,6 +5,26 @@ name: APK Android con OTA
 run-name: APK Android OTA (${{ github.sha }})
 on:
   workflow_dispatch:
+    inputs:
+      version_name:
+        description: "Versión Android para este respaldo nativo"
+        required: true
+        default: "1.0.3"
+        type: string
+      version_code:
+        description: "Código Android mayor que el APK instalado"
+        required: true
+        default: "4"
+        type: string
+      publish_release:
+        description: "Publicar el APK firmado en GitHub Releases para descargarlo desde la app"
+        required: true
+        default: false
+        type: boolean
+      release_notes:
+        description: "Cambios nativos de este respaldo"
+        required: false
+        type: string
 permissions:
   contents: read
 concurrency:
@@ -16,7 +36,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 70
     permissions:
-      contents: read
+      contents: write
     steps:
       - name: Checkout Expo, agent tests, and verified build script
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -35,6 +55,8 @@ jobs:
             /src/routes/api/public/report-issues.ts
             /scripts/android-debug-apk-verification.sh
             /scripts/build-android-debug-local-only.sh
+            /scripts/apk-update-key.mjs
+            /scripts/sign-apk-update-manifest.mjs
             /scripts/ota-certificate.mjs
             /scripts/VerifyOtaCertificate.java
             /scripts/verify-pr24-arm64-apk-abis.sh
@@ -57,6 +79,11 @@ jobs:
 
       - name: Test local-only ARM64 APK checks
         run: bash scripts/test-pr24-arm64-apk-abis.sh
+
+      - name: Configure APK release manifest verification key
+        env:
+          AWP_OTA_PRIVATE_KEY: ${{ secrets.AWP_OTA_PRIVATE_KEY }}
+        run: node scripts/apk-update-key.mjs --github-env
 
       - name: Configure Bun
         uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -81,6 +108,8 @@ jobs:
           AWP_OTA_URL: ${{ vars.AWP_OTA_URL }}
           AWP_REQUIRE_LOVABLE_CONFIG: "1"
           AWP_PREFLIGHT_TYPES: "1"
+          AWP_VERSION_NAME: ${{ inputs.version_name }}
+          AWP_VERSION_CODE: ${{ inputs.version_code }}
           EXPO_NO_DOTENV: "1"
           EXPO_PUBLIC_LOVABLE_API_URL: ${{ vars.EXPO_PUBLIC_LOVABLE_API_URL }}
           EXPO_PUBLIC_LOVABLE_AUTH_ISSUER: ${{ vars.EXPO_PUBLIC_LOVABLE_AUTH_ISSUER }}
@@ -148,3 +177,30 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+
+      - name: Publish fallback APK and signed manifest to GitHub Releases
+        if: inputs.publish_release
+        env:
+          AWP_OTA_PRIVATE_KEY: ${{ secrets.AWP_OTA_PRIVATE_KEY }}
+          RELEASE_VERSION_NAME: ${{ inputs.version_name }}
+          RELEASE_VERSION_CODE: ${{ inputs.version_code }}
+          RELEASE_NOTES: ${{ inputs.release_notes }}
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "${{ steps.apk-size.outputs.upload }}" == "true" ]] || { echo "::error::APK exceeds the verified size limit; refusing release."; exit 1; }
+          apk="$(find dist-apk -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          [[ -n "$apk" && -s "$apk" ]] || { echo "::error::Verified APK missing."; exit 1; }
+          tag="android-v$RELEASE_VERSION_NAME-b$RELEASE_VERSION_CODE"
+          node scripts/sign-apk-update-manifest.mjs "$apk" dist-apk/awp-update.json "$RELEASE_VERSION_NAME" "$RELEASE_VERSION_CODE" "$tag"
+          notes="$RUNNER_TEMP/awp-release-notes.md"
+          if [[ -n "$RELEASE_NOTES" ]]; then
+            printf '%s\n' "$RELEASE_NOTES" > "$notes"
+          else
+            printf 'Native Android fallback build %s (build %s).\n' "$RELEASE_VERSION_NAME" "$RELEASE_VERSION_CODE" > "$notes"
+          fi
+          gh release create "$tag" "$apk" dist-apk/awp-update.json \
+            --title "Mi anime $RELEASE_VERSION_NAME (build $RELEASE_VERSION_CODE)" \
+            --notes-file "$notes" --latest
+          echo "Published signed APK fallback release $tag." >> "$GITHUB_STEP_SUMMARY"
