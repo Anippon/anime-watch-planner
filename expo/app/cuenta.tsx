@@ -1,5 +1,7 @@
 import * as WebBrowser from "expo-web-browser";
 import Constants from "expo-constants";
+import * as Updates from "expo-updates";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { SymbolView } from "expo-symbols";
 import { useEffect, useRef, useState } from "react";
 import { symbolProps } from "@/lib/symbols";
@@ -23,6 +25,8 @@ import { providerHealth, loadProviderHealth } from "@/lib/public-api";
 import { useRouter } from "expo-router";
 import { diagnose, deepDiagnose, detailedIssueReport, issueStates, lastAutoDiagnosis, recordIssues, repairIssues, type AutoDiagnosis, type DiagnosticIssue, type IssueState } from "@/lib/diagnostics";
 import { parseBackup, serializeBackup } from "@/lib/backup";
+import { LAST_KEY_POINTER } from "@/lib/background-sync";
+import { previousSessionStatus, probeServiceEndpoints } from "@/lib/phone-diagnostics";
 import { AgentPanel } from "@/components/app/AgentPanel";
 import { TranslationPanel } from "@/components/app/TranslationPanel";
 import { UpdatePanel } from "@/components/app/UpdatePanel";
@@ -52,6 +56,8 @@ export default function AccountScreen() {
   useEffect(()=>{void networkReady().then(()=>setWifi(getWifiOnly()));void backgroundTaskStatus().then(setTaskStatus);void lastAutoDiagnosis().then(setAuto);},[]);
   const [diagnostic, setDiagnostic] = useState<DiagnosticIssue[]>([]);
   const [phoneChecks,setPhoneChecks]=useState<PhoneCheckResult[]>([]);
+  const [serviceProbe,setServiceProbe]=useState<PhoneCheckResult[]>([]);
+  const [probingServices,setProbingServices]=useState(false);
   const [selected,setSelected]=useState<string[]>([]);
   const [checking,setChecking]=useState(false);
   const [checkLabel,setCheckLabel]=useState("");
@@ -76,6 +82,17 @@ export default function AccountScreen() {
     try{const found=await deepDiagnose(state,ctx,setCheckLabel,()=>cancelCheck.current,runtime);setDiagnostic(found);void recordIssues(found,today);}
     catch{setOutcome("No se pudo completar el análisis profundo.");}
     finally{setChecking(false);}
+  };
+  const checkServices=async()=>{
+    if(probingServices)return;
+    setProbingServices(true);setServiceProbe([]);
+    try{
+      const result=await probeServiceEndpoints();
+      const rows=result.map(item=>({id:item.id,title:item.title,status:item.status,detail:item.detail}));
+      setServiceProbe(rows);
+      setPhoneChecks(old=>[...old.filter(item=>!item.id.startsWith("service-")),...rows]);
+    }catch{setServiceProbe([{id:"probe",title:"Conectividad de servicios",status:"Sin dato",detail:"No se pudo completar la prueba manual."}]);}
+    finally{setProbingServices(false);}
   };
   const checkPhone=async()=>{
     if(checking||!state)return;
@@ -121,6 +138,37 @@ export default function AccountScreen() {
     else if(!system.available||!system.registered)add("background","Trabajo en segundo plano","Revisar",`Disponibilidad Android: ${system.status??"sin dato"} · tarea registrada: ${system.registered?"sí":"no"}.`);
     else if(taskStatus)add("background","Trabajo en segundo plano",taskStatus.ok?"Correcto":"Revisar",`Android disponible · tarea registrada · última ejecución: ${new Date(taskStatus.at).toLocaleString("es-CL")} · ${taskStatus.message}`);
     else add("background","Trabajo en segundo plano","Sin dato",`Android disponible · tarea registrada · todavía no hay ejecución guardada. No se fuerza una ejecución.`);
+    try{
+      const instant=new Date();
+      const localDate=`${instant.getFullYear()}-${String(instant.getMonth()+1).padStart(2,"0")}-${String(instant.getDate()).padStart(2,"0")}`;
+      const zone=Intl.DateTimeFormat().resolvedOptions().timeZone||"zona no informada";
+      const offset=-instant.getTimezoneOffset();
+      const offsetLabel=`UTC${offset>=0?"+":""}${(offset/60).toString().padStart(2,"0")}:${String(Math.abs(offset)%60).padStart(2,"0")}`;
+      const dateOk=localDate===today;
+      add("device-clock","Fecha, hora y zona del teléfono",dateOk?"Correcto":"Revisar",`Teléfono: ${localDate} · ${instant.toLocaleTimeString("es-CL")} · ${zone} (${offsetLabel}) · fecha usada por la app: ${today}${dateOk?"":" · las fechas pueden quedar desplazadas si el reloj/zona están mal"}.`);
+    }catch(error){add("device-clock","Fecha y zona del teléfono","Sin dato",error instanceof Error?error.message:"No se pudo leer el reloj local.");}
+    try{
+      const version=Constants.expoConfig?.version??"sin dato";
+      const build=Constants.nativeBuildVersion??"sin dato";
+      const runtime=Updates.runtimeVersion??Constants.expoConfig?.runtimeVersion??"sin dato";
+      add("app-runtime","Versión, runtime y OTA","Correcto",`App ${version} · compilación nativa ${build} · runtime ${String(runtime)} · ${!Updates.isEnabled?"OTA no habilitada":Updates.isEmbeddedLaunch?"código incluido en APK":"código OTA aplicado"}${Updates.updateId?` · actualización ${Updates.updateId.slice(0,8)}`:""}.`);
+    }catch(error){add("app-runtime","Versión y runtime","Sin dato",error instanceof Error?error.message:"No se pudo leer la versión activa.");}
+    try{
+      const key=await AsyncStorage.getItem(LAST_KEY_POINTER);
+      const raw=key?await AsyncStorage.getItem(key):null;
+      if(!raw)add("backup-durable","Calendario guardado en el teléfono","Sin dato","No se encontró una copia persistente enlazada. El estado que ves en pantalla no se modificó.");
+      else{
+        const parsed=JSON.parse(raw) as {local?:typeof snapshot;series?:typeof snapshot.series;films?:typeof snapshot.films};
+        const saved=("local" in parsed&&parsed.local?parsed.local:parsed) as typeof snapshot;
+        const valid=Array.isArray(saved.series)&&Array.isArray(saved.films)&&saved.series.length===snapshot.series.length&&saved.films.length===snapshot.films.length&&saved.series.every((item,index)=>item.id===snapshot.series[index]?.id)&&saved.films.every((item,index)=>item.id===snapshot.films[index]?.id);
+        add("backup-durable","Calendario guardado en el teléfono",valid?"Correcto":"Revisar",valid?`SQLite independiente no aplica: se leyó el respaldo local de la app y coincide en ${saved.series.length} series y ${saved.films.length} películas. No se escribió ni restauró nada.`:"La copia persistente no coincide con la lista actual o tiene una estructura incompleta; no se reparó ni sobrescribió.");
+      }
+    }catch(error){add("backup-durable","Calendario guardado en el teléfono","Revisar",error instanceof Error?error.message:"No se pudo leer la copia persistente.");}
+    try{
+      const previous=await previousSessionStatus();
+      add("session-restart","Cierre o reinicio anterior",previous.status,previous.detail);
+    }catch(error){add("session-restart","Cierre o reinicio anterior","Sin dato",error instanceof Error?error.message:"No hay registro local de la sesión anterior.");}
+    add("battery-optimization","Restricción de batería Android","No disponible","La instalación OTA no expone el estado de optimización de batería. Consultarlo de forma fiable requiere un puente nativo en una APK; no se alteró ningún ajuste del teléfono.");
     const syncProblem=offline||pending||syncError;
     add("sync","Estado de sincronización",syncProblem?"Revisar":"Correcto",offline?"Modo sin conexión activo; los cambios quedan en el teléfono.":pending?"Hay cambios esperando sincronización.":syncError?"La última sincronización informó un problema.":"La app no informa cambios pendientes; no se forzó una petición al servidor.");
     try{
@@ -338,6 +386,9 @@ export default function AccountScreen() {
         <Text className="text-[13px] text-muted-foreground">{auto?`Último automático: ${new Date(auto.at).toLocaleString("es-CL")} · ${auto.errors} errores, ${auto.warnings} avisos, ${auto.persistent} persistentes${auto.reportedAt?` · reportado a GitHub el ${new Date(auto.reportedAt).toLocaleDateString("es-CL")}`:""}`:"Aún no se ha ejecutado el diagnóstico automático."}</Text>
         {Platform.OS==="android"?<Button variant="tinted" disabled={!state||checking} onPress={()=>void checkPhone()}>{checking?checkLabel:"Comprobar este teléfono"}</Button>:null}
         {phoneChecks.length?<Button variant="tinted" disabled={checking} onPress={()=>void saveDiagnosticFile()}>Guardar informe local para compartir</Button>:null}
+        {Platform.OS==="android"?<Button variant="ghost" disabled={probingServices||checking} onPress={()=>void checkServices()}>{probingServices?"Probando servicios…":"Probar conexión a servicios (manual)"}</Button>:null}
+        {serviceProbe.map(item=><View key={item.id} className="rounded-control bg-secondary p-item"><Text className="font-semibold">{item.status} · {item.title}</Text><Text className="text-[13px] text-muted-foreground">{item.detail}</Text></View>)}
+        {Platform.OS==="android"?<Text className="text-[12px] text-muted-foreground">La prueba manual consulta dos respuestas públicas pequeñas, sin enviar cuenta, calendario ni notas.</Text>:null}
         {phoneChecks.length?<Text className="text-[13px] text-muted-foreground">El archivo se guarda en una carpeta que elijas. Puedes adjuntarlo aquí para revisar los títulos y las incidencias; no incluye datos de cuenta ni modifica el calendario.</Text>:null}
         {phoneChecks.map(item=><View key={item.id} className="rounded-control bg-secondary p-item">
           <Text className="font-semibold">{item.status} · {item.title}</Text>

@@ -1,5 +1,15 @@
 [
   {
+    "version": "OTA 2026.12.30.15",
+    "date": "30/12/2026",
+    "changes": [
+      "El diagnóstico local muestra fecha, hora, zona horaria, runtime, compilación y código OTA activos.",
+      "Compara los IDs del calendario guardado en el teléfono con los que están cargados, y detecta si una sesión anterior terminó mientras la app estaba en primer plano.",
+      "Se añade una prueba manual de conexión a AniList y Jikan que no envía cuenta, calendario ni notas.",
+      "Android informa explícitamente que el estado de optimización de batería no está disponible en esta OTA y requiere un puente nativo."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.14",
     "date": "30/12/2026",
     "changes": [

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Alert, AppState, Platform } from "react-native";
 import * as Updates from "expo-updates";
+import { markExpectedAppRestart } from "../../lib/phone-diagnostics";
 
 let checking = false;
 let lastCheckAt = 0;
@@ -57,6 +58,7 @@ export function AutomaticOtaUpdates() {
 
         const fetched = await Updates.fetchUpdateAsync();
         if (!mounted || !fetched.isNew) return;
+        await markExpectedAppRestart();
         await Updates.reloadAsync();
       } catch (error) {
         console.warn("[AutomaticOtaUpdates] Check/download failed:", error);

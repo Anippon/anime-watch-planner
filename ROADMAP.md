@@ -1,3 +1,11 @@
+## Diagnóstico ampliado de compatibilidad del teléfono — 2026-12-30
+- [Código] La comprobación profunda informa fecha/hora local, zona horaria y fecha usada por el calendario; muestra versión, compilación, runtime y si corre código embebido u OTA.
+- [Persistencia] Lee el estado guardado del calendario y contrasta conteos e IDs de series/películas con la sesión visible. No restaura ni escribe contenido.
+- [Sesión] Un marcador local distingue retorno normal desde segundo plano, reinicio esperado de OTA y cierre ocurrido mientras estaba activa. Es una señal, no un registro nativo de causas o stack traces.
+- [Conectividad] Se agregó una acción manual para probar respuestas públicas mínimas de AniList y Jikan. No corre sola ni envía identidad, cuenta, calendario o notas.
+- [Límite OTA] El sistema no expone a este runtime el estado de optimización de batería. Se informa como no disponible hasta que haya una APK con puente nativo.
+- [Publicación] OTA 2026.12.30.15; validar CI, runtime y firma del manifiesto.
+
 # Roadmap permanente — Anime Watch Planner
 
 ## Reparación de metadatos detectados en teléfono — 2026-12-30

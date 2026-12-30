@@ -25,6 +25,7 @@ import { StoreProvider } from "../lib/app-store";
 import { AnimeNotificationBridge } from "../components/app/AnimeNotificationBridge";
 import { DiagnosticsBridge } from "../components/app/DiagnosticsBridge";
 import { AutomaticOtaUpdates } from "../components/app/AutomaticOtaUpdates";
+import { startPhoneSessionTracking } from "../lib/phone-diagnostics";
 
 // Only Quick view has a document; the phone's type check has no DOM types.
 declare const document: {
@@ -63,6 +64,8 @@ export const unstable_settings = {
 export default function RootLayout() {
   const scheme = useAppColorScheme();
   const entranceReady = useEntranceReady();
+
+  useEffect(() => { void startPhoneSessionTracking(); }, []);
 
   useLayoutEffect(() => {
     // Native applies app.json's userInterfaceStyle itself; on web nothing reads it, so seed NativeWind's store.

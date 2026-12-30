@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import * as Updates from "expo-updates";
+import { markExpectedAppRestart } from "../../lib/phone-diagnostics";
 import { Alert, View } from "react-native";
 import history from "../../ota-history.json";
 import futureRoadmap from "../../future-roadmap.json";
@@ -71,7 +72,7 @@ export function UpdatePanel({ backup }: { backup: () => Promise<void> }) {
         "La actualización se descargó y verificó. Reinicia ahora para aplicarla.",
         [
           { text: "Después", style: "cancel", onPress: () => setOtaStatus("Actualización descargada; se aplicará al reiniciar la app.") },
-          { text: "Reiniciar ahora", onPress: () => { void Updates.reloadAsync(); } },
+          { text: "Reiniciar ahora", onPress: () => { void markExpectedAppRestart().then(() => Updates.reloadAsync()); } },
         ],
       );
     } catch (error) {
