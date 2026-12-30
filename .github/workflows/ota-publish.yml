@@ -35,7 +35,7 @@ jobs:
     timeout-minutes: 20
     env:
       AWP_OTA_URL: ${{ vars.AWP_OTA_URL }}
-      AWP_OTA_RUNTIME: ${{ github.event_name == 'push' && '536594cb2874020939a9e7a93b5a090128bf6c3f' || inputs.runtime }}
+      AWP_OTA_RUNTIME: ${{ github.event_name == 'push' && '79478580694d44f678d795293957430bd2b366f3' || inputs.runtime }}
       AWP_OTA_PRIVATE_KEY: ${{ secrets.AWP_OTA_PRIVATE_KEY }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
