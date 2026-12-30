@@ -5,7 +5,6 @@ import { symbolProps } from "@/lib/symbols";
 import { logoAppearance, serviceBrand, serviceGradient, SERVICE_LINK_RADIUS } from "@/lib/service-brand";
 import { OnePieceMark } from "@/components/app/OnePieceMark";
 import { PrimeVideoMark } from "@/components/app/PrimeVideoMark";
-import { HidiveMark } from "@/components/app/HidiveMark";
 
 const serviceLogos: Record<string, ImageSourcePropType> = {
   animethemes: require("../../assets/service-logos/animethemes.png"),
@@ -99,9 +98,9 @@ export function ServiceLink({
           <View accessible={false} style={{ width: tileSize + 38, height: tileSize + 2, borderRadius: 8, backgroundColor: "#0F171E", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
             <PrimeVideoMark width={tileSize + 34} height={tileSize + 1} />
           </View>
-        ) : brand.logo === "hidive" ? (
-          <View accessible={false} style={{ width: tileSize + 34, height: tileSize - 2, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-            <HidiveMark width={tileSize + 32} height={tileSize - 3} />
+        ) : brand.logo === "hidive" && logo ? (
+          <View accessible={false} style={{ width: tileSize + 34, height: tileSize - 2, borderRadius: 6, overflow: "hidden", backgroundColor: "#000000", flexShrink: 0 }}>
+            <Image source={logo} accessibilityElementsHidden importantForAccessibility="no" resizeMode="cover" style={{ width: "100%", height: "100%" }} />
           </View>
         ) : logo && appearance ? (
           <View
