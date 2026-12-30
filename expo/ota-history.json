@@ -1,5 +1,12 @@
 [
   {
+    "version": "OTA 2026.12.30.1",
+    "date": "30/12/2026",
+    "changes": [
+      "Al descartar una serie, el reemplazo se elige entre todas las series en banca y se ordena por nota o hype, sin filtros de tipo, estreno ni episodio disponible para ese día."
+    ]
+  },
+  {
     "version": "OTA 2026.12.29.7",
     "date": "29/12/2026",
     "changes": [
