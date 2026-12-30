@@ -1009,3 +1009,9 @@ Porcentajes sin cambios. Nada validado en Android.
 - [Código] Los rankings MAL y personal incluyen títulos guardados en Calendario, Banca y Descartadas; cada fila muestra su estado. En obras con varias partes, se usa el ID exacto de temporada y la nota personal de temporada cuando existe.
 - [Código] Las filas muestran logos de streaming pequeños, sin etiquetas: solo se muestran servicios con marca identificada; el enlace alternativo se representa con el Jolly Roger. Se agrega actualización manual de notas MAL; el ranking personal reacciona a las notas guardadas.
 - [P][R] OTA 2026.12.30.9 publicada por Actions `52740422391`: manifiesto firmado `d5ff065a-c38a-4471-bc76-2d4366762d1d`, runtime `79478580694d44f678d795293957430bd2b366f3`, 51 recursos y 8.887.206 bytes. Pasaron regresión Android, protocolo OTA, TypeScript, publicación y verificación en vivo de firma/hashes.
+
+
+## Ranking descargable sin conexión — 2026-12-30
+- [C] «Lo mejor» permite guardar en el teléfono el ranking MAL de la temporada o año seleccionado, incluyendo metadatos, notas, votos e información de portada/enlaces. La pantalla usa la copia persistente cuando no hay conexión o la consulta falla.
+- [C] La descarga consulta páginas secuencialmente y anuncia el avance; conserva una copia previa si la API interrumpe la actualización y registra las páginas nuevas disponibles. La descarga no incluye los archivos de imagen de las portadas.
+- [P] La publicación OTA 2026.12.30.10 se ejecuta al integrar este cambio; el resultado final se registrará tras confirmar Actions y la firma de OTA.

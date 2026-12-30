@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useStore } from "@/lib/app-store";
 import { findCatalogWork, workKey, type Work } from "@/lib/catalog";
-import { storedPage, onlinePage, freshPage, type Query } from "@/lib/local-catalog";
+import { storedPage, onlinePage, freshPage, savedRankingSnapshot, downloadRankingSnapshot, type Query } from "@/lib/local-catalog";
 import { getNetworkMode, networkReady, subscribeNetworkMode } from "@/lib/network-policy";
 import { liveOf, malOf } from "@/lib/schedule";
 import { exactArtworkIds, seasons } from "@/lib/artwork";
@@ -50,6 +50,9 @@ export default function BestScreen() {
   const [season, setSeason] = useState(currentSeason());
   const [rows, setRows] = useState<Work[]>([]);
   const [busy, setBusy] = useState(false);
+  const [downloading,setDownloading]=useState(false);
+  const [downloadProgress,setDownloadProgress]=useState("");
+  const [savedAt,setSavedAt]=useState(0);
   const [error, setError] = useState("");
   const [policy,setPolicy]=useState(getNetworkMode);
   useEffect(()=>{void networkReady().then(()=>setPolicy(getNetworkMode()));return subscribeNetworkMode(()=>{setPolicy(getNetworkMode());setPage(1);});},[]);
@@ -63,22 +66,32 @@ export default function BestScreen() {
   useEffect(() => {
     let active = true;
     if (mode === "personal") {
-      setRows([]);setBusy(false);setError("");
+      setRows([]);setBusy(false);setError("");setSavedAt(0);
       return;
     }
     if(year && !/^\d{4}$/.test(year)){setBusy(false);return;}
-    setBusy(true);
-    setError("");
-    if(page===1){setRows([]);setMore(false);provider.current=undefined;}
+    setBusy(true);setError("");
+    if(page===1){setMore(false);provider.current=undefined;}
     const forced=force.current;force.current=false;
     (async () => {
       try {
+        let keepExisting=page>1;
         const q:Query={q:"",page,format:"ALL",status:"all",year,season:selectedSeason,order:"score",minScore:"0.01",online:policy!=="offline",provider:page>1?provider.current:"MyAnimeList"};
+        if(page===1){
+          const snapshot=await savedRankingSnapshot(q);
+          if(!active)return;
+          if(snapshot?.rows.length){
+            keepExisting=true;
+            setRows(snapshot.rows);setSavedAt(snapshot.at);setOrigin(`Copia del teléfono · ${snapshot.rows.length} títulos`);
+            setMore(snapshot.more);
+            if(policy==="offline"||(!forced&&Date.now()-snapshot.at<86400000))return;
+          }else {keepExisting=false;setRows([]);setSavedAt(0);}
+        }
         const saved=await storedPage(q);
         if(!active)return;
         const apply=(p:Awaited<ReturnType<typeof onlinePage>>)=>{
           if(!active)return;
-          setRows(old=>[...new Map([...(page===1?[]:old),...p.rows].map(w=>[workKey(w),w])).values()]);
+          setRows(old=>[...new Map([...(keepExisting?old:[]),...p.rows].map(w=>[workKey(w),w])).values()]);
           setOrigin(p.origin==="online"||p.provider?p.provider??"MyAnimeList":"Catálogo local · cobertura parcial");
           setMore((policy==="offline"||!!p.provider)&&p.more);provider.current=p.provider;
         };
@@ -93,6 +106,19 @@ export default function BestScreen() {
     })();
     return () => { active = false; };
   }, [mode, scope, year, selectedSeason, retry, page, policy]);
+
+    const downloadSelected=async()=>{
+    if(policy==="offline"||downloading)return;
+    const q:Query={q:"",page:1,format:"ALL",status:"all",year,season:selectedSeason,order:"score",minScore:"0.01",online:true,provider:"MyAnimeList"};
+    setDownloading(true);setError("");setDownloadProgress("Preparando descarga…");
+    try{
+      const snapshot=await downloadRankingSnapshot(q,scope==="year"?24:12,(done,total)=>setDownloadProgress(`Descargando página ${done} de ${total}…`));
+      setRows(snapshot.rows);setSavedAt(snapshot.at);setMore(false);
+      setOrigin(`Guardado en este teléfono · ${snapshot.rows.length} títulos · ${snapshot.pages} páginas`);
+      setError(snapshot.error??(snapshot.complete?"":"La copia quedó parcial; puedes reintentar la descarga."));
+    }catch(e){setError(e instanceof Error?e.message:"No se pudo guardar el ranking.");}
+    finally{setDownloading(false);setDownloadProgress("");}
+  };
 
   const filtered = useMemo(() => rows
     .filter(w => !year || String(w.year ?? w.startDate?.slice(0, 4) ?? "") === year)
@@ -157,6 +183,8 @@ export default function BestScreen() {
           </View>:null}
         </View>
         {mode==="mal"?<Button variant="ghost" disabled={policy==="offline"||busy} onPress={()=>{force.current=true;setPage(1);setRetry(n=>n+1);}}>Actualizar notas MAL</Button>:null}
+        {mode!=="personal"?<Button variant="tinted" disabled={policy==="offline"||busy||downloading} onPress={downloadSelected}>{downloading?(downloadProgress||"Descargando…"):"Descargar ranking al teléfono"}</Button>:null}
+        {savedAt>0&&mode!=="personal"?<Text className="text-muted-foreground">Copia local guardada · {new Date(savedAt).toLocaleString("es-CL")}</Text>:null}
         {mode!=="personal"&&origin?<Text className="text-muted-foreground">{origin}{mode==="mal"?" · ordenado por nota MAL y cantidad de votos":""}</Text>:null}
         {busy ? <View className="flex-row gap-stack"><ActivityIndicator /><Text>Cargando ranking…</Text></View> : null}
         {error ? <View className="gap-stack"><Text className="text-destructive">{error}</Text><Button variant="tinted" disabled={policy==="offline"} onPress={() => {force.current=true;setPage(1);setRetry(n=>n+1);}}>Reintentar</Button></View> : null}

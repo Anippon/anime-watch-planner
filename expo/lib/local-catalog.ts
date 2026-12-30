@@ -71,6 +71,32 @@ export function onlinePage(q:Query):Promise<StoredPage>{
   }
   return job;
 }
+
+export type RankingSnapshot={rows:Work[];at:number;pages:number;complete:boolean;more:boolean;error?:string};
+const rankingSnapshotKey=(q:Query)=>"ranking-snapshot-v1:"+JSON.stringify([q.provider??"MyAnimeList",q.year??"",q.season??"",q.order??"score",q.minScore??"",q.minVotes??""]);
+export async function savedRankingSnapshot(q:Query):Promise<RankingSnapshot|undefined>{
+  return readDisk<RankingSnapshot>(rankingSnapshotKey(q));
+}
+export async function downloadRankingSnapshot(q:Query,maxPages:number,onProgress?:(done:number,total:number)=>void):Promise<RankingSnapshot>{
+  const total=Math.max(1,Math.min(40,Math.floor(maxPages)));
+  const previous=await savedRankingSnapshot(q);
+  const merged=new Map<string,Work>();
+  for(const w of previous?.rows??[])merged.set(workKey(w),w);
+  let pages=0,more=true,error:string|undefined;
+  for(let page=1;page<=total;page++){
+    try{
+      const p=await onlinePage({...q,page,online:true});
+      for(const w of p.rows)merged.set(workKey(w),w);
+      pages=page;more=p.more;onProgress?.(page,total);
+      if(!p.more){more=false;break;}
+      if(page<total)await new Promise<void>(resolve=>setTimeout(resolve,700));
+    }catch(e){error=e instanceof Error?e.message:"No se pudo completar la descarga.";break;}
+  }
+  if(pages===0&&previous)return {...previous,error:error??"Sin páginas nuevas descargadas."};
+  const result:RankingSnapshot={rows:[...merged.values()],at:Date.now(),pages:pages+(previous?.pages??0),complete:!more&&!error,more,...(error?{error}:{})};
+  if(pages>0)await writeDisk(rankingSnapshotKey(q),result);
+  return result;
+}
 export function libraryWorks(state:UserState|null,live:Record<number,LiveInfo>):Work[]{
   if(!state)return [];
   const list:Work[]=[];

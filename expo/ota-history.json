@@ -1,5 +1,14 @@
 [
   {
+    "version": "OTA 2026.12.30.10",
+    "date": "30/12/2026",
+    "changes": [
+      "«Lo mejor» permite descargar al teléfono la temporada o el año seleccionado para consultar el ranking sin conexión.",
+      "La copia local conserva títulos, notas, votos y enlaces de portada; las páginas se consultan en secuencia con pausas y el progreso queda visible.",
+      "Si MAL/Jikan limita o interrumpe la consulta, la app mantiene la copia anterior y conserva las páginas nuevas que sí alcanzó a guardar."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.9",
     "date": "30/12/2026",
     "changes": [
