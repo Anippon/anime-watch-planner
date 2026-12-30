@@ -18,6 +18,14 @@ export async function resolveMetadata(target: RepairTarget, needCover: boolean, 
   const error = (e: unknown) => /HTTP \d{3}/.exec(String(e))?.[0] ?? (/límite temporal/.test(String(e)) ? "fuente en pausa" : /tiempo|timeout/i.test(String(e)) ? "tiempo agotado" : "consulta no completada");
   const label = (provider: "AniList" | "MyAnimeList") => provider === "AniList" ? provider : malOfficialReady() ? "MyAnimeList (API oficial)" : "Jikan/MAL (respaldo)";
   const ids = !!(target.malId || target.anilistId);
+  const curatedAniIds: Record<string, number> = {
+    "the world's finest assassin gets reincarnated... season 2": 169579,
+    "i got a cheat skill in another world... season 2": 209980,
+    "the final-boss prince is obsessed with the chubby villainess": 207782,
+    "i lost my adventurer's license, adorable daughter": 205430,
+    "the diary of a middle-aged sage in another world": 211258,
+  };
+  const curatedId = ids ? undefined : curatedAniIds[target.title.trim().replace(/\\s+/g, " ").toLowerCase()];
   const queries = titleParts(target.title).queries;
   const search = async (provider: "AniList" | "MyAnimeList") => {
     const rows: Work[] = [];
@@ -37,6 +45,17 @@ export async function resolveMetadata(target: RepairTarget, needCover: boolean, 
     return {work:best,trace};
   };
   try {
+    if (curatedId) {
+      const curated = await fetchAniWork({ malId: null, anilistId: curatedId });
+      const year = curated.year ?? (curated.startDate ? Number(curated.startDate.slice(0, 4)) : undefined);
+      const yearMatches = !target.year || !year || Math.abs(target.year - year) <= 1;
+      if (curated.anilistId === curatedId && formats(target, curated) && yearMatches) {
+        best = curated;
+        trace.attempts.push(`AniList: ficha exacta confirmada por título y formato (ID ${curatedId})`);
+        return finish();
+      }
+      trace.attempts.push(`AniList: el vínculo sugerido no coincide en formato o año (ID ${curatedId}); requiere revisión manual`);
+    }
     if (ids) {
       const rows: Work[] = [];
       for (const key of [target.anilistId ? "al-"+target.anilistId : "", target.malId ? "mal-"+target.malId : ""].filter(Boolean)) {
