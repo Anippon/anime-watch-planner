@@ -1033,4 +1033,4 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] Se alineó el envío con los modelos que Ajustes descarga: los textos japoneses pasan explícitamente de japonés a inglés y luego de inglés a español, sin solicitar descargas durante la traducción. Los textos ingleses pasan a español en un solo paso.
 - [C] Ajustes explica el recorrido local japonés→inglés→español. El original se mantiene disponible y la atribución de Google permanece visible.
 - [B] La operación real, calidad de ja→es, modo avión y persistencia después de reiniciar requieren el teléfono físico; no usar emulador.
-- [P] OTA 2026.12.30.13 en curso; completar el registro con el resultado de Actions y la verificación en vivo.
+- [P][R] OTA 2026.12.30.13 publicada por Actions `52776906284`: manifiesto firmado `205dfd5e-3ed7-43db-a183-8c28dc1006df`, runtime `79478580694d44f678d795293957430bd2b366f3`, 51 recursos y 8.901.967 bytes. Pasaron regresión Android, protocolo OTA, TypeScript, publicación Cloudflare y verificación en vivo de firma/hashes.
