@@ -4,6 +4,7 @@ import { fetchByIds, fetchByMalIds, fetchSeason, searchMany } from "./anilist";
 import type { LiveCtx } from "./schedule";
 import { addSeason, pickMatch, targetSeason } from "./season";
 import { refreshRanking } from "./sources";
+import { isHidiveOnlyForLatam } from "./territorial-licenses";
 import type { LiveInfo, MalInfo, Series, UserState } from "./types";
 
 export interface SyncResult {
@@ -82,6 +83,17 @@ export async function syncLive(
     const previousCovers = [...new Set([old?.cover,...(old?.previousCovers ?? [])]
       .filter((url):url is string=>!!url && url!==cover))].slice(0,5);
     live[l.anilistId] = { ...l, cover, previousCovers, schedule:l.schedule.length?l.schedule:(old?.schedule??[]), checkedAtLive:Date.now() };
+  }
+  const providerPatches: Record<string, Partial<Series>> = {};
+  for (const s of linked.series) {
+    const item = s.anilistId ? live[s.anilistId] : undefined;
+    if (s.status !== "descartado" && item && isHidiveOnlyForLatam(item.links.map((link) => link.site), s.platform, s.territorialLicenseEvidence)) {
+      providerPatches[s.id] = { status: "descartado", days: [], discardReason: "Solo HIDIVE; sin proveedor oficial LATAM" };
+    }
+  }
+  if (Object.keys(providerPatches).length) {
+    Object.assign(patches, providerPatches);
+    opts.onPatch?.(providerPatches);
   }
 
   const target = targetSeason(today);
