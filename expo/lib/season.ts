@@ -1,6 +1,7 @@
 // Copia de src/lib/season.ts: edita ese archivo y vuelve a copiarlo aquí.
 import { addDays, diffDays, effectivePremiere, episodeFor, liveOf, seasonOf, weekday, type LiveCtx } from "./schedule";
 import type { Block, LiveInfo, Series, UserState } from "./types";
+import { isHidiveOnlyForLatam } from "./territorial-licenses";
 
 export const norm = (t: string) => t.toLowerCase().replace(/[^a-z0-9]+/g, "");
 export const slug = (t: string) =>
@@ -68,12 +69,15 @@ export function blankSeries(title: string, kind: Series["kind"]): Series {
   };
 }
 
-const STREAMERS = ["Crunchyroll", "Netflix", "Disney+", "HIDIVE", "Amazon Prime Video", "Prime Video"];
+const LATAM_STREAMERS = ["Crunchyroll", "Netflix", "Disney+", "Amazon Prime Video", "Prime Video", "HBO Max"];
+const STREAMERS = [...LATAM_STREAMERS, "HIDIVE"];
 
 export function seriesFromLive(l: LiveInfo, today: string): Series {
   const finished = l.status === "FINISHED";
   const first = l.schedule[0];
-  const site = l.links.map((x) => x.site).find((x) => STREAMERS.includes(x));
+  const services = l.links.map((x) => x.site);
+  const hidiveOnly = isHidiveOnlyForLatam(services);
+  const site = services.find((x) => LATAM_STREAMERS.includes(x)) ?? services.find((x) => STREAMERS.includes(x));
   const premiere = finished ? today : (l.startDate ?? null);
   return {
     ...blankSeries(l.title, finished ? "finalizado" : "simulcast"),
@@ -84,6 +88,8 @@ export function seriesFromLive(l: LiveInfo, today: string): Series {
     airDay: finished ? null : first ? weekday(new Date(first.at * 1000).toLocaleDateString("sv-SE")) : premiere ? weekday(premiere) : null,
     studio: l.studio ?? "",
     platform: site === "Prime Video" ? "Amazon Prime Video" : (site ?? "Otra"),
+    status: hidiveOnly ? "descartado" : "banca",
+    discardReason: hidiveOnly ? "Solo HIDIVE; sin proveedor oficial LATAM" : null,
     hype: l.popularity,
     totalEpisodes: l.episodes,
     anilistId: l.anilistId,
@@ -148,7 +154,8 @@ export function addSeason(state: UserState, medias: LiveInfo[], today: string, c
   const live = { ...ctx.live };
   for (const m of fresh) {
     live[m.anilistId] = m;
-    const placed = place(next, seriesFromLive(m, today), today, { ...ctx, live });
+    const candidate = seriesFromLive(m, today);
+    const placed = candidate.status === "descartado" ? candidate : place(next, candidate, today, { ...ctx, live });
     next = { ...next, series: [...next.series, placed] };
   }
   return { state: next, added: fresh.length };
