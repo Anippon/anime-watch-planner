@@ -1,5 +1,12 @@
 [
   {
+    "version": "OTA 2026.12.30.2",
+    "date": "30/12/2026",
+    "changes": [
+      "«Comprobar este teléfono» ahora revisa el recorrido en memoria del respaldo (IDs, días, progreso, notas y ajustes), disponibilidad y registro de la tarea Android, y añade análisis profundo local de SQLite, catálogo, portadas y duplicados. No ejecuta tareas, no descarga archivos ni modifica el calendario."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.1",
     "date": "30/12/2026",
     "changes": [
