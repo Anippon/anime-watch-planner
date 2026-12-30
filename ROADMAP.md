@@ -1014,4 +1014,4 @@ Porcentajes sin cambios. Nada validado en Android.
 ## Ranking descargable sin conexión — 2026-12-30
 - [C] «Lo mejor» permite guardar en el teléfono el ranking MAL de la temporada o año seleccionado, incluyendo metadatos, notas, votos e información de portada/enlaces. La pantalla usa la copia persistente cuando no hay conexión o la consulta falla.
 - [C] La descarga consulta páginas secuencialmente y anuncia el avance; conserva una copia previa si la API interrumpe la actualización y registra las páginas nuevas disponibles. La descarga no incluye los archivos de imagen de las portadas.
-- [P] La publicación OTA 2026.12.30.10 se ejecuta al integrar este cambio; el resultado final se registrará tras confirmar Actions y la firma de OTA.
+- [P][R] OTA 2026.12.30.10 publicada por Actions `52744042911`: manifiesto firmado `4101c4bc-4c87-460d-9b67-5fe5a68e1871`, runtime `79478580694d44f678d795293957430bd2b366f3`, 51 recursos y 8.894.383 bytes. Pasaron regresión Android, protocolo OTA, TypeScript, publicación Cloudflare y verificación en vivo de firma/hashes.
