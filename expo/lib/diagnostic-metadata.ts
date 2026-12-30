@@ -36,7 +36,7 @@ export function titleKey(raw: string): { base: string; season: number; part: num
 }
 export type RepairTrace = { at: string; attempts: string[]; result: string; v?: number };
 /** Sube cuando cambia la forma de buscar: un «sin coincidencia» de una versión anterior merece un intento nuevo. */
-export const REPAIR_V = 2;
+export const REPAIR_V = 3;
 /** Un «elige a mano» reciente y de esta misma versión no se vuelve a consultar: repetiría las mismas búsquedas fallidas. */
 export const settledManual = (t: RepairTrace | undefined, now = Date.now()) => !!t && t.v === REPAIR_V && /elige la ficha/.test(t.result) && now - Date.parse(t.at) < 7 * 86400000;
 /** Portadas de sitios que rechazan la descarga directa (devuelven una página en vez de la imagen): no sirven como portada guardable. */
