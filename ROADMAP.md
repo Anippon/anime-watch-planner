@@ -1019,4 +1019,4 @@ Porcentajes sin cambios. Nada validado en Android.
 
 ## Tarjetas de Banca — 2026-12-30
 - [C] Las listas En banca, En calendario y Descartadas usan el formato visual de «Lo mejor»: portada, título, nota personal, datos MAL con votos disponibles, popularidad, logos compactos y metadatos de temporada/formato. Se preservan la navegación, las pestañas y el orden por hype.
-- [P] Publicación OTA 2026.12.30.11 en curso; registrar runtime, manifiesto, peso y validaciones tras la confirmación de Actions.
+- [P][R] OTA 2026.12.30.11 publicada por Actions `52745870517`: manifiesto firmado `e3e8d1b9-c459-4289-a99a-3ec0d88222bb`, runtime `79478580694d44f678d795293957430bd2b366f3`, 51 recursos y 8.896.825 bytes. Pasaron regresión Android, protocolo OTA, TypeScript, publicación Cloudflare y verificación en vivo de firma/hashes.
