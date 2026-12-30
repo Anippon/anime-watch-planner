@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
 import { Alert, Linking, Platform, Pressable, ScrollView, Share, TextInput, useWindowDimensions, View } from "react-native";
+import * as FileSystem from "expo-file-system/legacy";
 
 import { authMessage } from "@/components/app/Welcome";
 import { Stepper } from "@/components/native";
@@ -133,6 +134,7 @@ export default function AccountScreen() {
     add("deep-local","Integridad ampliada del teléfono",deepStatus,
       `Revisión local de catálogo, SQLite, cabeceras de portadas y duplicados: ${deepIssues.length} incidencias, ${deepUnknown.length} categorías sin dato${samples?` · ${samples}`:""}${cancelled?" · análisis cancelado":""}. No se descargaron archivos ni se modificó el calendario.`);
     setPhoneChecks(results);
+    setDiagnostic(deep);
     const attention=results.filter(item=>item.status==="Revisar").length;
     const unknown=results.filter(item=>item.status==="Sin dato"||item.status==="No disponible").length;
     setOutcome(`Comprobación profunda terminada: ${results.length} controles, ${attention} requieren atención y ${unknown} quedaron sin dato/no disponibles. No se modificó el calendario.`);
@@ -162,6 +164,30 @@ export default function AccountScreen() {
       const sent=await sendIssueReport(chosen);
       setOutcome(!sent?"No hay incidencias reportables en la selección.":!sent.configured?"El envío a GitHub aún no está activado: falta guardar el token del repositorio en los secretos del proyecto. Mientras tanto puedes compartir el informe.":`Reporte enviado a GitHub: ${sent.created} nuevas, ${sent.updated} actualizadas.${!sent.created&&!sent.updated?" Las incidencias ya están registradas; se limita la repetición diaria.":""}`);
     }catch{setOutcome("No se pudo enviar el reporte. Reintenta con conexión o comparte el informe.");}finally{setChecking(false);}
+  };
+  const saveDiagnosticFile=async()=>{
+    if(Platform.OS!=="android"||!phoneChecks.length||checking)return;
+    try{
+      const permission=await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
+      if(!permission.granted){setOutcome("No se eligió una carpeta; el informe no se guardó.");return;}
+      const issues=await detailedIssueReport(diagnostic);
+      const report={
+        schema:"anime-watch-planner-phone-diagnostic-v1",
+        generatedAt:new Date().toISOString(),
+        appVersion:Constants.expoConfig?.version??"?",
+        platform:Platform.OS,
+        osVersion:String(Platform.Version),
+        readOnly:true,
+        accountDataIncluded:false,
+        calendarDataIncluded:false,
+        phoneChecks,
+        findings:issues
+      };
+      const filename=`anime-watch-planner-diagnostico-${new Date().toISOString().replace(/[:.]/g,"-")}.json`;
+      const uri=await FileSystem.StorageAccessFramework.createFileAsync(permission.directoryUri,filename,"application/json");
+      await FileSystem.writeAsStringAsync(uri,JSON.stringify(report,null,2),{encoding:FileSystem.EncodingType.UTF8});
+      setOutcome("Informe local guardado. Puedes adjuntar el archivo JSON en este chat; incluye solo resultados del diagnóstico e identificadores públicos de las obras, sin cuenta ni calendario.");
+    }catch{setOutcome("No se pudo guardar el informe local. No se modificó ningún dato de la app.");}
   };
   const [backupText, setBackupText] = useState("");
   const [imageUsage,setImageUsage]=useState<ReturnType<typeof persistentImageUsage>>();
@@ -301,6 +327,8 @@ export default function AccountScreen() {
         <Text className="text-[13px] text-muted-foreground">Se ejecuta solo una vez al día. Revisa datos, cupos, imágenes, sincronización, fuentes e interfaz sin modificar nada.</Text>
         <Text className="text-[13px] text-muted-foreground">{auto?`Último automático: ${new Date(auto.at).toLocaleString("es-CL")} · ${auto.errors} errores, ${auto.warnings} avisos, ${auto.persistent} persistentes${auto.reportedAt?` · reportado a GitHub el ${new Date(auto.reportedAt).toLocaleDateString("es-CL")}`:""}`:"Aún no se ha ejecutado el diagnóstico automático."}</Text>
         {Platform.OS==="android"?<Button variant="tinted" disabled={!state||checking} onPress={()=>void checkPhone()}>{checking?checkLabel:"Comprobar este teléfono"}</Button>:null}
+        {phoneChecks.length?<Button variant="tinted" disabled={checking} onPress={()=>void saveDiagnosticFile()}>Guardar informe local para compartir</Button>:null}
+        {phoneChecks.length?<Text className="text-[13px] text-muted-foreground">El archivo se guarda en una carpeta que elijas. Puedes adjuntarlo aquí para revisar los títulos y las incidencias; no incluye datos de cuenta ni modifica el calendario.</Text>:null}
         {phoneChecks.map(item=><View key={item.id} className="rounded-control bg-secondary p-item">
           <Text className="font-semibold">{item.status} · {item.title}</Text>
           <Text className="text-[13px] text-muted-foreground">{item.detail}</Text>
