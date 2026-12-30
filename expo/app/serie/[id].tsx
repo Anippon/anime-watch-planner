@@ -325,6 +325,7 @@ export default function SeriesScreen() {
                 <ServiceLink stretch forceLabel accessibilityLabel={`${t.kind} ${t.title}: versión TV${t.tvUrl ? "" : " (buscar)"}`} url={t.tvUrl ?? youtubeSearch(`${s.title} ${t.kind} ${t.title} ${t.artist} TV size`)} label={t.tvUrl ? "Versión TV" : "Buscar versión TV"} />
                 <ServiceLink stretch forceLabel accessibilityLabel={`${t.kind} ${t.title}: versión completa${t.fullUrl ? "" : " (buscar)"}`} url={t.fullUrl ?? youtubeSearch(`${t.title} ${t.artist} full`)} label={t.fullUrl ? "Versión Full" : "Buscar versión Full"} />
               </AuditBox>
+              {t.sourceUrl ? <Button variant="ghost" onPress={()=>void Linking.openURL(t.sourceUrl!).catch(()=>undefined)}>Abrir enlace de canción</Button> : null}
               {editingTrack===i ? <View className="gap-inline rounded-lg border border-border p-3">
                 <Text className="text-[13px] text-muted-foreground">Guarda enlaces HTTPS de versiones oficiales o que tengas autorización para usar. Si quedan vacíos, los botones seguirán ofreciendo búsqueda.</Text>
                 <Text className="text-[13px] font-semibold">Enlace versión TV</Text>
@@ -372,6 +373,7 @@ export default function SeriesScreen() {
         {s.status !== "banca" ? <Button variant="tinted" onPress={() => setStatus("banca")}>Mover a la banca</Button> : null}
         {s.status !== "descartado" ? <Button variant="ghost" onPress={() => setStatus("descartado")}>Descartar</Button> : null}
       </View>}
+      {themes.some(theme=>theme.sources?.Taizen) ? <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL("https://taizen.moe").catch(()=>undefined)} className="items-center py-item"><Text className="text-[12px] text-muted-foreground">Data from Taizen</Text></Pressable> : null}
     </ScrollView>
   );
 }

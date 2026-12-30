@@ -5,7 +5,7 @@ const delay = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 export async function publicJson<T>(url: string, options: RequestInit = {}, ms = 10000): Promise<T> {
   const host = /^https:\/\/([^/]+)/.exec(url)?.[1] ?? "";
-  const interval = host === "api.tenrai.org" ? 250 : host === "graphql.anilist.co" ? 2100 : 0;
+  const interval = host === "api.tenrai.org" ? 250 : host === "taizen.moe" ? 600 : host === "graphql.anilist.co" ? 2100 : 0;
   const now = Date.now();
   if ((blocked.get(host) ?? 0) > now) throw new Error(host + ": límite temporal de consultas");
   const start = Math.max(now, clocks.get(host) ?? 0);

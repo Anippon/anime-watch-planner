@@ -44,7 +44,7 @@ async function requestJson<T>(url: string, options: RequestInit = {}, ms = 10000
   await requireNetwork();
   await loadProviderHealth();
   const host = /^https:\/\/([^/]+)/.exec(url)?.[1] ?? "";
-  const interval = host === "api.tenrai.org" ? 250 : host === "graphql.anilist.co" ? 2100 : 0;
+  const interval = host === "api.tenrai.org" ? 250 : host === "taizen.moe" ? 600 : host === "graphql.anilist.co" ? 2100 : 0;
   const now = Date.now();
   if ((blocked.get(host) ?? 0) > now) throw new Error(host + ": límite temporal de consultas");
   const start = Math.max(now, clocks.get(host) ?? 0);
@@ -113,7 +113,7 @@ export async function providerCall<T>(host: string, run: () => Promise<T>, ignor
   }
 }
 /** Fuentes de respaldo: su caída no es un problema mientras la fuente principal responda. */
-export const FALLBACK_HOSTS = ["api.tenrai.org"];
+export const FALLBACK_HOSTS = ["api.tenrai.org", "taizen.moe"];
 export async function aniQuery<T>(query: string, variables: Record<string, unknown> = {}) {
   const r = await publicJson<{data?:T; errors?:{message?:string}[]}>("https://graphql.anilist.co", {
     method:"POST", headers:{"Content-Type":"application/json",Accept:"application/json"},

@@ -171,13 +171,73 @@ export function combineTracks(first: Theme[], rest: Theme[]): Theme[] {
       original: prev.original ?? t.original ?? (japanese(prev.title)&&!japanese(t.title)?prev.title:japanese(t.title)&&!japanese(prev.title)?t.title:null),
       artistOriginal: prev.artistOriginal ?? t.artistOriginal ?? (prev.artist&&t.artist&&japanese(prev.artist)!==japanese(t.artist)?(japanese(prev.artist)?prev.artist:t.artist):null),
       artist: prev.artist&&japanese(prev.artist)&&t.artist&&!japanese(t.artist)?t.artist:prev.artist || t.artist, tvUrl: prev.tvUrl || t.tvUrl,
-      fullUrl: prev.fullUrl || t.fullUrl, sources: { ...t.sources, ...prev.sources } };
+      fullUrl: prev.fullUrl || t.fullUrl, sourceUrl: prev.sourceUrl || t.sourceUrl, sources: { ...t.sources, ...prev.sources } };
   }
   return out;
 }
 
 export function savedTracks(m?: MalInfo): Theme[] {
   return (m?.tracks ?? (m ? malThemeTracks(m) : [])).map(upgradeTrack);
+}
+
+
+interface TaizenTheme {
+  type?: string | null;
+  slug?: string | null;
+  title?: string | null;
+  artists?: (string | { name?: string | null })[] | string | null;
+  group?: string | null;
+  link?: string | null;
+}
+interface TaizenResponse {
+  data?: { Media?: { id?: number | null; idMal?: number | null; themes?: TaizenTheme[] | null } | null };
+  errors?: { message?: string }[];
+}
+function safeHttps(value: string | null | undefined): string | null {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password ? url.toString() : null;
+  } catch { return null; }
+}
+async function taizenTracks(mal: number | null, ani: number | null): Promise<Theme[]> {
+  const query = `query ($id: Int, $idMal: Int) {
+    Media(id: $id, idMal: $idMal, type: ANIME) {
+      id idMal themes { type slug title artists group link }
+    }
+  }`;
+  const response = await publicJson<TaizenResponse>("https://taizen.moe/api/graphql", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({ query, variables: { id: ani, idMal: mal } }),
+  }, 12000);
+  if (!response.data && response.errors?.length) throw new Error(response.errors[0]?.message ?? "Taizen no devolvió datos");
+  const media = response.data?.Media;
+  if (!media) return [];
+  if ((ani && media.id !== ani) || (mal && media.idMal !== mal)) throw new Error("Taizen: identificador no coincide");
+  const at = Date.now();
+  return (media.themes ?? []).flatMap((theme) => {
+    const type = (theme.type ?? "").toUpperCase();
+    const slug = (theme.slug ?? "").toUpperCase();
+    const prefix = /^(OP|ED)/.exec(slug)?.[1];
+    const kindPrefix = type.includes("OPEN") || type === "OP" ? "OP" : type.includes("END") || type === "ED" ? "ED" : prefix;
+    if (!kindPrefix || !theme.title?.trim()) return [];
+    const sequence = Number(/^(?:OP|ED)(\d+)/.exec(slug)?.[1] ?? 0);
+    const artists = Array.isArray(theme.artists)
+      ? theme.artists.map((artist) => typeof artist === "string" ? artist : artist?.name ?? "").filter(Boolean).join(", ")
+      : typeof theme.artists === "string" ? theme.artists : "";
+    const group = (theme.group ?? "").toLowerCase();
+    const link = safeHttps(theme.link);
+    return [{
+      kind: kindPrefix + (sequence ? " " + sequence : ""),
+      ...splitOriginal({ title: theme.title.trim(), artist: artists }),
+      season: null,
+      tvUrl: group.includes("tv") ? link : null,
+      fullUrl: group.includes("full") ? link : null,
+      sourceUrl: link,
+      sources: { Taizen: at },
+    }];
+  });
 }
 
 interface AnimeEntry {
@@ -217,6 +277,7 @@ export function fetchTracks(mal: number | null, ani: number | null, old?: MalInf
   const task = (async()=>{
     let resolvedMal=mal;
     const a=animeTracks(mal,ani);
+    const tz=taizenTracks(mal,ani);
     // Start the independent music queries concurrently; attach rejection handlers immediately.
     const j=(async()=>{
       if(!resolvedMal&&ani){
@@ -230,16 +291,18 @@ export function fetchTracks(mal: number | null, ani: number | null, old?: MalInf
         return {...(old??{members:null,score:null,url:"https://myanimelist.net/anime/"+resolvedMal,at:0}),openings:r.data.openings??[],endings:r.data.endings??[]};
       }catch{return fetchMal(resolvedMal);}
     })();
-    const [ar,jr]=await Promise.allSettled([a,j] as const);
+    const [ar,jr,tr]=await Promise.allSettled([a,j,tz] as const);
     const failed:string[]=[];
     if(ar.status==="rejected")failed.push("AnimeThemes");
+    if(tr.status==="rejected")failed.push("Taizen");
     if(jr.status==="rejected"||!resolvedMal)failed.push("MyAnimeList");
     const data=jr.status==="fulfilled"?jr.value:null;
     const at=ar.status==="fulfilled"?ar.value:null;
+    const taizen=tr.status==="fulfilled"?tr.value:[];
     // Prefer the MAL romanized title when known, while preserving verified links.
     const merged=combineTracks(data?malThemeTracks(data):[],at?.tracks??[]);
     return {...(data??old??{members:null,score:null,url:null,at:0,openings:[],endings:[]}),
-      tracks:combineTracks(merged,savedTracks(old)),failed,checkedAt:Date.now(),animeThemesAt:at?.at??old?.animeThemesAt};
+      tracks:combineTracks(combineTracks(merged,taizen),savedTracks(old)),failed,checkedAt:Date.now(),animeThemesAt:at?.at??old?.animeThemesAt};
   })().finally(()=>pending.delete(key));
   pending.set(key, task);
   return task;

@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2026.12.30.21",
+    "date": "30/12/2026",
+    "changes": [
+      "Taizen se añade como fuente complementaria de canciones OP/ED, vinculada por el ID exacto de AniList o MyAnimeList; sus títulos, artistas y enlaces externos se combinan con las fuentes existentes.",
+      "Las canciones pueden abrir su enlace externo de referencia y la ficha muestra el crédito «Data from Taizen». La app no descarga ni reproduce audio; se conservan los enlaces TV/Full editables y los fallbacks previos."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.20",
     "date": "30/12/2026",
     "changes": [

@@ -1083,3 +1083,10 @@ Porcentajes sin cambios. Nada validado en Android.
 - [Límite] Tenrai es un servicio externo gratuito sin SLA; documenta límites públicos de 4 solicitudes por segundo y 120 por minuto. La app conserva cachés y gestión de límites del proveedor. El cambio no garantiza disponibilidad continua.
 - [Límite] Las fuentes de metadata no prueban derechos ni disponibilidad territorial de música. No se descargan ni reproducen los videos de AnimeThemes. Enlaces exactos TV/Full siguen requiriendo una URL externa oficial o edición manual.
 - [P][R] OTA 2026.12.30.20 publicada tras regresión Android, protocolo OTA, TypeScript, firma y verificación en vivo de los recursos. Runtime Android conservado; consulta el historial de OTA para ID de manifiesto y tamaño de esta publicación.
+
+
+## Fase 4 — catálogo de canciones Taizen — 2026-12-30
+- [C] Se agrega Taizen como fuente complementaria OP/ED por ID exacto de AniList/MAL; los resultados se mezclan con MAL/Tenrai y AnimeThemes sin sustituir enlaces TV/Full guardados por el usuario.
+- [C] La ficha permite abrir el enlace externo entregado para cada canción y muestra «Data from Taizen» enlazado a Taizen en la vista que presenta estos datos. Las URLs se aceptan solo por HTTPS, sin credenciales. No se descarga ni reproduce audio.
+- [Límite de uso] Taizen indica que sus datos se pueden usar en bibliotecas personales privadas, pero pide contactar al mantenedor para un tracker distribuido. Esta integración se limita al uso personal de esta app; una distribución pública a otros usuarios requiere autorización del mantenedor.
+- [Pend] Confirmar cobertura y enlaces en el teléfono físico. No usar emulador.
