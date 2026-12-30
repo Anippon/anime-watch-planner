@@ -26,7 +26,7 @@ export default function CatalogScreen(){
   const [characterHits,setCharacterHits]=useState<CharacterAnimeHit[]>([]);
   const [characterCoverage,setCharacterCoverage]=useState<{indexedWorks:number;indexedCharacters:number;available:boolean;tooManyQueries:boolean}>({indexedWorks:0,indexedCharacters:0,available:true,tooManyQueries:false});
   const [characterError,setCharacterError]=useState("");
-  const [yearFilter,setYearFilter]=useState(""),[seasonFilter,setSeasonFilter]=useState("all"),[scoreFilter,setScoreFilter]=useState(""),[votesFilter,setVotesFilter]=useState(""),[genreFilter,setGenreFilter]=useState(""),[studioFilter,setStudioFilter]=useState(""),[unscored,setUnscored]=useState(false),[libraryFilter,setLibraryFilter]=useState<""|"in"|"out">(""),[sort,setSort]=useState<"popularity"|"followers"|"score"|"date"|"alpha">("popularity");
+  const [yearFilter,setYearFilter]=useState(""),[seasonFilter,setSeasonFilter]=useState("all"),[scoreFilter,setScoreFilter]=useState(""),[votesFilter,setVotesFilter]=useState(""),[genreFilter,setGenreFilter]=useState(""),[studioFilter,setStudioFilter]=useState(""),[unscored,setUnscored]=useState(false),[libraryFilter,setLibraryFilter]=useState<""|"in"|"out">(""),[platformFilter,setPlatformFilter]=useState(""),[sort,setSort]=useState<"popularity"|"followers"|"score"|"date"|"alpha">("popularity");
   const [status,setStatus]=useState<CatalogStatus>("all"),[format,setFormat]=useState<CatalogFormat>("ALL");
   const [online,setOnline]=useState(false),[download,setDownload]=useState<DownloadInfo>(),[progress,setProgress]=useState<Progress>(),[downloadError,setDownloadError]=useState("");
   const [policy,setPolicy]=useState(getNetworkMode);
@@ -48,9 +48,10 @@ export default function CatalogScreen(){
       // Género y estudio: si la fuente no los entrega para una obra, no se descarta por suposición.
       && (!genreFilter || !w.genres || GENRES.find(g=>g.key===genreFilter)?.tags.some(t=>w.genres!.includes(t)) === true)
       && (!studioFilter.trim() || !w.studios || w.studios.some(x=>x.toLowerCase().includes(studioFilter.trim().toLowerCase())))
+      && (!platformFilter || (w.streamingSites??[]).some(site=>site.trim().toLocaleLowerCase()===platformFilter))
       && (!unscored || !(w.score && w.score>0))
       && (!libraryFilter || (libraryFilter==="in") === library.some(l=>!!(l.malId&&l.malId===w.malId || l.anilistId&&l.anilistId===w.anilistId)));
-  }),[rows,yearFilter,seasonFilter,scoreFilter,votesFilter,sort,genreFilter,studioFilter,unscored,libraryFilter,library]);
+  }),[rows,yearFilter,seasonFilter,scoreFilter,votesFilter,sort,genreFilter,studioFilter,platformFilter,unscored,libraryFilter,library]);
   const [showFilters,setShowFilters]=useState(false),[showStorage,setShowStorage]=useState(false);
   const forceRef=useRef(false);
   const importingRef=useRef(false);
@@ -149,7 +150,7 @@ export default function CatalogScreen(){
         value={input} onChangeText={setInput} placeholder={searchMode==="title"?"Título, variante o ID (MAL 38680)":"Ej.: Tohru Honda; Kyo Sohma"}
         autoCapitalize="none" maxLength={searchMode==="characters"?300:undefined} returnKeyType="search" onSubmitEditing={()=>{if(searchMode==="title")submit();}}/>
       {searchMode==="title"?<Button onPress={()=>submit()}>Buscar en el catálogo</Button>:null}
-      {searchMode==="title"?<View className="flex-row gap-stack"><Button variant="tinted" onPress={()=>setShowFilters(v=>!v)}>{showFilters?"Ocultar filtros":"Filtros · "+([yearFilter,GENRES.find(g=>g.key===genreFilter)?.label,studioFilter.trim()].filter(Boolean).join(" · ")||"Sin filtros")}</Button><Button variant="ghost" onPress={()=>router.push("/mejor")}>Lo mejor</Button></View>:null}
+      {searchMode==="title"?<View className="flex-row gap-stack"><Button variant="tinted" onPress={()=>setShowFilters(v=>!v)}>{showFilters?"Ocultar filtros":"Filtros · "+([yearFilter,GENRES.find(g=>g.key===genreFilter)?.label,studioFilter.trim(),platformFilter?rows.flatMap(w=>w.streamingSites??[]).find(p=>p.trim().toLocaleLowerCase()===platformFilter):""].filter(Boolean).join(" · ")||"Sin filtros")}</Button><Button variant="ghost" onPress={()=>router.push("/mejor")}>Lo mejor</Button></View>:null}
       {searchMode==="title"&&showFilters?<View className="gap-stack">
       <View className="flex-row flex-wrap gap-stack">
         {filters.map(f=><Pressable key={f.value} accessibilityRole="button" accessibilityState={{selected:f.value===format}} onPress={()=>reset(query,f.value)} className={f.value===format?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}>
@@ -166,6 +167,15 @@ export default function CatalogScreen(){
         {[{key:"",label:"Todos"},...GENRES].map(g=><Pressable key={g.key||"all"} accessibilityRole="button" accessibilityState={{selected:genreFilter===g.key}} onPress={()=>{setPage(1);setGenreFilter(g.key);}} className={genreFilter===g.key?"min-h-[44px] justify-center rounded-control bg-primary px-3":"min-h-[44px] justify-center rounded-control bg-secondary px-3"}><Text className={genreFilter===g.key?"text-primary-foreground font-bold":"font-semibold"}>{g.label}</Text></Pressable>)}
       </View>
       <TextInput className="rounded-control bg-card text-foreground p-item" accessibilityLabel="Filtrar por estudio" value={studioFilter} onChangeText={v=>{setPage(1);setStudioFilter(v);}} placeholder="Estudio (ej. Madhouse)" autoCapitalize="none" />
+      <Text className="text-[13px] text-muted-foreground">Plataforma informada</Text>
+      <Text className="text-[12px] text-muted-foreground">Según los resultados cargados; no confirma licencia ni disponibilidad en Chile.</Text>
+      <View className="flex-row flex-wrap gap-stack">
+        {[...new Map(rows.flatMap(w=>w.streamingSites??[]).map(site=>site.trim()).filter(Boolean).map(site=>[site.toLocaleLowerCase(),site] as const)).values()].slice(0,16).map(site=>{
+          const key=site.toLocaleLowerCase(),selected=platformFilter===key;
+          return <Pressable key={key} accessibilityRole="button" accessibilityState={{selected}} onPress={()=>setPlatformFilter(selected?"":key)} className={selected?"min-h-[44px] justify-center rounded-control bg-primary px-3":"min-h-[44px] justify-center rounded-control bg-secondary px-3"}><Text className={selected?"text-primary-foreground font-bold":"font-semibold"}>{site}</Text></Pressable>;
+        })}
+        <Pressable accessibilityRole="button" accessibilityState={{selected:!platformFilter}} onPress={()=>setPlatformFilter("")} className={!platformFilter?"min-h-[44px] justify-center rounded-control bg-primary px-3":"min-h-[44px] justify-center rounded-control bg-secondary px-3"}><Text className={!platformFilter?"text-primary-foreground font-bold":"font-semibold"}>Todas</Text></Pressable>
+      </View>
       <Text className="text-[13px] text-muted-foreground">Mi lista y nota</Text>
       <View className="flex-row flex-wrap gap-stack">
         {([["","Todas"],["in","En mi lista"],["out","Por descubrir"]] as const).map(([value,label])=><Pressable key={value||"all"} accessibilityRole="button" accessibilityState={{selected:libraryFilter===value}} onPress={()=>{setPage(1);setLibraryFilter(value);}} className={libraryFilter===value?"min-h-[44px] justify-center rounded-control bg-primary px-3":"min-h-[44px] justify-center rounded-control bg-secondary px-3"}><Text className={libraryFilter===value?"text-primary-foreground font-bold":"font-semibold"}>{label}</Text></Pressable>)}

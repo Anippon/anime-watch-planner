@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2026.12.30.7",
+    "date": "30/12/2026",
+    "changes": [
+      "El catálogo añade filtros por plataforma informada por MAL/AniList en los resultados cargados.",
+      "La interfaz aclara que el dato de plataforma no confirma licencia ni disponibilidad en Chile."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.6",
     "date": "30/12/2026",
     "changes": [
