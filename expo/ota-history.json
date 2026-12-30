@@ -1,5 +1,12 @@
 [
   {
+    "version": "OTA 2026.12.30.3",
+    "date": "30/12/2026",
+    "changes": [
+      "Después de «Comprobar este teléfono» o «Análisis profundo», puedes guardar un informe JSON local en una carpeta elegida. Incluye hallazgos detallados para interpretarlos y adjuntarlos al chat; no envía el informe a GitHub ni incluye credenciales, sesión, calendario completo, progreso o valoraciones."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.2",
     "date": "30/12/2026",
     "changes": [
