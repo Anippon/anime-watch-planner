@@ -5,22 +5,6 @@ name: APK Android con OTA
 run-name: APK Android OTA (${{ github.sha }})
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/build-android-account-ui.yml
-      - expo/**
-      - agent/**
-      - qa/**
-      - scripts/android-debug-apk-verification.sh
-      - scripts/build-android-debug-local-only.sh
-      - scripts/ota-certificate.mjs
-      - scripts/VerifyOtaCertificate.java
-      - scripts/verify-pr24-arm64-apk-abis.sh
-      - scripts/test-pr24-arm64-apk-abis.sh
-      - src/lib/api-route.ts
-      - src/lib/api-schemas/issue-report.ts
-      - src/routes/api/public/report-issues.ts
 permissions:
   contents: read
 concurrency:

@@ -3,9 +3,9 @@
     "phase": 1,
     "title": "Infraestructura",
     "items": [
-      "Revisar e integrar PR #16; validar reparación y diagnóstico en Android.",
-      "Medir rendimiento y completar pruebas nativas.",
-      "Asegurar continuidad de firma, distribución y restauración."
+      "Usar «Comprobar este teléfono» y revisar resultados locales en Android.",
+      "Validar en el dispositivo reparación, respaldo/restauración, red y trabajo en segundo plano.",
+      "Confirmar continuidad de firma y distribución; probar instalación OTA conservando datos."
     ]
   },
   {
