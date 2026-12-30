@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2026.12.30.6",
+    "date": "30/12/2026",
+    "changes": [
+      "Se elimina el envío de informes a GitHub desde Ajustes, que fallaba con 403 y el repositorio público.",
+      "El diagnóstico se conserva en el teléfono y se puede compartir manualmente como informe local; no se envía a ningún repositorio."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.5",
     "date": "30/12/2026",
     "changes": [
