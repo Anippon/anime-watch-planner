@@ -1,5 +1,11 @@
 # Roadmap permanente — Anime Watch Planner
 
+## Informe local de diagnóstico — 2026-12-30
+- [Código] Después de una comprobación profunda en Android, se puede guardar un JSON en una carpeta elegida mediante el selector de documentos. Incluye versión, controles y hallazgos agrupados con los casos de obra necesarios para interpretar posibles incidencias.
+- [Privacidad] No se envía a GitHub ni incluye credenciales, sesión, calendario completo, progreso ni valoraciones. El usuario adjunta el archivo manualmente al chat si quiere que se analice.
+- [Publicación] OTA 2026.12.30.3; regresión, TypeScript, exportación, publicación y manifiesto firmado verificados en Actions `52665119420`.
+
+
 ## Confirmación antes de aplicar OTA — 2026-12-29
 - [Código] La carga nativa automática se deshabilita (`checkAutomatically: NEVER`); la app consulta la OTA y pide confirmación antes de descargarla y reiniciar.
 - [CI] Se corrigió la compilación fallida por el acceso a `isUpdatePending`, no disponible en la versión instalada de `expo-updates`; la acción ahora presenta un solo aviso claro antes del proceso.
@@ -54,7 +60,7 @@ Cada fila representa un bloque funcional, no una unidad de esfuerzo equivalente.
 | Respaldo y restauración | 🟡 Código; validar Android |
 | Diagnóstico automático diario + análisis profundo + reparación masiva verificada | 🟡 Diagnóstico y envío APK anterior comprobados por usuario [A]; reparación por obra con coincidencia por temporada («Season 3» = «3rd Season»), año y formato [C][P]; filtro de año omitido en series continuas para no descartar temporadas vigentes [C][P, run 52373116442]; estados por incidencia (no comprobado / no disponible / revisión manual / reparable / persistente) con historial de intentos [C][P]; pantalla «Elegir la ficha a mano» para ambiguas [C][P][Q]; 27 dic: nombres alternativos «A (B)», portada de otra fuente cuando la original rechaza la descarga, causa por incidencia y sin repetir búsquedas agotadas [C][P]; comprobación profunda del teléfono ampliada en OTA 2026.12.30.2; revisar el resultado local tras aplicarla |
 | Diagnóstico visual (solapamientos, recortes, toques < 44 px) | 🟡 Código y 3 pruebas; solo componentes instrumentados |
-| Comprobación profunda automática del teléfono | 🟢 [C][P] Comprueba recorrido de respaldo en memoria (IDs, días, progreso, notas y ajustes), disponibilidad/registro del trabajo Android y análisis local de SQLite, catálogo, cabeceras de portadas y duplicados; cancelable y sin red, escrituras ni reparaciones. OTA 2026.12.30.2. |
+| Comprobación profunda automática del teléfono | 🟢 [C][P] Comprueba recorrido de respaldo en memoria (IDs, días, progreso, notas y ajustes), disponibilidad/registro del trabajo Android y análisis local de SQLite, catálogo, cabeceras de portadas y duplicados; cancelable y sin red, escrituras ni reparaciones. El botón «Guardar informe local para compartir» exporta JSON con hallazgos detallados a una carpeta elegida por la persona; no incluye calendario completo ni datos de cuenta. OTA 2026.12.30.3. |
 | GitHub Issues seguro | 🟢 Envío Android anterior verificado (#11–#14). 🟡 Informe detallado (títulos, IDs, intentos, y ahora temporada, pantalla, fuente, primera/última detección y estado) [C][P con GitHub simulado]; repositorio comprobado **privado** el 26 dic; el servidor rechaza informes con títulos si deja de serlo; validar APK nuevo |
 | Trabajo en segundo plano Android (WorkManager) | 🟡 Código; no ejecutable en Quick view; validar en APK |
 | Compilación, UI y validación Android | 🟡 Los recorridos Android 15/KVM de diciembre fueron pruebas históricas; el usuario descartó esa ruta el 29 dic y se retiró de CI (commit `624edf1`). No volver a ejecutarla. Inspección nativa queda limitada a teléfono ARM64 físico; CI valida lógica, empaquetado y OTA sin dispositivo virtual. |
