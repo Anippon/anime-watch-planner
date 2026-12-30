@@ -1000,4 +1000,4 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] Los retratos se comprueban contra IDs exactos y archivos presentes. Falta de caché o falta de ID se informa como «sin dato», no como daño. Los archivos locales inválidos sí quedan como incidencia revisable.
 - [C][R] Las ilustraciones históricas por episodio quedan explícitamente sin dato verificable mientras no exista una fuente autorizada que permita confirmar obra, episodio, autoría y fecha.
 - [C] La comprobación de recordatorios compara permisos y registros programados. Android no ofrece a la app confirmación de que un aviso se haya mostrado al usuario.
-- [P] Publicar todo el cambio como una sola OTA acumulativa 2026.12.30.8; registrar abajo el resultado real de Actions y del manifiesto firmado.
+- [P][R] OTA acumulativa 2026.12.30.8 publicada por Actions `52677420538`: manifiesto firmado `61c3b8cd-21e6-463f-9956-140e1c3e039c`, runtime `79478580694d44f678d795293957430bd2b366f3`, 49 recursos y 8.809.207 bytes. Pasaron regresión Android, protocolo OTA, TypeScript, publicación y verificación en vivo de firma/hashes.
