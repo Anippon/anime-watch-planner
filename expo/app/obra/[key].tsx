@@ -64,7 +64,7 @@ export default function WorkScreen(){
         if(active)setWork(prev=>prev?{...prev,malId:prev.malId??x.myanimelist??null,anilistId:prev.anilistId??x.anilist??null}:prev);
       }).catch(()=>{});
       if(w.status!=="FINISHED")void cachedAiringWork(w,attempt>0).then(a=>{
-        if(active){setWork(prev=>prev?{...prev,anilistId:a.anilistId,malId:prev.malId??a.malId,nextAiring:a.nextAiring,streamingSites:prev.streamingSites?.length?prev.streamingSites:a.links.map(link=>link.site)}:prev);setLastAiringCheck(Date.now());}
+        if(active){setWork(prev=>prev?{...prev,anilistId:a.anilistId,malId:prev.malId??a.malId,nextAiring:a.nextAiring,streamingSites:prev.streamingSites?.length?prev.streamingSites:(a.streamingSites??[])}:prev);setLastAiringCheck(Date.now());}
       }).catch(()=>{});
     }).catch(()=>{if(active)setError("No se pudo actualizar la ficha. Los datos guardados siguen disponibles.");});
     return()=>{active=false;};
