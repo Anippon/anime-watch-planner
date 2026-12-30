@@ -23,6 +23,7 @@ import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
 import { savedTracks } from "@/lib/sources";
 import { youtubeSearch } from "@/lib/schedule";
+import { isHidiveOnlyForLatam } from "@/lib/territorial-licenses";
 
 export default function WorkScreen(){
   const params=useLocalSearchParams<{key:string;title?:string;relation?:string;from?:string}>(),router=useRouter(),insets=useSafeAreaInsets();
@@ -63,7 +64,7 @@ export default function WorkScreen(){
         if(active)setWork(prev=>prev?{...prev,malId:prev.malId??x.myanimelist??null,anilistId:prev.anilistId??x.anilist??null}:prev);
       }).catch(()=>{});
       if(w.status!=="FINISHED")void cachedAiringWork(w,attempt>0).then(a=>{
-        if(active){setWork(prev=>prev?{...prev,anilistId:a.anilistId,malId:prev.malId??a.malId,nextAiring:a.nextAiring}:prev);setLastAiringCheck(Date.now());}
+        if(active){setWork(prev=>prev?{...prev,anilistId:a.anilistId,malId:prev.malId??a.malId,nextAiring:a.nextAiring,streamingSites:prev.streamingSites?.length?prev.streamingSites:a.links.map(link=>link.site)}:prev);setLastAiringCheck(Date.now());}
       }).catch(()=>{});
     }).catch(()=>{if(active)setError("No se pudo actualizar la ficha. Los datos guardados siguen disponibles.");});
     return()=>{active=false;};
@@ -81,24 +82,28 @@ export default function WorkScreen(){
   const series=useMemo(()=>work?{...blankSeries(work.title,work.status==="FINISHED"?"finalizado":"simulcast"),id:workKey(work),anilistId:work.anilistId,malId:work.malId,cover:work.cover,totalEpisodes:work.episodes}:undefined,[work]);
   const musicInfo=work?ctx.mal[work.malId??-(work.anilistId??0)]:undefined;
   const songs=savedTracks(musicInfo);
+  const liveWork=work?.anilistId?ctx.live[work.anilistId]:undefined;
+  const workForAdd=work?{...work,streamingSites:[...new Set([...(work.streamingSites??[]),...(liveWork?.links??[]).map(link=>link.site)])]}:undefined;
   if(!work||!series)return <View className="flex-1 justify-center gap-stack bg-background p-margin">
     <Text className="font-bold">{params.title??"Ficha de anime"}</Text>
     <Text>{error||"Consultando ficha…"}</Text>
     {error?<Button onPress={()=>setAttempt(n=>n+1)}>Reintentar</Button>:null}
   </View>;
+  const existing=state?findCatalogWork(state,work):undefined;
+  const isFilm=["MOVIE","OVA","ONA","SPECIAL","TV_SPECIAL"].includes(work.format??"");
+  const hidiveOnly=!isFilm&&isHidiveOnlyForLatam(workForAdd?.streamingSites??[]);
   // Agrega la obra y le busca días según los cupos; si no hay cupo libre queda en la banca. Siempre se puede deshacer.
   const addToCalendar=()=>{
-    if(!state)return;
-    const added=addCatalogWork(state,work);
+    if(!state||!workForAdd)return;
+    const added=addCatalogWork(state,workForAdd);
     const id=workKey(work);
     const mine=added.series.find(x=>x.id===id);
     if(!mine)return;
+    if(mine.status==="descartado"){update(st=>addCatalogWork(st,workForAdd));toast.show({message:"Guardada en descartadas: solo HIDIVE, sin proveedor oficial LATAM."});return;}
     const placed=place(added,mine,today,ctx);
-    update(st=>{const next=addCatalogWork(st,work);return {...next,series:next.series.map(x=>x.id===id?place(next,x,today,ctx):x)};});
+    update(st=>{const next=addCatalogWork(st,workForAdd);return {...next,series:next.series.map(x=>x.id===id?place(next,x,today,ctx):x)};});
     toast.show({message:placed.status==="plan"?`En calendario: ${placed.days.map(d=>DAY_NAMES[d]).join(", ")}`:"No hay cupo libre: quedó en la banca",action:{label:"Deshacer",onPress:()=>update(st=>({...st,series:st.series.filter(x=>x.id!==id)}))}});
   };
-  const existing=state?findCatalogWork(state,work):undefined;
-  const isFilm=["MOVIE","OVA","ONA","SPECIAL","TV_SPECIAL"].includes(work.format??"");
   // A downloaded snapshot is not proof of an upcoming movie's exact release day.
   const needsRelease=isFilm&&work.status!=="FINISHED"&&!work.startDate;
   return <ScrollView className="flex-1 bg-background" contentContainerStyle={{padding:16,paddingBottom:insets.bottom+24,gap:16}}>
@@ -128,9 +133,12 @@ export default function WorkScreen(){
     />
     {work.status!=="FINISHED"?<Button variant="tinted" onPress={()=>setAttempt(n=>n+1)}>{lastAiringCheck?"Actualizar ficha y emisión":"Consultar de nuevo la emisión"}</Button>:null}
     {existing?<Button onPress={()=>router.push({pathname:"/serie/[id]",params:{id:existing.id}})}>Abrir mi ficha</Button>:
-      state?needsRelease?<Text className="text-muted-foreground">Confirma la fecha de estreno antes de añadir esta obra a los viernes.</Text>:<View className="gap-stack">
+      state?needsRelease?<Text className="text-muted-foreground">Confirma la fecha de estreno antes de añadir esta obra a los viernes.</Text>:hidiveOnly?<View className="gap-stack rounded-control bg-secondary p-item">
+        <Text className="font-semibold">Solo aparece en HIDIVE; no se agregará al calendario ni a la banca porque no hay un proveedor oficial LATAM identificado.</Text>
+        <Button variant="tinted" onPress={()=>workForAdd&&update(st=>addCatalogWork(st,workForAdd))}>Guardar en descartadas</Button>
+      </View>:<View className="gap-stack">
         {!isFilm?<Button onPress={addToCalendar}>Añadir al calendario</Button>:null}
-        <Button variant={isFilm?"default":"tinted"} onPress={()=>update(st=>addCatalogWork(st,work))}>{isFilm?"Añadir a la rotación de viernes":"Añadir a la banca"}</Button>
+        <Button variant={isFilm?"default":"tinted"} onPress={()=>workForAdd&&update(st=>addCatalogWork(st,workForAdd))}>{isFilm?"Añadir a la rotación de viernes":"Añadir a la banca"}</Button>
       </View>:null}
     {state ? <RatingPanel state={state} target="series" id={workKey(work)} onRate={(category, score) => rate("series", workKey(work), score, category)} /> : null}
     {editorialSynopsis(work.malId)||work.synopsis?<View className="gap-inline">
