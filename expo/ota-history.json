@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2026.12.30.16",
+    "date": "30/12/2026",
+    "changes": [
+      "La prueba de conectividad de AniList usa una consulta pública mínima de anime.",
+      "Si un servicio devuelve error HTTP, el diagnóstico incluye un fragmento corto de su respuesta; si vence el plazo, lo distingue de otros errores de conexión."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.15",
     "date": "30/12/2026",
     "changes": [

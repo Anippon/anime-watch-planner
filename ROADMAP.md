@@ -1,3 +1,9 @@
+## Afinado de la prueba manual de servicios — 2026-12-30
+- [Informe del teléfono] La exportación adjunta solo contenía la prueba manual: Jikan terminó con solicitud cancelada y AniList respondió HTTP 400. No había hallazgos locales ni comprobación profunda en ese archivo; no demuestra que el calendario o el teléfono estén dañados.
+- [Código] Se sustituyó el chequeo de AniList por una consulta GraphQL pública mínima de un anime. La prueba ahora separa timeout de error de transporte y conserva hasta 220 caracteres del cuerpo de error HTTP para distinguir validación, limitación o respuesta del servicio.
+- [Privacidad] Las solicitudes siguen sin incluir cuenta, calendario ni notas y solo ocurren al tocar el botón manual.
+- [Publicación] OTA 2026.12.30.16; pendiente validación y verificación del manifiesto firmado.
+
 ## Diagnóstico ampliado de compatibilidad del teléfono — 2026-12-30
 - [Código] La comprobación profunda informa fecha/hora local, zona horaria y fecha usada por el calendario; muestra versión, compilación, runtime y si corre código embebido u OTA.
 - [Persistencia] Lee el estado guardado del calendario y contrasta conteos e IDs de series/películas con la sesión visible. No restaura ni escribe contenido.

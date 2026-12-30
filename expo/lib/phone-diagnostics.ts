@@ -43,13 +43,21 @@ export async function previousSessionStatus(): Promise<{status:"Correcto"|"Revis
 
 async function request(name:string,url:string,init?:RequestInit):Promise<{id:string;title:string;status:"Correcto"|"Revisar"|"Sin dato";detail:string}>{
   const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(),8000);
+  let timedOut=false;
+  const timer=setTimeout(()=>{timedOut=true;controller.abort();},8000);
   const started=Date.now();
   try{
     const response=await fetch(url,{...init,signal:controller.signal,headers:{"Content-Type":"application/json",...(init?.headers??{})}});
-    return {id:`service-${name.toLowerCase()}`,title:name,status:response.ok?"Correcto":"Revisar",detail:`Respuesta HTTP ${response.status} · ${Date.now()-started} ms.`};
+    let detail=`Respuesta HTTP ${response.status} · ${Date.now()-started} ms.`;
+    if(!response.ok){
+      try{
+        const body=(await response.text()).replace(/<[^>]*>/g," ").replace(/\s+/g," ").trim().slice(0,220);
+        if(body)detail+=` · ${body}`;
+      }catch{/* El cuerpo de error puede no estar disponible en Android. */}
+    }
+    return {id:`service-${name.toLowerCase()}`,title:name,status:response.ok?"Correcto":"Revisar",detail};
   }catch(error){
-    return {id:`service-${name.toLowerCase()}`,title:name,status:"Revisar",detail:error instanceof Error&&error.name==="AbortError"?"Sin respuesta en 8 segundos; puede ser red, DNS o una demora temporal.":error instanceof Error?error.message:"No se pudo conectar."};
+    return {id:`service-${name.toLowerCase()}`,title:name,status:"Revisar",detail:timedOut?"La prueba superó 8 segundos; revisa red o demora del servicio.":error instanceof Error?`La solicitud no llegó a recibir HTTP: ${error.message}`:"La solicitud no llegó a recibir respuesta HTTP."};
   }finally{clearTimeout(timer);}
 }
 
@@ -57,6 +65,6 @@ async function request(name:string,url:string,init?:RequestInit):Promise<{id:str
 export function probeServiceEndpoints(){
   return Promise.all([
     request("Jikan","https://api.jikan.moe/v4/status"),
-    request("AniList","https://graphql.anilist.co",{method:"POST",body:JSON.stringify({query:"{ SiteStatistics { users } }"})}),
+    request("AniList","https://graphql.anilist.co",{method:"POST",body:JSON.stringify({query:"query { Media(id: 15125, type: ANIME) { id } }"})}),
   ]);
 }
