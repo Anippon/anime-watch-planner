@@ -8,6 +8,7 @@ on:
       - agent/**
       - ota/**
       - scripts/ota-publish.mjs
+      - scripts/apk-update-key.mjs
       - scripts/ota-certificate.mjs
       - scripts/VerifyOtaCertificate.java
       - .github/workflows/ota-publish.yml
@@ -56,6 +57,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24"
+
+      - name: Configure signed APK fallback verification key for the app
+        run: node scripts/apk-update-key.mjs --github-env
 
       - name: Configure Bun
         uses: oven-sh/setup-bun@v2
