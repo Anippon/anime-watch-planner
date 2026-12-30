@@ -49,7 +49,8 @@ export async function resolveMetadata(target: RepairTarget, needCover: boolean, 
       const curated = await fetchAniWork({ malId: null, anilistId: curatedId });
       const year = curated.year ?? (curated.startDate ? Number(curated.startDate.slice(0, 4)) : undefined);
       const yearMatches = !target.year || !year || Math.abs(target.year - year) <= 1;
-      if (curated.anilistId === curatedId && formats(target, curated) && yearMatches) {
+      const formatMatches = target.format === curated.format || target.format === "TV" && curated.format === "TV_SHORT" || target.format === "SPECIAL" && curated.format === "TV_SPECIAL";
+      if (curated.anilistId === curatedId && formatMatches && yearMatches) {
         best = curated;
         trace.attempts.push(`AniList: ficha exacta confirmada por título y formato (ID ${curatedId})`);
         return finish();
