@@ -91,16 +91,18 @@ export function ServiceLink({
         }}
       >
         {pirate ? (
-          <View accessible={false} style={{ width: tileSize + 4, height: tileSize + 4, borderRadius: 8, backgroundColor: "#302B3C", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-            <OnePieceMark size={tileSize + 2} />
+          <View accessible={false} style={{ width: 44, height: 40, borderRadius: 8, backgroundColor: "#302B3C", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <OnePieceMark size={40} />
           </View>
         ) : brand.logo === "primevideo" ? (
           <View accessible={false} style={{ width: tileSize + 38, height: tileSize + 2, borderRadius: 8, backgroundColor: "#0F171E", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
             <PrimeVideoMark width={tileSize + 34} height={tileSize + 1} />
           </View>
-        ) : brand.logo === "hidive" && logo ? (
-          <View accessible={false} style={{ width: tileSize + 34, height: tileSize - 2, borderRadius: 6, overflow: "hidden", backgroundColor: "#000000", flexShrink: 0 }}>
-            <Image source={logo} accessibilityElementsHidden importantForAccessibility="no" resizeMode="cover" style={{ width: "100%", height: "100%" }} />
+        ) : brand.logo === "hidive" ? (
+          <View accessible={false} style={{ width: tileSize + 32, height: tileSize, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <Text style={{ color: "#FFFFFF", fontWeight: "900", fontSize: compact ? 15 : 18, letterSpacing: -0.7 }}>
+              HI<Text style={{ color: "#79E5FF" }}>DIVE</Text>
+            </Text>
           </View>
         ) : logo && appearance ? (
           <View
