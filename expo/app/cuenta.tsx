@@ -139,17 +139,18 @@ export default function AccountScreen() {
     const cancelled=deep.some(item=>item.id==="cancelled");
     const deepIssues=deep.filter(item=>item.severity!=="info"&&item.id!=="cancelled");
     const deepUnknown=deep.filter(item=>["sqlite-unavailable","sqlite-check-failed","catalog-unchecked"].includes(item.id));
-    const phaseTwoIds=["phase2-platforms","phase2-portraits","phase2-historical-art"] as const;
-    for(const id of phaseTwoIds){
+    const phoneDiagnosticIds=["phase2-platforms","phase2-portraits","phase2-historical-art","phase3-translation-module","phase3-translation-models","phase3-translation-sample","phase3-translation-storage","phase3-translation-queue","phase3-translation-check"] as const;
+    for(const id of phoneDiagnosticIds){
       const item=deep.find(candidate=>candidate.id===id);
-      const reported=item?.evidence?.replace("phone-status:","");
+      if(!item)continue;
+      const reported=item.evidence?.replace("phone-status:","");
       const status:PhoneCheckResult["status"]=reported==="Correcto"||reported==="Revisar"||reported==="No disponible"||reported==="Sin dato"?reported:"Sin dato";
-      add(id,item?.title??(id==="phase2-platforms"?"Plataformas informadas":id==="phase2-portraits"?"Retratos por adaptación/temporada":"Ilustraciones históricas"),status,item?.detail??"La comprobación no llegó a esta categoría.");
+      add(id,item.title,status,item.detail);
     }
     const deepStatus=deepIssues.length?"Revisar":cancelled||deepUnknown.length?"Sin dato":"Correcto";
     const samples=deepIssues.slice(0,3).map(item=>item.title).join(" · ");
     add("deep-local","Integridad ampliada del teléfono",deepStatus,
-      `Revisión local de catálogo, SQLite, cabeceras de portadas y duplicados: ${deepIssues.length} incidencias, ${deepUnknown.length} categorías sin dato${samples?` · ${samples}`:""}${cancelled?" · análisis cancelado":""}. No se descargaron archivos ni se modificó el calendario.`);
+      `Revisión local de catálogo, SQLite, traducción, cola, portadas y duplicados: ${deepIssues.length} incidencias, ${deepUnknown.length} categorías sin dato${samples?` · ${samples}`:""}${cancelled?" · análisis cancelado":""}. No se descargaron archivos ni se modificó el calendario.`);
     setPhoneChecks(results);
     setDiagnostic(deep);
     const attention=results.filter(item=>item.status==="Revisar").length;

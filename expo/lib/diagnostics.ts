@@ -127,20 +127,20 @@ export function diagnose(state: UserState | null, ctx: LiveCtx, runtime: Diagnos
 
 /** Análisis profundo: integridad de SQLite, catálogo descargado, archivos de imagen y duplicados. Solo lectura. */
 export async function deepDiagnose(state: UserState | null, ctx: LiveCtx, progress?: (label: string) => void, cancelled: () => boolean = () => false, runtime: DiagnosticRuntime = {}): Promise<DiagnosticIssue[]> {
-  progress?.("1/5 · Calendario, cupos e interfaz");
+  progress?.("1/6 · Calendario, cupos e interfaz");
   const issues = diagnose(state, ctx, runtime).filter((i) => i.id !== "ok");
   try {
     const { cacheDatabase } = await import("./cache-db");
     const db = await cacheDatabase();
     if (!db) issues.push({ id: "sqlite-unavailable", severity: "warning", title: "SQLite no comprobado", detail: "No se pudo abrir la base local: esta categoría quedó sin revisar." });
     else {
-      progress?.("2/5 · Integridad de SQLite");
+      progress?.("2/6 · Integridad de SQLite");
       const rows = await db.getAllAsync<Record<string, string>>("PRAGMA quick_check");
       const messages = rows.flatMap((row) => Object.values(row));
       if (!messages.length || messages.some((m) => m !== "ok")) issues.push({ id: "sqlite-integrity", severity: "error", title: "Integridad SQLite", detail: "La comprobación devolvió incidencias. Guarda un respaldo antes de intervenir." });
       else issues.push({ id: "sqlite-ok", severity: "info", title: "Integridad SQLite", detail: "Comprobación rápida correcta." });
       if (cancelled()) return [...issues, CANCELLED];
-      progress?.("3/5 · Catálogo descargado y métricas");
+      progress?.("3/6 · Catálogo descargado y métricas");
       const info = await downloadInfo();
       if (info) {
         const row = await db.getFirstAsync<{ total: number; missing: number; invalid: number }>(`SELECT count(*) total,
@@ -170,19 +170,60 @@ export async function deepDiagnose(state: UserState | null, ctx: LiveCtx, progre
     }
   } catch { issues.push({ id: "sqlite-check-failed", severity: "warning", title: "Comprobación incompleta", detail: "No fue posible verificar SQLite: esta categoría quedó sin revisar." }); }
   if (cancelled()) return [...issues, CANCELLED];
+  progress?.("4/6 · Traducción local, almacenamiento y cola");
+  try {
+    const [translation,local]=await Promise.all([import("./translate"),import("./mlkit")]);
+    const overview=await translation.translationOverview();
+    const models=await local.modelStates(true);
+    const moduleStatus=local.mlkitAvailable?"Correcto":"No disponible";
+    issues.push({id:"phase3-translation-module",severity:"info",title:"Módulo de traducción local",
+      evidence:"phone-status:"+moduleStatus,
+      detail:local.mlkitAvailable?"Google ML Kit está incluido en esta instalación.":"Esta instalación no expone ML Kit; la traducción local no se puede comprobar aquí."});
+    const modelsReady=local.mlkitAvailable&&models.es==="installed"&&models.ja==="installed";
+    const modelStatus: "Correcto"|"Sin dato"|"No disponible"= !local.mlkitAvailable?"No disponible":modelsReady?"Correcto":"Sin dato";
+    issues.push({id:"phase3-translation-models",severity:"info",title:"Modelos español y japonés",
+      evidence:"phone-status:"+modelStatus,
+      detail:!local.mlkitAvailable?"No hay módulo local en esta instalación.":modelsReady?"Los modelos español y japonés constan como instalados; la traducción local no iniciará descargas.":"Estado: español "+models.es+", japonés "+models.ja+". Si falta alguno, no se descargó durante el diagnóstico."});
+    let sampleStatus: "Correcto"|"Revisar"|"Sin dato"|"No disponible"=modelStatus;
+    let sampleDetail=!local.mlkitAvailable?"No disponible en esta instalación.":!modelsReady?"Sin prueba: falta al menos un modelo; el diagnóstico no lo descargó.":"";
+    if(modelsReady){
+      try{
+        const english=await local.mlkitSend("Good morning.","en");
+        const japanese=await local.mlkitSend("こんにちは。","ja");
+        const good=english.trim().length>0&&english.trim()!=="Good morning."&&japanese.trim().length>0&&japanese.trim()!=="こんにちは。";
+        sampleStatus=good?"Correcto":"Revisar";
+        sampleDetail=good?"Las muestras en inglés y japonés produjeron resultado local. No se usaron datos personales, red, cuota ni guardado de traducciones.":"Una muestra quedó vacía o sin traducir; no se alteró el original ni se descargaron modelos.";
+      }catch(error){sampleStatus="Revisar";sampleDetail=error instanceof Error?error.message:"Falló la prueba local sin descargas.";}
+    }
+    issues.push({id:"phase3-translation-sample",severity:sampleStatus==="Revisar"?"warning":"info",title:"Prueba de traducción local",
+      evidence:"phone-status:"+sampleStatus,detail:sampleDetail});
+    const failedStores=overview.failures.length;
+    const storageStatus=overview.health.lastError||failedStores?"Revisar":overview.saved?.rows||overview.savedInBackup?"Correcto":"Sin dato";
+    issues.push({id:"phase3-translation-storage",severity:storageStatus==="Revisar"?"warning":"info",title:"Traducciones guardadas",
+      evidence:"phone-status:"+storageStatus,
+      detail:(overview.saved?.rows??0)+" registros en SQLite · "+overview.savedInBackup+" en respaldo · "+failedStores+" fallos registrados. Esta lectura confirma presencia y estado informado; no escribe una traducción de prueba."+(overview.health.lastError?" Último error: "+overview.health.lastError+".":"")});
+    const queueStatus=overview.queue.failed?"Revisar":"Correcto";
+    issues.push({id:"phase3-translation-queue",severity:overview.queue.failed?"warning":"info",title:"Cola de traducción",
+      evidence:"phone-status:"+queueStatus,
+      detail:"Estado "+overview.queue.state+" · "+overview.queue.pending+" pendientes · "+overview.queue.done+" completadas · "+overview.queue.failed+" fallidas. Se leyó la cola; no se inició ni canceló ningún trabajo."});
+  } catch(error) {
+    const detail=error instanceof Error?error.message:"No se pudo leer el estado de traducción local.";
+    issues.push({id:"phase3-translation-check",severity:"warning",title:"Comprobación de traducción incompleta",evidence:"phone-status:Revisar",detail});
+  }
+  if (cancelled()) return [...issues, CANCELLED];
   if (state) {
     const images = knownImages(state, ctx);
     for (let index = 0; index < images.length; index++) {
       if (cancelled()) return [...issues, CANCELLED];
       const img = images[index]!;
-      if (index % 10 === 0) progress?.(`4/5 · Archivos de imagen ${index + 1}/${images.length}`);
+      if (index % 10 === 0) progress?.(`5/6 · Archivos de imagen ${index + 1}/${images.length}`);
       if ((await posterStatus(img.url)) === "invalid") {
         const original=issues.find(i=>i.id===img.id);
         const w=img.seriesId?state.series.find(s=>s.id===img.seriesId):state.films.find(f=>"image-film:"+f.id===img.id);
         issues.push({ id: img.id, severity: "error", title: "Archivo de portada dañado", detail: img.title, fix: "Borrar el archivo dañado y descargar la imagen original otra vez.", repair: "image", seriesId: img.seriesId, case: {...original?.case, title:img.title.slice(0,180), malId:w?.malId??undefined, anilistId:w?.anilistId??undefined, format:w?targetFor(w).format:undefined, url:publicCover(img.url), reason:"Archivo local con cabecera inválida"} });
       }
     }
-    progress?.("5/5 · Retratos y arte por adaptación");
+    progress?.("6/6 · Retratos y arte por adaptación");
     const portraitTargets = state.series.filter(series=>series.kind!=="liveaction"&&series.status!=="descartado").flatMap(series=>{
       const parts=seasons(series);
       if(!parts.length)return [{title:series.title,anilistId:series.anilistId,malId:series.malId}];
@@ -222,7 +263,7 @@ export async function deepDiagnose(state: UserState | null, ctx: LiveCtx, progre
       detail:`${completePortraitProfiles} de ${portraitTargets.length} adaptaciones/temporadas tienen páginas de reparto completas en caché; ${portraitProfiles} perfiles, ${portraitCount} retratos con URL, ${unlinkedPortraitTargets} adaptaciones sin IDs exactos y ${missingPortraitFiles} archivos aún no guardados y ${invalidPortraitFiles} archivos locales dañados. Se revisaron IDs exactos, sin descargar imágenes; una página no cacheada queda como sin dato, no como fallo.`});
     issues.push({id:"phase2-historical-art",severity:"info",title:"Ilustraciones históricas por episodio",evidence:"phone-status:Sin dato",
       detail:"No hay una fuente autorizada ni un registro local integrado que permita verificar ilustración, autoría, fecha y episodio. Se marca sin dato verificable; no se descargaron ni atribuyeron imágenes."});
-    progress?.("5/5 · Duplicados locales");
+    progress?.("6/6 · Duplicados locales");
     const ids = new Set<string>();
     for (const s of state.series) { if (ids.has(s.id)) issues.push({ id: "duplicate:" + s.id, severity: "error", title: "Identificador local duplicado", detail: s.title, seriesId: s.id }); ids.add(s.id); }
   }

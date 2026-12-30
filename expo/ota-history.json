@@ -1,5 +1,14 @@
 [
   {
+    "version": "OTA 2026.12.30.14",
+    "date": "30/12/2026",
+    "changes": [
+      "El diagnóstico del teléfono revisa módulo ML Kit, modelos instalados, traducciones locales guardadas y estado de la cola.",
+      "Con ambos modelos presentes, ejecuta muestras fijas de inglés y japonés localmente, sin Internet, cuota, datos personales ni guardar resultados.",
+      "Si faltan modelos, se informa y no se descargan durante el diagnóstico."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.13",
     "date": "30/12/2026",
     "changes": [

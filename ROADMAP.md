@@ -1034,3 +1034,10 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] Ajustes explica el recorrido local japonés→inglés→español. El original se mantiene disponible y la atribución de Google permanece visible.
 - [B] La operación real, calidad de ja→es, modo avión y persistencia después de reiniciar requieren el teléfono físico; no usar emulador.
 - [P][R] OTA 2026.12.30.13 publicada por Actions `52776906284`: manifiesto firmado `205dfd5e-3ed7-43db-a183-8c28dc1006df`, runtime `79478580694d44f678d795293957430bd2b366f3`, 51 recursos y 8.901.967 bytes. Pasaron regresión Android, protocolo OTA, TypeScript, publicación Cloudflare y verificación en vivo de firma/hashes.
+
+
+## Diagnóstico automático del traductor local — 2026-12-30
+- [C] «Comprobar este teléfono» y el análisis profundo leen si ML Kit está incluido, los estados instalados de los modelos español/japonés, el conteo de traducciones de SQLite/respaldo, errores de guardado y el estado de la cola.
+- [C] Si ambos modelos están instalados, ejecuta muestras fijas en inglés y japonés por ML Kit con `download:false`. No usa red, cuota ni textos personales y no guarda las traducciones; si falta un modelo, lo informa sin descargarlo.
+- [Límite] La comprobación no reinicia la app, no confirma supervivencia real después de reiniciar, ni fuerza/reanuda/cancela la cola. Esas conductas se verifican con el teléfono en uso y quedan separadas del estado local que sí puede leer el diagnóstico.
+- [P] OTA 2026.12.30.14 en curso; completar con Actions y verificación en vivo.
