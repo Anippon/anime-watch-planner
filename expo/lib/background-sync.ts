@@ -68,3 +68,23 @@ export async function registerBackgroundSync(): Promise<boolean> {
   } catch { return false; }
 }
 export const backgroundTaskStatus = () => getCache<BackgroundTaskStatus>(STATUS_KEY);
+export interface BackgroundSystemCheck { supported: boolean; available?: boolean; registered?: boolean; status?: string; error?: string }
+/** Lee disponibilidad y registro real de Android sin ejecutar ni reprogramar la tarea. */
+export async function inspectBackgroundSystem(): Promise<BackgroundSystemCheck> {
+  if (!BackgroundTask || !TaskManager) return { supported: false };
+  try {
+    const [status, registered] = await Promise.all([
+      BackgroundTask.getStatusAsync(),
+      TaskManager.isTaskRegisteredAsync(BACKGROUND_TASK),
+    ]);
+    return {
+      supported: true,
+      available: status === BackgroundTask.BackgroundTaskStatus.Available,
+      registered,
+      status: String(status),
+    };
+  } catch (error) {
+    return { supported: true, error: error instanceof Error ? error.message : "No se pudo leer el estado de Android." };
+  }
+}
+
