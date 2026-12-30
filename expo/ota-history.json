@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2026.12.30.20",
+    "date": "30/12/2026",
+    "changes": [
+      "La app mantiene la API oficial de MyAnimeList como fuente preferida y sustituye Jikan público por Tenrai como respaldo compatible para catálogo, ficha, episodios, relaciones y temas.",
+      "AnimeThemes continúa completando títulos y artistas por ID exacto de MAL/AniList. No se usan sus archivos de audio/video; los enlaces TV y Full siguen siendo externos y editables cuando falta una fuente oficial verificable."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.19",
     "date": "30/12/2026",
     "changes": [

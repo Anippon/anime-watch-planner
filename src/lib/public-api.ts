@@ -5,7 +5,7 @@ const delay = (ms: number) => new Promise<void>(r => setTimeout(r, ms));
 
 export async function publicJson<T>(url: string, options: RequestInit = {}, ms = 10000): Promise<T> {
   const host = /^https:\/\/([^/]+)/.exec(url)?.[1] ?? "";
-  const interval = host === "api.jikan.moe" ? 400 : host === "graphql.anilist.co" ? 2100 : 0;
+  const interval = host === "api.tenrai.org" ? 250 : host === "graphql.anilist.co" ? 2100 : 0;
   const now = Date.now();
   if ((blocked.get(host) ?? 0) > now) throw new Error(host + ": límite temporal de consultas");
   const start = Math.max(now, clocks.get(host) ?? 0);
@@ -44,5 +44,5 @@ export async function aniQuery<T>(query: string, variables: Record<string, unkno
   if (!r.data) throw new Error(r.errors?.[0]?.message || "AniList no devolvió datos");
   return r.data;
 }
-export const JIKAN = "https://api.jikan.moe/v4";
+export const TENRAI = "https://api.tenrai.org/v1";
 export const positiveId = (n:unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0;

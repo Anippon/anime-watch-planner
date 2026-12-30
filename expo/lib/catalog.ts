@@ -1,4 +1,4 @@
-import { aniQuery, JIKAN, positiveId, publicJson } from "./public-api";
+import { aniQuery, TENRAI, positiveId, publicJson } from "./public-api";
 import type { Series, UserState, FilmType } from "./types";
 import { blankSeries } from "./season";
 import { readDisk,writeDisk } from "./profile-cache";
@@ -131,7 +131,7 @@ async function malPage(q:string,page:number,format:CatalogFormat,status:CatalogS
     const rows=official.items.map(malShape).filter(m=>positiveId(m.mal_id)&&allowedFormat(formatMal(m.type))).map(malWork);
     return {rows:query!.kind==="ranking"?rows:rows.filter(w=>sameFormat(format,w.format)),page,more:official.more,provider:"MyAnimeList"};
   }
-  // Respaldo: Jikan, solo si la API oficial no está disponible o no tiene una consulta equivalente.
+  // Respaldo: Tenrai, solo si la API oficial no está disponible o no tiene una consulta equivalente.
   const p=new URLSearchParams({page:String(page),limit:"20",sfw:"true"});
   if(q) p.set("q",q);
   if(filters.order||!q){p.set("order_by",filters.order==="score"?"score":filters.order==="popularity"?"scored_by":filters.order==="date"?"start_date":filters.order==="alpha"?"title":"members");p.set("sort",filters.order==="alpha"?"asc":"desc");}
@@ -145,7 +145,7 @@ async function malPage(q:string,page:number,format:CatalogFormat,status:CatalogS
   if(filters.minScore && Number(filters.minScore)>0) p.set("min_score", String(Number(filters.minScore)));
   const genre=genreOf(filters.genre);if(genre)p.set("genres",String(genre.mal));
   
-  const r=await publicJson<{data:MalAnime[];pagination?:{has_next_page:boolean}}>(JIKAN+"/anime?"+p.toString());
+  const r=await publicJson<{data:MalAnime[];pagination?:{has_next_page:boolean}}>(TENRAI+"/anime?"+p.toString());
   if(!Array.isArray(r.data)) throw new Error("Respuesta de MAL incompleta");
   return {rows:r.data.filter(m=>positiveId(m.mal_id)&&allowedFormat(formatMal(m.type))).map(malWork),page,more:!!r.pagination?.has_next_page,provider:"MyAnimeList"};
 }
@@ -210,7 +210,7 @@ export function cachedAiringWork(ids:WorkIds,force=false):Promise<Work>{
 export async function fetchMalWork(id:number):Promise<Work>{
   const official=await officialAnime(id);
   if(official)return malWork(malShape(official));
-  const r=await publicJson<{data:MalAnime}>(JIKAN+"/anime/"+id);
+  const r=await publicJson<{data:MalAnime}>(TENRAI+"/anime/"+id);
   if(r.data?.mal_id!==id)throw new Error("MAL no coincide");
   return malWork(r.data);
 }
@@ -234,7 +234,7 @@ async function loadCatalogRelations(ids:WorkIds):Promise<WorkRelation[]>{
       const official=await officialAnime(ids.malId);
       if(official?.related.length)return official.related.filter(n=>positiveId(n.id)&&n.id!==ids.malId&&allowedFormat(n.mediaType?.toUpperCase())).map(n=>({relation:n.relation,
         work:{malId:n.id,anilistId:null,title:n.title,cover:null,format:n.mediaType?formatMal(n.mediaType==="tv"?"TV":n.mediaType):null,episodes:null,startDate:null,status:"",source:"MyAnimeList" as const}}));
-      const r=await publicJson<{data:{relation:string;entry:{mal_id:number;type:string;name:string}[]}[]}>(JIKAN+"/anime/"+ids.malId+"/relations");
+      const r=await publicJson<{data:{relation:string;entry:{mal_id:number;type:string;name:string}[]}[]}>(TENRAI+"/anime/"+ids.malId+"/relations");
       if(!Array.isArray(r.data))throw new Error("Relaciones incompletas");
       return r.data.flatMap(e=>e.entry.filter(n=>n.type==="anime"&&positiveId(n.mal_id)&&n.mal_id!==ids.malId).map(n=>({relation:e.relation,
         work:{malId:n.mal_id,anilistId:null,title:n.name,cover:null,format:null,episodes:null,startDate:null,status:"",source:"MyAnimeList" as const}})));

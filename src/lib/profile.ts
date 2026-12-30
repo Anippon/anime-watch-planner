@@ -1,7 +1,7 @@
 import { readDisk, writeDisk } from "./profile-cache";
 import type { Series } from "./types";
 import { names } from "./names";
-import { aniQuery, JIKAN, publicJson, positiveId } from "./public-api";
+import { aniQuery, TENRAI, publicJson, positiveId } from "./public-api";
 import { crossIds, formatMal, statusMal, type MalAnime } from "./catalog";
 
 type Person = { id: number; name: { full: string; native?: string | undefined; alternative?: string[] | undefined }; image?: { medium?: string | undefined; large?: string | undefined } | undefined | undefined; siteUrl?: string | undefined; description?: string | undefined };
@@ -88,28 +88,28 @@ export function profile(s:Series,cast=1,crew=1,onOld?:(v:Media)=>void,section:Se
 type MalPerson={mal_id:number;name:string;url?:string;images?:{jpg?:{image_url?:string;large_image_url?:string}}};
 const malPerson = (p:MalPerson):Person => ({id:p.mal_id,name:{full:p.name},image:{medium:p.images?.jpg?.image_url,large:p.images?.jpg?.large_image_url},siteUrl:p.url});
 function asMedia(m:MalAnime):Media {
-  return {id:0,idMal:m.mal_id,provider:"MyAnimeList · Jikan",title:{romaji:m.title,english:m.title_english??undefined,native:m.title_japanese??undefined},
+  return {id:0,idMal:m.mal_id,provider:"MyAnimeList · Tenrai",title:{romaji:m.title,english:m.title_english??undefined,native:m.title_japanese??undefined},
     synonyms:m.title_synonyms,description:m.synopsis??undefined,format:formatMal(m.type)??undefined,
     duration:Number(m.duration?.match(/\d+/)?.[0])||undefined,episodes:m.episodes??undefined,source:m.source,status:statusMal(m.status),
     seasonYear:m.year??undefined,genres:m.genres?.map(x=>x.name),averageScore:m.score?m.score*10:undefined,popularity:m.members??undefined,
     studios:{nodes:m.studios??[]},externalLinks:(m.external??[]).map(x=>({site:x.name,url:x.url}))};
 }
 async function malProfile(id:number,s:Series,cast:number,crew:number,section:Section):Promise<Media> {
-  const minimal:Media={id:s.anilistId??0,idMal:id,provider:"MyAnimeList · Jikan",title:{romaji:s.title},status:s.kind==="finalizado"?"FINISHED":undefined};
+  const minimal:Media={id:s.anilistId??0,idMal:id,provider:"MyAnimeList · Tenrai",title:{romaji:s.title},status:s.kind==="finalizado"?"FINISHED":undefined};
   const loadInfo=async()=>{
-    const r=await request<{data:MalAnime}>(JIKAN+"/anime/"+id+"/full").catch(()=>request<{data:MalAnime}>(JIKAN+"/anime/"+id));
+    const r=await request<{data:MalAnime}>(TENRAI+"/anime/"+id+"/full").catch(()=>request<{data:MalAnime}>(TENRAI+"/anime/"+id));
     if(r.data?.mal_id!==id)throw new Error("Ficha MAL incorrecta");
     return asMedia(r.data);
   };
   const loadCast=async()=>{
-    const r=await request<{data:{character:MalPerson;role:string;voice_actors:{person:MalPerson;language:string}[]}[]}>(JIKAN+"/anime/"+id+"/characters");
+    const r=await request<{data:{character:MalPerson;role:string;voice_actors:{person:MalPerson;language:string}[]}[]}>(TENRAI+"/anime/"+id+"/characters");
     if(!Array.isArray(r.data))throw new Error("Reparto MAL incompleto");
     return {edges:r.data.slice((cast-1)*12,cast*12).map(x=>({role:x.role.toUpperCase(),node:malPerson(x.character),
       voiceActors:(x.voice_actors??[]).filter(v=>v.language.toLowerCase()==="japanese").map(v=>malPerson(v.person))})),
       pageInfo:{hasNextPage:r.data.length>cast*12}};
   };
   const loadCrew=async()=>{
-    const r=await request<{data:{person:MalPerson;positions:string[]}[]}>(JIKAN+"/anime/"+id+"/staff");
+    const r=await request<{data:{person:MalPerson;positions:string[]}[]}>(TENRAI+"/anime/"+id+"/staff");
     if(!Array.isArray(r.data))throw new Error("Producción MAL incompleta");
     const edges=r.data.flatMap(x=>(x.positions??[]).map(role=>({role,node:malPerson(x.person)})));
     return {edges:edges.slice((crew-1)*25,crew*25),pageInfo:{hasNextPage:edges.length>crew*25}};
@@ -199,7 +199,7 @@ export function details(s: Series, m?: Media) {
 }
 
 export type Episode = { mal_id:number; title:string; title_japanese?:string; aired:string; score?:number; filler?:boolean; recap?:boolean; synopsis?:string; duration?:number };
-const base = "https://api.jikan.moe/v4/anime/";
+const base = "https://api.tenrai.org/v1/anime/";
 type Page = { items:Episode[]; page:number; last:number };
 export function episodes(id:number, page=1, done=false, onOld?:(v:Page)=>void) {
   return cached<Page>("aired2:"+id+":"+page,

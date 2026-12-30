@@ -64,7 +64,7 @@ async function request(name:string,url:string,init?:RequestInit):Promise<{id:str
 /** Solo se llama por acción manual. Envía consultas públicas mínimas sin identidad ni datos del usuario. */
 export function probeServiceEndpoints(){
   return Promise.all([
-    request("Jikan","https://api.jikan.moe/v4/status"),
+    request("Tenrai","https://api.tenrai.org/v1/anime/1/themes"),
     request("AniList","https://graphql.anilist.co",{method:"POST",body:JSON.stringify({query:"query { Media(id: 15125, type: ANIME) { id } }"})}),
   ]);
 }

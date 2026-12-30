@@ -1075,3 +1075,11 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] La ficha permite editar y guardar enlaces HTTPS separados para la versión TV y Full de cada tema musical. Los cambios se guardan en la ficha local de la obra y aparecen en sus botones existentes.
 - [C] Si un campo queda vacío, se mantiene el botón de búsqueda externa. Se rechazan direcciones que no sean HTTPS o que incluyan credenciales. No hay descarga ni reproductor de audio dentro de la app.
 - [Pend] La cobertura de enlaces exactos oficiales y evidencia de disponibilidad territorial sigue dependiendo de fuentes verificables; la comprobación visual en teléfono real queda pendiente. No usar emulador.
+
+
+## Fase 4 — fuentes de música y respaldo MAL — 2026-12-30
+- [C] AnimeThemes conserva la consulta por ID verificado de MAL/AniList para completar títulos y artistas de OP/ED. Tenrai completa los nombres de temas cuando la API oficial MAL no los entrega; al combinar fuentes se conservan nombres romanizados de MAL y artistas de AnimeThemes.
+- [C] Se reemplazó la API pública Jikan, ya discontinuada, por Tenrai en las rutas de respaldo Expo y web para catálogo, ficha, episodios, relaciones, nota/seguidores y temas. La API oficial de MAL sigue siendo preferida cuando responde.
+- [Límite] Tenrai es un servicio externo gratuito sin SLA; documenta límites públicos de 4 solicitudes por segundo y 120 por minuto. La app conserva cachés y gestión de límites del proveedor. El cambio no garantiza disponibilidad continua.
+- [Límite] Las fuentes de metadata no prueban derechos ni disponibilidad territorial de música. No se descargan ni reproducen los videos de AnimeThemes. Enlaces exactos TV/Full siguen requiriendo una URL externa oficial o edición manual.
+- [P][R] OTA 2026.12.30.20 publicada tras regresión Android, protocolo OTA, TypeScript, firma y verificación en vivo de los recursos. Runtime Android conservado; consulta el historial de OTA para ID de manifiesto y tamaño de esta publicación.

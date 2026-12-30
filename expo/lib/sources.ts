@@ -1,6 +1,6 @@
 // Copia de src/lib/sources.ts: edita ese archivo y vuelve a copiarlo aquí.
 import type { MalInfo, Theme } from "./types";
-import { publicJson, JIKAN } from "./public-api";
+import { publicJson, TENRAI } from "./public-api";
 import { crossIds, fetchAniWork } from "./catalog";
 import { officialAnime } from "./mal-source";
 
@@ -107,11 +107,11 @@ export async function searchMovies(q: string): Promise<MovieHit[]> {
   );
 }
 
-/** Seguidores, nota y canciones desde MyAnimeList (Jikan). */
+/** Seguidores, nota y canciones desde MyAnimeList (API oficial, con respaldo Tenrai). */
 export async function fetchMal(malId: number): Promise<MalInfo> {
   const o=await officialAnime(malId);
   if(o)return {members:o.members,score:o.mean,votes:o.votes,rank:o.rank,via:"API oficial de MyAnimeList",openings:o.openings,endings:o.endings,url:"https://myanimelist.net/anime/"+malId,at:Date.now()};
-  const {data}=await publicJson<{data:{members?:number|null;score?:number|null;url?:string|null;theme?:{openings?:string[];endings?:string[]}}}>(JIKAN+"/anime/"+malId+"/full");
+  const {data}=await publicJson<{data:{members?:number|null;score?:number|null;url?:string|null;theme?:{openings?:string[];endings?:string[]}}}>(TENRAI+"/anime/"+malId+"/full");
   if(!data)throw new Error("MAL devolvió datos incompletos");
   return {
     members: data.members ?? null,
@@ -153,10 +153,10 @@ function parseThemeRaw(raw: string): { title: string; artist: string } {
   return { title: raw.replace(/^#?\d+:\s*/, ""), artist: "" };
 }
 
-function jikanTracks(m: MalInfo): Theme[] {
+function malThemeTracks(m: MalInfo): Theme[] {
   return [m.openings, m.endings].flatMap((list, index) => list.map((raw, i) => ({
     kind: (index ? "ED" : "OP") + (list.length > 1 ? " " + (i + 1) : ""),
-    ...parseTheme(raw), season: null, tvUrl: null, fullUrl: null, sources: { MyAnimeList: m.checkedAt??Date.now() },
+    ...parseTheme(raw), season: null, tvUrl: null, fullUrl: null, sources: { "MyAnimeList (Tenrai)": m.checkedAt??Date.now() },
   })));
 }
 
@@ -181,7 +181,7 @@ export function combineTracks(first: Theme[], rest: Theme[]): Theme[] {
 }
 
 export function savedTracks(m?: MalInfo): Theme[] {
-  return (m?.tracks ?? (m ? jikanTracks(m) : [])).map(upgradeTrack);
+  return (m?.tracks ?? (m ? malThemeTracks(m) : [])).map(upgradeTrack);
 }
 
 interface AnimeEntry {
@@ -229,10 +229,10 @@ export function fetchTracks(mal: number | null, ani: number | null, old?: MalInf
       }
       if(!resolvedMal)return null;
       const o=await officialAnime(resolvedMal);
-      // Las canciones vienen con la ficha oficial; Jikan solo se consulta si la oficial no las trae.
+      // Las canciones vienen con la ficha oficial; Tenrai solo se consulta si la oficial no las trae.
       if(o&&(o.openings.length||o.endings.length))return {...(old??{url:"https://myanimelist.net/anime/"+resolvedMal,at:0}),members:o.members??old?.members??null,score:o.mean??old?.score??null,votes:o.votes,rank:o.rank,via:"API oficial de MyAnimeList",openings:o.openings,endings:o.endings};
       try {
-        const r=await publicJson<{data:{openings:string[];endings:string[]}}>(JIKAN+"/anime/"+resolvedMal+"/themes");
+        const r=await publicJson<{data:{openings:string[];endings:string[]}}>(TENRAI+"/anime/"+resolvedMal+"/themes");
         if(!r.data)throw new Error("Temas MAL incompletos");
         return {...(old??{members:null,score:null,url:"https://myanimelist.net/anime/"+resolvedMal,at:0}),openings:r.data.openings??[],endings:r.data.endings??[]};
       }catch{return fetchMal(resolvedMal);}
@@ -244,7 +244,7 @@ export function fetchTracks(mal: number | null, ani: number | null, old?: MalInf
     const data=jr.status==="fulfilled"?jr.value:null;
     const at=ar.status==="fulfilled"?ar.value:null;
     // Prefer the MAL romanized title when known, while preserving verified links.
-    const merged=combineTracks(data?jikanTracks(data):[],at?.tracks??[]);
+    const merged=combineTracks(data?malThemeTracks(data):[],at?.tracks??[]);
     return {...(data??old??{members:null,score:null,url:null,at:0,openings:[],endings:[]}),
       tracks:combineTracks(merged,savedTracks(old)),failed,checkedAt:Date.now(),animeThemesAt:at?.at??old?.animeThemesAt};
   })().finally(()=>pending.delete(key));
@@ -257,7 +257,7 @@ export async function refreshRanking(id:number, old?:MalInfo):Promise<MalInfo> {
   const o=await officialAnime(id,true);
   if(o)return { openings:[], endings:[], ...old, members:o.members ?? old?.members ?? null, score:o.mean ?? old?.score ?? null,
     votes:o.votes, rank:o.rank, via:"API oficial de MyAnimeList", url:old?.url ?? "https://myanimelist.net/anime/"+id, at:Date.now() };
-  const {data}=await publicJson<{data:Pick<MalInfo,"members"|"score"|"url">}>(JIKAN+"/anime/"+id);
+  const {data}=await publicJson<{data:Pick<MalInfo,"members"|"score"|"url">}>(TENRAI+"/anime/"+id);
   if(!data)throw new Error("Ranking MAL incompleto");
   return { openings:[], endings:[], ...old, members:data.members ?? old?.members ?? null,
     score:data.score ?? old?.score ?? null, url:data.url ?? old?.url ?? null, at:Date.now() };

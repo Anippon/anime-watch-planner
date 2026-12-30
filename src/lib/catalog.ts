@@ -1,4 +1,4 @@
-import { aniQuery, JIKAN, positiveId, publicJson } from "./public-api";
+import { aniQuery, TENRAI, positiveId, publicJson } from "./public-api";
 import type { Series, UserState, FilmType } from "./types";
 import { blankSeries } from "./season";
 import { readDisk,writeDisk } from "./profile-cache";
@@ -95,7 +95,7 @@ async function malPage(q:string,page:number,format:CatalogFormat,status:CatalogS
   if(q) p.set("q",q); else {p.set("order_by","members");p.set("sort","desc");}
   if(format!=="ALL") p.set("type",format.toLowerCase());
   if(status!=="all")p.set("status",status);
-  const r=await publicJson<{data:MalAnime[];pagination?:{has_next_page:boolean}}>(JIKAN+"/anime?"+p.toString());
+  const r=await publicJson<{data:MalAnime[];pagination?:{has_next_page:boolean}}>(TENRAI+"/anime?"+p.toString());
   if(!Array.isArray(r.data)) throw new Error("Respuesta de MAL incompleta");
   return {rows:r.data.filter(m=>positiveId(m.mal_id)&&allowedFormat(formatMal(m.type))).map(malWork),page,more:!!r.pagination?.has_next_page,provider:"MyAnimeList"};
 }
@@ -154,7 +154,7 @@ export async function fetchAniWork(ids:WorkIds):Promise<Work>{
   return aniWork(d.Media);
 }
 export async function fetchMalWork(id:number):Promise<Work>{
-  const r=await publicJson<{data:MalAnime}>(JIKAN+"/anime/"+id);
+  const r=await publicJson<{data:MalAnime}>(TENRAI+"/anime/"+id);
   if(r.data?.mal_id!==id)throw new Error("MAL no coincide");
   return malWork(r.data);
 }
@@ -170,7 +170,7 @@ export const relationLabel=(s:string)=>relationName[s.toUpperCase().replace(/[\s
 async function loadCatalogRelations(ids:WorkIds):Promise<WorkRelation[]>{
   if(ids.malId){
     try{
-      const r=await publicJson<{data:{relation:string;entry:{mal_id:number;type:string;name:string}[]}[]}>(JIKAN+"/anime/"+ids.malId+"/relations");
+      const r=await publicJson<{data:{relation:string;entry:{mal_id:number;type:string;name:string}[]}[]}>(TENRAI+"/anime/"+ids.malId+"/relations");
       if(!Array.isArray(r.data))throw new Error("Relaciones incompletas");
       return r.data.flatMap(e=>e.entry.filter(n=>n.type==="anime"&&positiveId(n.mal_id)&&n.mal_id!==ids.malId).map(n=>({relation:e.relation,
         work:{malId:n.mal_id,anilistId:null,title:n.name,cover:null,format:null,episodes:null,startDate:null,status:"",source:"MyAnimeList" as const}})));

@@ -44,7 +44,7 @@ async function requestJson<T>(url: string, options: RequestInit = {}, ms = 10000
   await requireNetwork();
   await loadProviderHealth();
   const host = /^https:\/\/([^/]+)/.exec(url)?.[1] ?? "";
-  const interval = host === "api.jikan.moe" ? 400 : host === "graphql.anilist.co" ? 2100 : 0;
+  const interval = host === "api.tenrai.org" ? 250 : host === "graphql.anilist.co" ? 2100 : 0;
   const now = Date.now();
   if ((blocked.get(host) ?? 0) > now) throw new Error(host + ": límite temporal de consultas");
   const start = Math.max(now, clocks.get(host) ?? 0);
@@ -113,7 +113,7 @@ export async function providerCall<T>(host: string, run: () => Promise<T>, ignor
   }
 }
 /** Fuentes de respaldo: su caída no es un problema mientras la fuente principal responda. */
-export const FALLBACK_HOSTS = ["api.jikan.moe"];
+export const FALLBACK_HOSTS = ["api.tenrai.org"];
 export async function aniQuery<T>(query: string, variables: Record<string, unknown> = {}) {
   const r = await publicJson<{data?:T; errors?:{message?:string}[]}>("https://graphql.anilist.co", {
     method:"POST", headers:{"Content-Type":"application/json",Accept:"application/json"},
@@ -123,6 +123,6 @@ export async function aniQuery<T>(query: string, variables: Record<string, unkno
   if (!r.data) throw new Error(r.errors?.[0]?.message || "AniList no devolvió datos");
   return r.data;
 }
-export const JIKAN = "https://api.jikan.moe/v4";
+export const TENRAI = "https://api.tenrai.org/v1";
 export const positiveId = (n:unknown): n is number => typeof n === "number" && Number.isSafeInteger(n) && n > 0;
 
