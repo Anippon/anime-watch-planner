@@ -1,5 +1,14 @@
 [
   {
+    "version": "OTA 2026.12.30.13",
+    "date": "30/12/2026",
+    "changes": [
+      "La traducción local de japonés usa los modelos que la app instala: primero japonés→inglés y luego inglés→español.",
+      "Ajustes aclara que el proceso se realiza en el teléfono y que la traducción no inicia descargas por sorpresa.",
+      "Se mantiene disponible el texto original y su atribución a Google ML Kit."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.12",
     "date": "30/12/2026",
     "changes": [

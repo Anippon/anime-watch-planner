@@ -62,7 +62,7 @@ export function TranslationPanel() {
 
       <Text className="text-[15px] font-bold">Traductor en el teléfono ({LOCAL_PROVIDER})</Text>
       {mlkitAvailable ? <>
-        <Note>Traduce sin conexión, sin cuenta y sin límite diario. Necesita descargar una vez los modelos de español y japonés (el inglés ya viene incluido).</Note>
+        <Note>Traduce sin conexión, sin cuenta y sin límite diario. Necesita descargar una vez los modelos de español y japonés (el inglés ya viene incluido). El japonés se traduce en dos pasos locales: japonés→inglés→español.</Note>
         {models ? (Object.keys(MODEL_NAMES) as ModelLang[]).map((l) => (
           <View key={l} className="flex-row items-center gap-inline">
             <Text className="flex-1 text-[15px]">{MODEL_NAMES[l]}{l === "en" ? " · incluido" : ""}</Text>

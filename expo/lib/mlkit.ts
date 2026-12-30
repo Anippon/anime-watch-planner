@@ -68,8 +68,13 @@ export async function mlkitReady(from: Lang): Promise<boolean> {
 }
 export async function mlkitSend(chunk: string, from: Lang): Promise<string> {
   if (!Native) throw new Error("Traductor local no incluido en esta instalación.");
-  // `download: false`: traducir nunca descarga por sorpresa; los modelos solo bajan desde la descarga explícita o automática por Wi-Fi.
-  return (await Native.Translation.translateAsync(chunk, { from: source(from), to: "es", download: false })).text;
+  // `download: false`: traducir nunca descarga por sorpresa. Ajustes instala ja→en y en→es;
+  // se encadenan aquí para usar exactamente esos modelos también sin conexión.
+  if (from === "ja") {
+    const english = (await Native.Translation.translateAsync(chunk, { from: "ja", to: "en", download: false })).text;
+    return (await Native.Translation.translateAsync(english, { from: "en", to: "es", download: false })).text;
+  }
+  return (await Native.Translation.translateAsync(chunk, { from: "en", to: "es", download: false })).text;
 }
 
 function folderBytes(dir: Directory, depth = 0): number {
