@@ -121,6 +121,10 @@ function capacity(state: UserState, kind: Series["kind"], day: number): number {
 
 /** Pone la serie en el calendario respetando el cupo; si no hay espacio queda en la banca. */
 export function place(state: UserState, s: Series, today: string, ctx: LiveCtx): Series {
+  const live = liveOf(s, ctx);
+  if (isHidiveOnlyForLatam(live?.links.map((link) => link.site) ?? [], s.platform, s.territorialLicenseEvidence)) {
+    return { ...s, status: "descartado", days: [], discardReason: "Solo HIDIVE; sin proveedor oficial LATAM" };
+  }
   const others = state.series.filter((o) => o.id !== s.id && o.kind === s.kind && isActive(o, today, ctx));
   const load = (d: number) => others.filter((o) => o.days.includes(d)).length;
   const free = (d: number) => load(d) < capacity(state, s.kind, d);
