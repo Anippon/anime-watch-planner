@@ -10,6 +10,8 @@ import { downloadInfo } from "./local-catalog";
 import { FALLBACK_HOSTS, providerHealth } from "./public-api";
 import { addDays, dayPlan, isValidISO, type LiveCtx } from "./schedule";
 import { place } from "./season";
+import { exactArtworkIds, seasons } from "./artwork";
+import { inspectCachedCharacterPortraitPage } from "./profile";
 import type { UserState } from "./types";
 import { publicCover, repairCause, REPAIR_V, settledManual, targetFor } from "./diagnostic-metadata";
 import type { RepairTrace } from "./diagnostic-repair";
@@ -144,12 +146,22 @@ export async function deepDiagnose(state: UserState | null, ctx: LiveCtx, progre
         const row = await db.getFirstAsync<{ total: number; missing: number; invalid: number }>(`SELECT count(*) total,
           sum(CASE WHEN json_valid(payload) THEN CASE WHEN COALESCE(json_extract(payload,'$.cover'),'')='' THEN 1 ELSE 0 END ELSE 0 END) missing,
           sum(CASE WHEN json_valid(payload) THEN 0 ELSE 1 END) invalid FROM offline_catalog WHERE revision=?`, info.revision);
+        const platformRow = await db.getFirstAsync<{ total: number; known: number }>(`SELECT count(*) total,
+          COALESCE(sum(CASE WHEN json_valid(payload) AND json_type(payload,'$.streamingSites')='array' AND json_array_length(payload,'$.streamingSites')>0 THEN 1 ELSE 0 END),0) known
+          FROM offline_catalog WHERE revision=?`, info.revision);
+        const platformStatus = (platformRow?.known ?? 0) > 0 ? "Correcto" : "Sin dato";
+        issues.push({ id: "phase2-platforms", severity: "info", title: "Plataformas informadas del catálogo",
+          evidence: "phone-status:" + platformStatus,
+          detail: platformRow ? `${platformRow.known} de ${platformRow.total} obras tienen plataformas informadas por la fuente. El diagnóstico confirma datos para el filtro, no licencia ni disponibilidad en Chile.` : "No se pudo leer la cobertura de plataformas del catálogo local." });
         if (row) {
           issues.push({ id: "catalog-count", severity: row.total === info.count ? "info" : "error", title: "Registros del catálogo", detail: `${row.total} de ${info.count} registros declarados por la edición activa.` });
           if (row.invalid) issues.push({ id: "catalog-json", severity: "error", title: "Registros ilegibles", detail: `${row.invalid} registros JSON no válidos. Conserva la edición anterior hasta importar una válida.` });
           if (row.missing) issues.push({ id: "catalog-covers", severity: "info", title: "Obras sin URL de portada", detail: `${row.missing} obras sin portada en la edición local. No equivale a archivos dañados.` });
         }
-      } else issues.push({ id: "catalog-unchecked", severity: "info", title: "Catálogo histórico no descargado", detail: "No hay una edición activa para comprobar." });
+      } else {
+        issues.push({ id: "catalog-unchecked", severity: "info", title: "Catálogo histórico no descargado", detail: "No hay una edición activa para comprobar." });
+        issues.push({ id: "phase2-platforms", severity: "info", title: "Plataformas informadas del catálogo", evidence: "phone-status:Sin dato", detail: "No hay una edición local para revisar plataformas. No se consultó ninguna fuente externa." });
+      }
       const metrics = await db.getFirstAsync<{ legacy: number; invalid: number }>(`SELECT
         sum(CASE WHEN json_valid(payload) THEN CASE WHEN json_type(payload,'$.popularity') IS NULL AND json_type(payload,'$.votes') IS NOT NULL THEN 1 ELSE 0 END ELSE 0 END) legacy,
         sum(CASE WHEN json_valid(payload) THEN CASE WHEN json_extract(payload,'$.score') NOT BETWEEN 0 AND 10 OR json_extract(payload,'$.votes')<0 THEN 1 ELSE 0 END ELSE 1 END) invalid FROM catalog_seen`);
@@ -170,6 +182,46 @@ export async function deepDiagnose(state: UserState | null, ctx: LiveCtx, progre
         issues.push({ id: img.id, severity: "error", title: "Archivo de portada dañado", detail: img.title, fix: "Borrar el archivo dañado y descargar la imagen original otra vez.", repair: "image", seriesId: img.seriesId, case: {...original?.case, title:img.title.slice(0,180), malId:w?.malId??undefined, anilistId:w?.anilistId??undefined, format:w?targetFor(w).format:undefined, url:publicCover(img.url), reason:"Archivo local con cabecera inválida"} });
       }
     }
+    progress?.("5/5 · Retratos y arte por adaptación");
+    const portraitTargets = state.series.filter(series=>series.kind!=="liveaction"&&series.status!=="descartado").flatMap(series=>{
+      const parts=seasons(series);
+      if(!parts.length)return [{title:series.title,anilistId:series.anilistId,malId:series.malId}];
+      return parts.map((part,index)=>{
+        const ids=exactArtworkIds(series,ctx.live,index);
+        return {title:part.name,anilistId:ids.anilistId,malId:ids.malId};
+      });
+    }).slice(0,300);
+    let portraitProfiles=0, completePortraitProfiles=0, portraitCount=0, missingPortraitFiles=0, invalidPortraitFiles=0, unlinkedPortraitTargets=0;
+    const portraitUrls=new Set<string>();
+    for(const target of portraitTargets){
+      if(cancelled())return [...issues,CANCELLED];
+      if(!target.anilistId&&!target.malId){unlinkedPortraitTargets++;continue;}
+      let pagesComplete=true, hasProfile=false, hasPortrait=false;
+      for(let page=1;page<=20;page++){
+        const cached=await inspectCachedCharacterPortraitPage({title:target.title,anilistId:target.anilistId??null,malId:target.malId??null},page);
+        if(!cached.cached){pagesComplete=false;break;}
+        hasProfile=true;
+        if(!cached.qualityChecked){pagesComplete=false;break;}
+        portraitCount+=cached.imageUrls.length;
+        if(cached.imageUrls.length)hasPortrait=true;
+        cached.imageUrls.forEach(url=>portraitUrls.add(url));
+        if(!cached.hasNextPage)break;
+        if(page===20)pagesComplete=false;
+      }
+      if(hasProfile)portraitProfiles++;
+      if(pagesComplete&&hasProfile&&hasPortrait)completePortraitProfiles++;
+    }
+    for(const url of portraitUrls){
+      if(cancelled())return [...issues,CANCELLED];
+      const status=await posterStatus(url);
+      if(status==="invalid")invalidPortraitFiles++;
+      else if(status==="missing")missingPortraitFiles++;
+    }
+    const portraitStatus=invalidPortraitFiles?"Revisar":portraitTargets.length>0&&completePortraitProfiles===portraitTargets.length&&portraitCount>0?"Correcto":"Sin dato";
+    issues.push({id:"phase2-portraits",severity:invalidPortraitFiles?"warning":"info",title:"Retratos por obra y temporada",evidence:"phone-status:"+portraitStatus,
+      detail:`${completePortraitProfiles} de ${portraitTargets.length} adaptaciones/temporadas tienen páginas de reparto completas en caché; ${portraitProfiles} perfiles, ${portraitCount} retratos con URL, ${unlinkedPortraitTargets} adaptaciones sin IDs exactos y ${missingPortraitFiles} archivos aún no guardados y ${invalidPortraitFiles} archivos locales dañados. Se revisaron IDs exactos, sin descargar imágenes; una página no cacheada queda como sin dato, no como fallo.`});
+    issues.push({id:"phase2-historical-art",severity:"info",title:"Ilustraciones históricas por episodio",evidence:"phone-status:Sin dato",
+      detail:"No hay una fuente autorizada ni un registro local integrado que permita verificar ilustración, autoría, fecha y episodio. Se marca sin dato verificable; no se descargaron ni atribuyeron imágenes."});
     progress?.("5/5 · Duplicados locales");
     const ids = new Set<string>();
     for (const s of state.series) { if (ids.has(s.id)) issues.push({ id: "duplicate:" + s.id, severity: "error", title: "Identificador local duplicado", detail: s.title, seriesId: s.id }); ids.add(s.id); }

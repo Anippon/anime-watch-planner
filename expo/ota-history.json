@@ -1,5 +1,15 @@
 [
   {
+    "version": "OTA 2026.12.30.8",
+    "date": "30/12/2026",
+    "changes": [
+      "El diagnóstico del teléfono revisa permiso y programación local de recordatorios; confirma registros del sistema, no que Android haya mostrado el aviso.",
+      "Añade una lectura de cobertura de las plataformas informadas en el catálogo y deja claro que no valida licencias ni disponibilidad territorial.",
+      "Revisa retratos de personajes por adaptación y temporada usando solo páginas ya guardadas; identifica archivos dañados sin descargar imágenes.",
+      "Las ilustraciones históricas por episodio quedan como «sin dato verificable» hasta integrar una fuente autorizada con autoría y referencia."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.7",
     "date": "30/12/2026",
     "changes": [

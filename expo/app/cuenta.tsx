@@ -27,7 +27,7 @@ import { AgentPanel } from "@/components/app/AgentPanel";
 import { TranslationPanel } from "@/components/app/TranslationPanel";
 import { UpdatePanel } from "@/components/app/UpdatePanel";
 import { malOfficialReady } from "@/lib/mal-source";
-import { askNotificationPermission, useNotificationPermission } from "@/lib/anime-notifications";
+import { askNotificationPermission, inspectAnimeNotificationPlan, useNotificationPermission } from "@/lib/anime-notifications";
 
 type PhoneCheckResult = { id: string; title: string; status: "Correcto" | "Revisar" | "No disponible" | "Sin dato"; detail: string };
 
@@ -123,11 +123,29 @@ export default function AccountScreen() {
     else add("background","Trabajo en segundo plano","Sin dato",`Android disponible · tarea registrada · todavía no hay ejecución guardada. No se fuerza una ejecución.`);
     const syncProblem=offline||pending||syncError;
     add("sync","Estado de sincronización",syncProblem?"Revisar":"Correcto",offline?"Modo sin conexión activo; los cambios quedan en el teléfono.":pending?"Hay cambios esperando sincronización.":syncError?"La última sincronización informó un problema.":"La app no informa cambios pendientes; no se forzó una petición al servidor.");
+    try{
+      const notification=await inspectAnimeNotificationPlan(snapshot,today,ctxRef.current);
+      if(!notification.enabled)add("phase2-notifications","Recordatorios de episodios","Correcto","Recordatorios desactivados en las preferencias; no hay avisos que programar.");
+      else if(notification.permission!=="granted"&&notification.permission!=="provisional")add("phase2-notifications","Permiso de notificaciones","Revisar",`Recordatorios activados en la app, permiso Android: ${notification.permission}. La programación puede estar bloqueada por el sistema.`);
+      else{
+        const expected=new Set(notification.expectedIds),scheduled=new Set(notification.scheduledIds);
+        const missing=[...expected].filter(id=>!scheduled.has(id)).length,extra=[...scheduled].filter(id=>!expected.has(id)).length;
+        const status=missing||extra?"Revisar":"Correcto";
+        add("phase2-notifications","Permiso y programación de notificaciones",status,`${notification.permission} · ${expected.size} recordatorios esperados · ${scheduled.size} identificadores programados${missing?` · ${missing} faltan`:""}${extra?` · ${extra} obsoletos`:""}. Esto comprueba el registro local; no confirma que Android haya mostrado el aviso.`);
+      }
+    }catch(error){add("phase2-notifications","Permiso y programación de notificaciones","Sin dato",error instanceof Error?error.message:"Android no permitió leer la programación local.");}
     setCheckLabel("Análisis profundo local…");
     const deep=await deepDiagnose(snapshot,ctxRef.current,setCheckLabel,()=>cancelCheck.current,runtime);
     const cancelled=deep.some(item=>item.id==="cancelled");
     const deepIssues=deep.filter(item=>item.severity!=="info"&&item.id!=="cancelled");
     const deepUnknown=deep.filter(item=>["sqlite-unavailable","sqlite-check-failed","catalog-unchecked"].includes(item.id));
+    const phaseTwoIds=["phase2-platforms","phase2-portraits","phase2-historical-art"] as const;
+    for(const id of phaseTwoIds){
+      const item=deep.find(candidate=>candidate.id===id);
+      const reported=item?.evidence?.replace("phone-status:","");
+      const status:PhoneCheckResult["status"]=reported==="Correcto"||reported==="Revisar"||reported==="No disponible"||reported==="Sin dato"?reported:"Sin dato";
+      add(id,item?.title??(id==="phase2-platforms"?"Plataformas informadas":id==="phase2-portraits"?"Retratos por adaptación/temporada":"Ilustraciones históricas"),status,item?.detail??"La comprobación no llegó a esta categoría.");
+    }
     const deepStatus=deepIssues.length?"Revisar":cancelled||deepUnknown.length?"Sin dato":"Correcto";
     const samples=deepIssues.slice(0,3).map(item=>item.title).join(" · ");
     add("deep-local","Integridad ampliada del teléfono",deepStatus,

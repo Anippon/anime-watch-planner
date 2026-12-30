@@ -106,6 +106,10 @@ async function readPermission(): Promise<PermissionState> {
   return state;
 }
 
+export async function getNotificationPermissionState(): Promise<PermissionState> {
+  return readPermission();
+}
+
 /** Shows the system prompt. Call it from a moment that explains itself, or after the priming sheet. */
 export async function askNotificationPermission(): Promise<boolean> {
   if (!native) return false;

@@ -993,3 +993,11 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C][P][R] El botón y la llamada «Enviar a GitHub» se eliminaron de Ajustes; el análisis sigue generando un informe JSON local compartible, que no se envía a ningún repositorio.
 - [C] El catálogo permite filtrar por plataformas informadas por MAL/AniList entre los resultados cargados; rotula claramente que esos datos no confirman disponibilidad ni licencia para Chile.
 - [P][R] OTA final de Fase 2 2026.12.30.7 publicada por Actions `52674867604`: manifiesto firmado `de2b06a8-3b6a-455b-b5ee-94f8c21b0d87`, runtime `79478580694d44f678d795293957430bd2b366f3`, 49 recursos y 8.796.550 bytes. Pruebas de regresión, protocolo OTA, typecheck y verificación en vivo de firma/hashes aprobados.
+
+
+## Diagnóstico ampliado de Fase 2 — 2026-12-30
+- [C] La comprobación local ahora revisa permisos y programación de recordatorios, cobertura de plataformas del catálogo y retratos de personajes por adaptación/temporada. Lee cachés existentes, no baja imágenes ni modifica calendario o ajustes.
+- [C] Los retratos se comprueban contra IDs exactos y archivos presentes. Falta de caché o falta de ID se informa como «sin dato», no como daño. Los archivos locales inválidos sí quedan como incidencia revisable.
+- [C][R] Las ilustraciones históricas por episodio quedan explícitamente sin dato verificable mientras no exista una fuente autorizada que permita confirmar obra, episodio, autoría y fecha.
+- [C] La comprobación de recordatorios compara permisos y registros programados. Android no ofrece a la app confirmación de que un aviso se haya mostrado al usuario.
+- [P] Publicar todo el cambio como una sola OTA acumulativa 2026.12.30.8; registrar abajo el resultado real de Actions y del manifiesto firmado.

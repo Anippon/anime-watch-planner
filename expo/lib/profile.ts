@@ -57,8 +57,26 @@ async function cached<T>(key:string, valid:(v:T, age:number)=>boolean, fetcher:(
   }
 }
 
+function profileKey(s:Pick<Series,"title"|"anilistId"|"malId">,cast:number,crew:number,section:Section) {
+  return ["profile3",s.anilistId || s.malId ? "" : s.title,s.anilistId,s.malId,section,section==="staff"?0:cast,section==="cast"?0:crew].join("|");
+}
+
+/** Lee solo páginas de reparto que ya están en caché; nunca consulta la red. */
+export async function inspectCachedCharacterPortraitPage(s:Pick<Series,"title"|"anilistId"|"malId">,page=1) {
+  const key=profileKey(s,page,1,"cast");
+  const hit=(memory.get(key) as Cached<Media>|undefined) ?? await readDisk<Cached<Media>>(key);
+  const edges=hit?.value.characters?.edges??[];
+  return {
+    cached:!!hit,
+    qualityChecked:!!hit?.value.imageQualityChecked,
+    hasNextPage:!!hit?.value.characters?.pageInfo.hasNextPage,
+    characters:edges.length,
+    imageUrls:edges.map(edge=>edge.node.image?.large??edge.node.image?.medium??"").filter((url):url is string=>typeof url==="string"&&url.startsWith("https://")),
+  };
+}
+
 export function profile(s:Series,cast=1,crew=1,onOld?:(v:Media)=>void,section:Section="all") {
-  const key = ["profile3",s.anilistId || s.malId ? "" : s.title,s.anilistId,s.malId,section,section==="staff"?0:cast,section==="cast"?0:crew].join("|");
+  const key = profileKey(s,cast,crew,section);
   return cached<Media>(key,(v,age)=>{
     if(section==="cast"&&s.anilistId&&!v.imageQualityChecked)return false;
     const complete=section==="cast"?!!v.characters?.edges.length:section==="staff"?!!v.staff?.edges.length:!!v.title?.romaji;

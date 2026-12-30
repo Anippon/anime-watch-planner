@@ -1,7 +1,7 @@
 import { addDays, episodeFor, liveOf } from "./schedule";
 import type { LiveCtx } from "./schedule";
 import type { UserState } from "./types";
-import { defineNotifications, type Planned } from "./os/notifications";
+import { defineNotifications, getNotificationPermissionState, type Planned } from "./os/notifications";
 
 type AnimeKind = "anime-before" | "anime-at" | "anime-after";
 
@@ -68,4 +68,13 @@ export function useAnimeNotifications(state: UserState | null, today: string, ct
 }
 
 export { askNotificationPermission, useNotificationPermission } from "./os/notifications";
-
+/** Comprueba permiso y programación ya registrada en Android; no crea ni dispara avisos. */
+export async function inspectAnimeNotificationPlan(state: UserState, today: string, ctx: LiveCtx) {
+  const permission = await getNotificationPermissionState();
+  const enabled = !!state.notificationSettings?.enabled;
+  const expected = enabled ? plannedAnimeNotifications(state, today, ctx).map(item => item.id) : [];
+  const scheduled = permission === "granted" || permission === "provisional"
+    ? await animeNotifications.upcoming("anime")
+    : [];
+  return { enabled, permission, expectedIds: expected, scheduledIds: scheduled.map(item => item.id) };
+}
