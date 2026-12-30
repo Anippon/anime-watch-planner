@@ -1,5 +1,5 @@
 // Copia de src/lib/replacement.ts: edita ese archivo y vuelve a copiarlo aquí.
-import { addDays, effectivePremiere, episodeFor, liveOf, malOf, weekday } from "./schedule";
+import { addDays, effectivePremiere, liveOf, malOf, weekday } from "./schedule";
 import type { LiveCtx } from "./schedule";
 import type { Series, UserState } from "./types";
 
@@ -10,16 +10,10 @@ export function replacement(state: UserState, out: Series, ctx: LiveCtx, today: 
   const next = Math.min(...out.days.map(d => (d - weekday(from) + 7) % 7));
   const slot = addDays(from, next);
   const choices = state.series.flatMap(s => {
-    if (s.status !== "banca" || s.kind !== out.kind || s.id === out.id) return [];
+    if (s.status !== "banca" || s.id === out.id) return [];
     const live = liveOf(s, ctx);
-    if (live?.status === "FINISHED" || live?.status === "CANCELLED" || live?.status === "HIATUS") return [];
-    const first = effectivePremiere(s, live);
-    if (!first || first > slot) return [];
-    const ep = episodeFor(s, slot, live);
-    if (!ep?.ep || ep.delayed || state.watched[s.id]?.includes(ep.ep)) return [];
     const mal = malOf(s, ctx);
-    const score = first <= today && live?.status !== "NOT_YET_RELEASED" ? mal?.score ?? 0 : 0;
-    return [{ s, members: mal?.members ?? 0, score, popularity: live?.popularity ?? s.hype }];
+    return [{ s, members: mal?.members ?? 0, score: mal?.score ?? 0, popularity: live?.popularity ?? s.hype }];
   });
   const useScore = rating && choices.some(x => x.score > 0);
   const best = choices.sort((a,b) => (useScore ? b.score - a.score : 0) ||
