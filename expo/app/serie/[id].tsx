@@ -151,7 +151,7 @@ export default function SeriesScreen() {
       patchSeries(s.id, { status: p.status, days: p.days, block: p.block, premiere: p.premiere });
       toast.show({ message: p.status === "plan" ? `En calendario: ${p.days.map((d) => DAY_NAMES[d]).join(", ")}` : "No hay cupo libre: quedó en la banca", action: undo });
     } else {
-      const move = changeSlot(s, pick, { status });
+      const move = changeSlot(s, pick, { status, ...(status === "descartado" ? { days: [], discardReason: "Descartada manualmente" } : {}) });
       update(move.apply);
       const note = status === "banca" ? "Movida a la banca" : "Descartada";
       toast.show({ message: s.status === "plan" && s.kind === "simulcast" ? move.message : note,
