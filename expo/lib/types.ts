@@ -33,7 +33,9 @@ export interface Theme {
   artist: string;
   season: string | null;
   tvUrl: string | null;
-  fullUrl: string | null;\n  /** Enlace externo de referencia de la canción; no es audio alojado por la app. */\n  sourceUrl?: string | null;
+  fullUrl: string | null;
+  /** Enlace externo de referencia de la canción; no es audio alojado por la app. */
+  sourceUrl?: string | null;
 }
 
 export interface SeasonPart {
