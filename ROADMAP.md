@@ -3,7 +3,7 @@
 - [Fuentes] Confirmadas en AniList las fichas y formatos/temporadas para Otherworldly Munchkin (183960), Mera × Death (217433), NABETAMA (213498), Love Live! Hasunosora (210157) y Nijigasaki Final Chapter 3 (186603).
 - [Código] Se agregaron esos títulos al reparador con su validación existente de formato y año. No se fuerza coincidencia para otros títulos cuando la fuente no da una ficha segura.
 - [Aplicación de datos] El diagnóstico no reescribe el calendario: tras instalar la OTA, las incidencias elegibles se pueden reparar desde el control de reparación. No se recibió respaldo del calendario ni se alteró el progreso.
-- [Publicación] OTA 2026.12.30.17; pendiente validación y verificación del manifiesto firmado.
+- [Publicación] OTA 2026.12.30.17 publicada y verificada por CI; manifiesto firmado `770bf34e-18b5-4873-a7e7-d5bc8f0bae5f`, 51 recursos y 8.926.477 bytes. Runtime Android conservado.
 
 ## Afinado de la prueba manual de servicios — 2026-12-30
 - [Informe del teléfono] La exportación adjunta solo contenía la prueba manual: Jikan terminó con solicitud cancelada y AniList respondió HTTP 400. No había hallazgos locales ni comprobación profunda en ese archivo; no demuestra que el calendario o el teléfono estén dañados.
