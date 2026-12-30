@@ -105,6 +105,7 @@ export default function HomeScreen() {
       </View>
 
       <Button variant="tinted" onPress={()=>router.push("/catalogo")}>Explorar catálogo de anime</Button>
+      <Button variant="ghost" onPress={()=>router.push("/mejor")}>Lo mejor de anime</Button>
 
       <View className="rounded-hero bg-card p-margin">
         <Text className="text-[13px] font-bold uppercase tracking-widest text-primary">Tu semana de anime</Text>

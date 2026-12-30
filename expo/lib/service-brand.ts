@@ -5,6 +5,7 @@ export type LogoAppearance = { tile: string; tint?: string; wide?: boolean; orig
 export const SERVICE_LINK_RADIUS = 14;
 export const SERVICE_LOGO_APPEARANCE: Readonly<Record<string, LogoAppearance>> = {
   applemusic: { tile: "#FFFFFF", tint: "#FA2D48" },
+  bilibili: { tile: "#00A1D6", tint: "#FFFFFF" },
   appletv: { tile: "#101010", tint: "#FFFFFF", wide: true },
   animethemes: { tile: "#17151D", original: true },
   crunchyroll: { tile: "#FF5B00", tint: "#FFFFFF" },
@@ -12,6 +13,7 @@ export const SERVICE_LOGO_APPEARANCE: Readonly<Record<string, LogoAppearance>> =
   hbomax: { tile: "#101014", tint: "#FFFFFF", wide: true },
   hidive: { tile: "#111922", original: true },
   instagram: { tile: "#C13584", tint: "#FFFFFF" },
+  iqiyi: { tile: "#0EBB6A", original: true },
   myanimelist: { tile: "#2E51A2", tint: "#FFFFFF", wide: true },
   netflix: { tile: "#141414", tint: "#E50914" },
   paramountplus: { tile: "#0064FF", tint: "#FFFFFF" },
@@ -36,6 +38,8 @@ export function logoAppearance(logo: string | undefined): LogoAppearance | undef
 
 const brands = [
   { name: "Crunchyroll", match: /crunchyroll/i, color: "#F47521", bg: "#9A3D0C", logo: "crunchyroll" },
+  { name: "Bilibili", match: /bilibili/i, color: "#00A1D6", bg: "#16445A", logo: "bilibili" },
+  { name: "iQIYI", match: /iqiyi|iq\.com|\biq\b/i, color: "#0EBB6A", bg: "#134C39", logo: "iqiyi" },
   { name: "Netflix", match: /netflix/i, color: "#E50914", bg: "#64151C", logo: "netflix" },
   { name: "Prime Video", match: /prime video|primevideo|amazon/i, color: "#00A8E1", bg: "#12465E", logo: "primevideo" },
   { name: "Disney+", match: /disney/i, color: "#8394FF", bg: "#252E68", logo: "disneyplus" },
@@ -56,7 +60,7 @@ const brands = [
 ] as const;
 
 const domains: Readonly<Record<string, readonly string[]>> = {
-  crunchyroll: ["crunchyroll.com"], netflix: ["netflix.com"],
+  crunchyroll: ["crunchyroll.com"], bilibili: ["bilibili.com","bilibili.tv"], iqiyi: ["iq.com","iqiyi.com"], netflix: ["netflix.com"],
   primevideo: ["primevideo.com", "video.amazon.com"], disneyplus: ["disneyplus.com"],
   hidive: ["hidive.com"], hbomax: ["hbomax.com", "max.com"],
   paramountplus: ["paramountplus.com"], appletv: ["tv.apple.com"],

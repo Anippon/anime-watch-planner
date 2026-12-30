@@ -1,6 +1,7 @@
 import { AgentWorkPanel } from "@/components/app/AgentPanel";
 import { TranslatedText } from "@/components/app/TranslatedText";
 import { ServiceLink } from "@/components/app/ServiceLink";
+import { OnePieceMark } from "@/components/app/OnePieceMark";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { editorialSynopsis } from "@/lib/catalog";
 import { asSeries } from "@/lib/franchise";
@@ -17,7 +18,7 @@ import { displayTracks } from "@/lib/credits";
 import { filterSeasonTracks } from "@/lib/season-music";
 import { useEffect, useMemo, useState } from "react";
 import { useLocalSearchParams } from "expo-router";
-import { Pressable, ScrollView, TextInput, View } from "react-native";
+import { Linking, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Chip, Cover, fmt } from "@/components/app/parts";
@@ -45,13 +46,14 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 export default function SeriesScreen() {
-  const { id, ep } = useLocalSearchParams<{ id: string; ep?: string }>();
+  const { id, ep, part: partParam } = useLocalSearchParams<{ id: string; ep?: string; part?: string }>();
   const insets = useSafeAreaInsets();
   const toast = useToast();
   const { state, ctx, today, update, loadTracks, patchSeries, rate } = useStore();
   const film = state?.films.find(x=>x.id===id);
   const s = useMemo(()=>film && state ? asSeries(film,state,ctx.live) : state?.series.find(x=>x.id===id),[film,state,ctx.live,id]);
-  const [selectedPart,selectPart] = useState<number>();
+  const initialPart=partParam!==undefined&&/^\d+$/.test(partParam)?Number(partParam):undefined;
+  const [selectedPart,selectPart] = useState<number|undefined>(initialPart);
   const [previewUrl,setPreviewUrl] = useState<string | null>(null);
   const [malPictures,setMalPictures] = useState<{id:number;urls:string[]}|null>(null);
   const watched=state?.watched[s?.id??""]??[];
@@ -113,16 +115,20 @@ export default function SeriesScreen() {
   const info = episodeFor(s, today, baseLive);
   const upcoming=nextConfirmedAiring(live?.schedule);
   const links = streamLinks(s, live);
-  const [regionalAltDraft, setRegionalAltDraft] = useState(s.regionalAltUrl ?? s.hidiveAltUrl ?? "");
+  const savedRegionalAlt = s.regionalAltUrl ?? s.hidiveAltUrl ?? "";
+  const [regionalAltDraft, setRegionalAltDraft] = useState(savedRegionalAlt);
+  const [editingRegionalAlt,setEditingRegionalAlt]=useState(!savedRegionalAlt);
+  const savedRegionalHost=(()=>{try{return new URL(savedRegionalAlt).hostname.replace(/^www\./i,"");}catch{return "";}})();
   // The alternative is independent of the platform shown on the card. Hide it only
   // when one of the five requested services has source-backed LATAM/Chile licensing.
   const regionalAltEligible = s.kind !== "liveaction" && !hasNamedLatamStreamingLicense(s.territorialLicenseEvidence, s.platform);
   const saveRegionalAlt = () => {
     const url = regionalAltDraft.trim();
-    if (!url) { patchSeries(s.id, { regionalAltUrl: null, hidiveAltUrl: null }); return; }
+    if (!url) { patchSeries(s.id, { regionalAltUrl: null, hidiveAltUrl: null }); setEditingRegionalAlt(true); return; }
     try { const parsed = new URL(url); if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw new Error(); }
     catch { toast.show({ message: "Ingresa una dirección HTTPS válida." }); return; }
     patchSeries(s.id, { regionalAltUrl: url });
+    setEditingRegionalAlt(false);
     toast.show({ message: "Enlace alternativo guardado." });
   };
   // Agent input must never inherit the root ID for a different season.
@@ -182,25 +188,31 @@ export default function SeriesScreen() {
         <View className="gap-item rounded-xl border border-amber-500/40 p-3">
           <Text className="font-bold">Enlace alternativo de streaming</Text>
           <Text className="text-[12px] text-muted-foreground">Para títulos que no están disponibles en Crunchyroll, Netflix, Prime Video, Disney+ o HBO Max en LATAM. Aunque exista en otro servicio, conserva este enlace alternativo editable.</Text>
-          <TextInput
-            value={regionalAltDraft}
-            onChangeText={setRegionalAltDraft}
-            placeholder="https://…"
-            placeholderTextColor="#888"
-            autoCapitalize="none"
-            autoCorrect={false}
-            keyboardType="url"
-            className="rounded-lg border border-border bg-card px-3 py-3 text-foreground"
-          />
-          <Button onPress={saveRegionalAlt}>Guardar enlace alternativo</Button>
-          <ServiceLink
-            service="Manual"
-            url={s.regionalAltUrl ?? s.hidiveAltUrl ?? ""}
-            label={(s.regionalAltUrl ?? s.hidiveAltUrl) ? "Abrir alternativa" : "Configurar alternativa"}
-            accessibilityLabel={(s.regionalAltUrl ?? s.hidiveAltUrl) ? `Abrir enlace alternativo configurado para ${s.title}` : `Enlace alternativo de ${s.title}; guarda una dirección HTTPS para activarlo`}
-            pirate
-            disabled={!(s.regionalAltUrl ?? s.hidiveAltUrl)}
-          />
+          {savedRegionalAlt && !editingRegionalAlt ? (
+            <View className="flex-row items-center gap-2 rounded-xl border border-border bg-card p-2">
+              <Pressable accessibilityRole="link" accessibilityLabel={`Abrir ${savedRegionalHost || "enlace externo"}`} onPress={()=>void Linking.openURL(savedRegionalAlt).catch(()=>toast.show({message:"No se pudo abrir el enlace."}))} className="flex-1 flex-row items-center gap-3 rounded-lg p-2">
+                <View className="h-10 w-10 items-center justify-center rounded-lg bg-secondary"><OnePieceMark size={36}/></View>
+                <View className="min-w-0 flex-1">
+                  <Text numberOfLines={1} className="font-semibold">{savedRegionalHost || "Sitio externo"}</Text>
+                  <Text className="text-[12px] text-muted-foreground">Enlace guardado · Abrir sitio</Text>
+                </View>
+              </Pressable>
+              <Button variant="ghost" onPress={()=>setEditingRegionalAlt(true)}>Editar</Button>
+            </View>
+          ) : null}
+          {editingRegionalAlt ? <>
+            <TextInput
+              value={regionalAltDraft}
+              onChangeText={setRegionalAltDraft}
+              placeholder="https://…"
+              placeholderTextColor="#888"
+              autoCapitalize="none"
+              autoCorrect={false}
+              keyboardType="url"
+              className="rounded-lg border border-border bg-card px-3 py-3 text-foreground"
+            />
+            <Button onPress={saveRegionalAlt}>{savedRegionalAlt ? "Guardar cambios" : "Guardar enlace"}</Button>
+          </> : null}
         </View>
       ) : null}
 

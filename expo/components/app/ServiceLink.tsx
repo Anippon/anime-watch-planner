@@ -4,11 +4,13 @@ import { SymbolView } from "expo-symbols";
 import { symbolProps } from "@/lib/symbols";
 import { logoAppearance, serviceBrand, serviceGradient, SERVICE_LINK_RADIUS } from "@/lib/service-brand";
 import { OnePieceMark } from "@/components/app/OnePieceMark";
+import { BilibiliMark } from "@/components/app/BilibiliMark";
 import { PrimeVideoMark } from "@/components/app/PrimeVideoMark";
 
 const serviceLogos: Record<string, ImageSourcePropType> = {
   animethemes: require("../../assets/service-logos/animethemes.png"),
   applemusic: require("../../assets/service-logos/applemusic.png"),
+  iqiyi: require("../../assets/service-logos/iqiyi.png"),
   appletv: require("../../assets/service-logos/appletv.png"),
   crunchyroll: require("../../assets/service-logos/crunchyroll.png"),
   disneyplus: require("../../assets/service-logos/disneyplus.png"),
@@ -36,6 +38,7 @@ type ServiceLinkProps = {
   pirate?: boolean;
   forceLabel?: boolean;
   disabled?: boolean;
+  iconOnly?: boolean;
 };
 
 export function ServiceLink({
@@ -48,6 +51,7 @@ export function ServiceLink({
   pirate = false,
   forceLabel = false,
   disabled = false,
+  iconOnly = false,
 }: ServiceLinkProps) {
   const brand = serviceBrand(service, url);
   const logo = brand.logo ? serviceLogos[brand.logo] : undefined;
@@ -55,7 +59,7 @@ export function ServiceLink({
   const tileSize = compact ? 26 : 30;
   const glyphSize = appearance?.original || appearance?.wide ? tileSize - 4 : tileSize - 10;
   const logoOnly = ["crunchyroll", "netflix", "primevideo", "disneyplus", "hbomax", "youtube", "appletv", "hidive", "youtubemusic", "spotify", "applemusic"].includes(brand.logo ?? "");
-  const showLabel = forceLabel || pirate || !logoOnly;
+  const showLabel = !iconOnly && (forceLabel || pirate || !logoOnly);
 
   return (
     <Pressable
@@ -81,9 +85,9 @@ export function ServiceLink({
           // Apply the radius to the native gradient itself as well as its parent.
           borderRadius: SERVICE_LINK_RADIUS,
           overflow: "hidden",
-          minHeight: 44,
-          paddingHorizontal: compact ? 10 : (logoOnly && !pirate ? 14 : 12),
-          paddingVertical: compact ? 4 : 6,
+          minHeight: iconOnly ? 32 : 44,
+          paddingHorizontal: iconOnly ? 3 : compact ? 10 : (logoOnly && !pirate ? 14 : 12),
+          paddingVertical: iconOnly ? 3 : compact ? 4 : 6,
           flexDirection: "row",
           alignItems: "center",
           justifyContent: "center",
@@ -97,6 +101,10 @@ export function ServiceLink({
         ) : brand.logo === "primevideo" ? (
           <View accessible={false} style={{ width: tileSize + 38, height: tileSize + 2, borderRadius: 8, backgroundColor: "#0F171E", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
             <PrimeVideoMark width={tileSize + 34} height={tileSize + 1} />
+          </View>
+        ) : brand.logo === "bilibili" ? (
+          <View accessible={false} style={{ width: tileSize, height: tileSize, borderRadius: 8, backgroundColor: "#00A1D6", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <BilibiliMark size={tileSize - 6} />
           </View>
         ) : brand.logo === "hidive" ? (
           <View accessible={false} style={{ width: tileSize + 32, height: tileSize, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -153,7 +161,7 @@ export function ServiceLink({
             {label}
           </Text>
         ) : null}
-        {!disabled ? <SymbolView {...symbolProps("link", { android: "open_in_new" })} size={compact ? 15 : 17} tintColor="#FFFFFF" /> : null}
+        {!disabled && !iconOnly ? <SymbolView {...symbolProps("link", { android: "open_in_new" })} size={compact ? 15 : 17} tintColor="#FFFFFF" /> : null}
       </LinearGradient>
     </Pressable>
   );

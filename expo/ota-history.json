@@ -1,5 +1,16 @@
 [
   {
+    "version": "OTA 2026.12.30.9",
+    "date": "30/12/2026",
+    "changes": [
+      "El emblema alternativo usa el Jolly Roger de los Sombrero de Paja, no una ilustración aproximada.",
+      "El enlace alternativo guardado se presenta como una ficha de sitio con dominio y acción para abrir; la dirección completa aparece solo al editar.",
+      "«Lo mejor» queda accesible desde Calendario y ofrece ranking MAL y ranking personal por temporada o año, limitado a títulos de la app en calendario, banca y descartadas.",
+      "Cada fila informa su estado y muestra logos compactos sin texto, incluidos Bilibili, iQIYI, HIDIVE y el emblema de enlace alternativo cuando corresponda.",
+      "El ranking MAL permite actualizar las notas manualmente; el ranking personal se recalcula al cambiar las valoraciones."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.8",
     "date": "30/12/2026",
     "changes": [

@@ -29,5 +29,23 @@
     "url": "https://animethemes.moe/favicon.ico",
     "sha256": "7a34c823f4a9f4a5214ed49fb7a593223b3079e8738bbca00df40bd1b4749d2e",
     "format": "ICO"
+  },
+  "bilibili": {
+    "url": "https://raw.githubusercontent.com/simple-icons/simple-icons/bdb4f106a53f2468024038146b41b590200caa87/icons/bilibili.svg",
+    "sha256": "0b31005ccf765a9d37be2c42f1d36e44572ccadb088250626d9905ae5d4f3d21",
+    "format": "SVG",
+    "license": "CC0-1.0"
+  },
+  "iqiyi": {
+    "url": "https://www.iqiyi.com/favicon.ico",
+    "sha256": "4134a7da324ec4060a2b11843d3bd8d5545b266a27ff72b0b82bddbc3e6a8b39",
+    "derivedSha256": "bcb3ceaf9a6d8ccf3e2f7c86620415060deb273ab7edae9022b6f9bb7b54489f",
+    "format": "ICO → PNG"
+  },
+  "onepiece": {
+    "url": "https://opwiki.org/images/SHB-JollyRoger.jpg",
+    "sha256": "2df8321e87ff1a4d924efb3f69649c5ab20427955f209fa9f5479bcb9f7840ce",
+    "format": "PNG",
+    "derived": "black background made transparent"
   }
 }

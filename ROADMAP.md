@@ -28,9 +28,10 @@
 - [Completado 29/12/2026] Regresión y TypeScript aprobados; OTA firmada publicada para runtime Android `536594cb2874020939a9e7a93b5a090128bf6c3f`. Manifiesto vivo y 49 assets verificados por SHA-256; descarga total 8.745.609 bytes (8,75 MB). El publicador incorpora automáticamente `awpReleaseNotes` desde `ota-history.json`, por lo que el aviso dentro de la app muestra versión, peso y los tres cambios.
 
 
-## Actualización pendiente — enlace manual en streaming
-- [Código] En `DetailSheet`, el enlace HTTPS que ya puede guardar el usuario se presenta con un botón secundario editable con calavera y sombrero de paja estilo One Piece cuando la plataforma sea HIDIVE o esté marcada como sin licencia. El enlace sigue siendo editable desde Editar; no se preconfiguran URLs.
-- [Pendiente] Ejecutar validación web selectiva y publicar/confirmar la OTA desde el flujo correspondiente; no declarar OTA activa hasta verificarla.
+## Enlace externo y Jolly Roger — 2026-12-30
+- [Código] El enlace alternativo guardado aparece como ficha de sitio con dominio y acción para abrir. La URL completa se muestra al editar y sigue siendo HTTPS validada.
+- [Código] El emblema alternativo usa la marca de los Sombrero de Paja; se conserva la atribución de la fuente del asset.
+- [Publicación] Las notas de OTA se registran al completar Actions; no se cambió el runtime nativo.
 
 Actualizado: 2026-12-29 (se retiraron Android 15/KVM/Maestro de CI por decisión del usuario; no reactivar ni programar emuladores. CI actual usa pruebas de código/build/OTA sin dispositivo virtual).
 
@@ -1001,3 +1002,10 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C][R] Las ilustraciones históricas por episodio quedan explícitamente sin dato verificable mientras no exista una fuente autorizada que permita confirmar obra, episodio, autoría y fecha.
 - [C] La comprobación de recordatorios compara permisos y registros programados. Android no ofrece a la app confirmación de que un aviso se haya mostrado al usuario.
 - [P][R] OTA acumulativa 2026.12.30.8 publicada por Actions `52677420538`: manifiesto firmado `61c3b8cd-21e6-463f-9956-140e1c3e039c`, runtime `79478580694d44f678d795293957430bd2b366f3`, 49 recursos y 8.809.207 bytes. Pasaron regresión Android, protocolo OTA, TypeScript, publicación y verificación en vivo de firma/hashes.
+
+
+## Rankings «Lo mejor» y logos compactos — 2026-12-30
+- [Código] Se habilita «Lo mejor» desde Calendario. La pantalla permite elegir temporada/año y alternar nota MAL, ranking personal y títulos por descubrir.
+- [Código] Los rankings MAL y personal incluyen títulos guardados en Calendario, Banca y Descartadas; cada fila muestra su estado. En obras con varias partes, se usa el ID exacto de temporada y la nota personal de temporada cuando existe.
+- [Código] Las filas muestran logos de streaming pequeños, sin etiquetas: solo se muestran servicios con marca identificada; el enlace alternativo se representa con el Jolly Roger. Se agrega actualización manual de notas MAL; el ranking personal reacciona a las notas guardadas.
+- [Publicación] Una OTA acumulativa incluye los cambios de logos, ficha de enlace externo y rankings. Registrar abajo la ejecución real de Actions y el manifiesto.
