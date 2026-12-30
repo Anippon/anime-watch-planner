@@ -992,4 +992,4 @@ Porcentajes sin cambios. Nada validado en Android.
 - [B] La verificación visual/interactiva final requiere el teléfono físico; queda excluida toda prueba de emulador por decisión del usuario. El widget nativo permanece fuera del alcance Expo actual.
 - [C][P][R] El botón y la llamada «Enviar a GitHub» se eliminaron de Ajustes; el análisis sigue generando un informe JSON local compartible, que no se envía a ningún repositorio.
 - [C] El catálogo permite filtrar por plataformas informadas por MAL/AniList entre los resultados cargados; rotula claramente que esos datos no confirman disponibilidad ni licencia para Chile.
-- [P][R] La OTA final de Fase 2 se registra como 2026.12.30.7; completar aquí el manifiesto/ejecución después del push final.
+- [P][R] OTA final de Fase 2 2026.12.30.7 publicada por Actions `52674867604`: manifiesto firmado `de2b06a8-3b6a-455b-b5ee-94f8c21b0d87`, runtime `79478580694d44f678d795293957430bd2b366f3`, 49 recursos y 8.796.550 bytes. Pruebas de regresión, protocolo OTA, typecheck y verificación en vivo de firma/hashes aprobados.
