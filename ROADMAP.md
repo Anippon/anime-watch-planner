@@ -920,3 +920,10 @@ Porcentajes sin cambios. Nada validado en Android.
 ## Solicitud de compilación Android — 29-12-2026
 - Se activa el workflow existente `APK Android con OTA` mediante un cambio inocuo en su propio archivo de workflow para compilar el estado actual de `main` y ejecutar sus controles, sin cambiar los pasos de seguridad ni publicar un APK sin verificación.
 - La publicación OTA queda condicionada a que la compilación verificada finalice correctamente y a que estén configurados los secretos/variables de publicación.
+
+## Criterio transversal — procesamiento local en Android (29-12-2026)
+- [Plan para las seis fases] Priorizar que cada operación que pueda resolverse de forma correcta y segura con datos ya disponibles en el dispositivo se ejecute localmente, aprovechando el procesador, almacenamiento y conexión del teléfono para reducir consumo de Lovable Cloud.
+- [Candidatos] Cálculos y reglas de calendario, filtros, búsquedas sobre catálogos sincronizados, normalización/preparación de datos, caché persistente y trabajo offline que no requiera coordinación global.
+- [Backend] Mantener en servicios centrales lo que sí requiere identidad verificable, sincronización entre dispositivos, respaldo de cuenta, secretos, datos compartidos o tareas que deban ejecutarse aunque la app esté cerrada.
+- [Criterios de implementación] Aplicar por fase al tocar cada capacidad; evitar duplicar reglas entre web y Android, conservar una única fuente de verdad para datos de cuenta, y diseñar fallbacks para memoria, batería, almacenamiento y conectividad variables. Gama alta del dispositivo del usuario permite priorizar esta estrategia, pero la app debe seguir funcionando en equipos modestos.
+- [Objetivo operativo] Reducir Compute y lecturas/escrituras Cloud cuando sea viable sin degradar sincronización, seguridad, consistencia ni experiencia. Medir el consumo real tras cada bloque antes de decidir migraciones de infraestructura o costos adicionales.
