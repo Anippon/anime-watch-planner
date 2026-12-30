@@ -10,7 +10,7 @@ import { authMessage } from "@/components/app/Welcome";
 import { Stepper } from "@/components/native";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
-import { cacheDatabaseUsage } from "@/lib/cache-db";
+import { cacheDatabase, cacheDatabaseUsage } from "@/lib/cache-db";
 import { availableDeviceBytes, persistentImageUsage } from "@/lib/disk";
 import { backgroundDownloadStatus } from "@/lib/background-download";
 import { useStore } from "@/lib/app-store";
@@ -27,6 +27,8 @@ import { TranslationPanel } from "@/components/app/TranslationPanel";
 import { UpdatePanel } from "@/components/app/UpdatePanel";
 import { malOfficialReady } from "@/lib/mal-source";
 import { askNotificationPermission, useNotificationPermission } from "@/lib/anime-notifications";
+
+type PhoneCheckResult = { id: string; title: string; status: "Correcto" | "Revisar" | "No disponible" | "Sin dato"; detail: string };
 
 const ISSUER = (process.env.EXPO_PUBLIC_LOVABLE_AUTH_ISSUER ?? "").replace(/\/+$/, "");
 
@@ -48,6 +50,7 @@ export default function AccountScreen() {
   const [auto,setAuto]=useState<AutoDiagnosis>();
   useEffect(()=>{void networkReady().then(()=>setWifi(getWifiOnly()));void backgroundTaskStatus().then(setTaskStatus);void lastAutoDiagnosis().then(setAuto);},[]);
   const [diagnostic, setDiagnostic] = useState<DiagnosticIssue[]>([]);
+  const [phoneChecks,setPhoneChecks]=useState<PhoneCheckResult[]>([]);
   const [selected,setSelected]=useState<string[]>([]);
   const [checking,setChecking]=useState(false);
   const [checkLabel,setCheckLabel]=useState("");
@@ -72,6 +75,45 @@ export default function AccountScreen() {
     setCheckLabel("Preparando…");setChecking(true);
     try{const found=await deepDiagnose(state,ctx,setCheckLabel,()=>cancelCheck.current,runtime);setDiagnostic(found);void recordIssues(found,today);}
     catch{setOutcome("No se pudo completar el análisis profundo.");}
+    finally{setChecking(false);}
+  };
+  const checkPhone=async()=>{
+    if(checking||!state)return;
+    const snapshot=state;
+    setChecking(true);setCheckLabel("Comprobando este teléfono…");setOutcome("");setPhoneChecks([]);
+    const results:PhoneCheckResult[]=[];
+    const add=(id:string,title:string,status:PhoneCheckResult["status"],detail:string)=>results.push({id,title,status,detail});
+    try{
+      const parsed=parseBackup(serializeBackup(snapshot));
+      const valid=parsed.series.length===snapshot.series.length&&parsed.films.length===snapshot.films.length&&!!parsed.watched&&typeof parsed.watched==="object";
+      add("calendar","Calendario y respaldo",valid?"Correcto":"Revisar",valid?`Calendario válido: ${snapshot.series.length} series y ${snapshot.films.length} películas. Se verificó el formato del respaldo en memoria; no se restauró ni escribió ningún dato.`:"El calendario o su formato de respaldo no pasó la comprobación.");
+    }catch(error){add("calendar","Calendario y respaldo","Revisar",error instanceof Error?error.message:"No se pudo validar el estado local.");}
+    try{
+      const db=await cacheDatabase();
+      if(!db)add("sqlite","SQLite local","No disponible","La base SQLite no pudo abrirse; no se intentó reparar ni modificar.");
+      else{
+        const rows=await db.getAllAsync<Record<string,unknown>>("PRAGMA quick_check");
+        const messages=rows.flatMap(row=>Object.values(row)).map(String);
+        const ok=messages.length>0&&messages.every(value=>value==="ok");
+        add("sqlite","Integridad de SQLite",ok?"Correcto":"Revisar",ok?"PRAGMA quick_check respondió ok. Comprobación de solo lectura.":messages.length?messages.join(" · "):"SQLite no devolvió resultado.");
+      }
+    }catch(error){add("sqlite","Integridad de SQLite","Sin dato",error instanceof Error?error.message:"No se pudo completar la lectura.");}
+    const free=availableDeviceBytes();
+    const images=persistentImageUsage();
+    add("storage","Almacenamiento del teléfono",free===undefined?"Sin dato":"Correcto",free===undefined?"Android no informó el espacio libre.":`Espacio libre: ${(free/1024/1024).toFixed(1)} MiB. Lectura informativa; no se crea ni elimina ningún archivo.`);
+    add("images","Caché de imágenes",images?"Correcto":"Sin dato",images?`${images.count} imágenes · ${(images.bytes/1024/1024).toFixed(2)} MiB registrados. Se midió el espacio; no se abrieron ni descargaron todas las imágenes.`:"No se pudo medir la caché persistente.");
+    add("network","Red del teléfono",connectivity.known?"Correcto":"Sin dato",connectivity.known?(connectivity.online?`Conectado por ${connectivity.wifi?"Wi‑Fi":"datos móviles"}.`:"Sin conexión; la app conserva sus datos locales."):"Android todavía no informó el tipo de conexión.");
+    add("wifi","Preferencia de descargas",wifiOnly?"Correcto":"Correcto",wifiOnly?"Las descargas pesadas están limitadas a Wi‑Fi.":"La opción de limitar descargas pesadas a Wi‑Fi está desactivada.");
+    if(!backgroundTaskAvailable)add("background","Trabajo en segundo plano","No disponible","Esta instalación no expone el módulo de tareas Android; se necesita una compilación compatible.");
+    else if(taskStatus)add("background","Trabajo en segundo plano",taskStatus.ok?"Correcto":"Revisar",`Última ejecución: ${new Date(taskStatus.at).toLocaleString("es-CL")} · ${taskStatus.message}`);
+    else add("background","Trabajo en segundo plano","Sin dato","El módulo está disponible, pero todavía no hay una ejecución registrada. Android decide cuándo ejecutarlo; esta comprobación no lo fuerza.");
+    const syncProblem=offline||pending||syncError;
+    add("sync","Estado de sincronización",syncProblem?"Revisar":"Correcto",offline?"Modo sin conexión activo; los cambios quedan en el teléfono.":pending?"Hay cambios esperando sincronización.":syncError?"La última sincronización informó un problema.":"La app no informa cambios pendientes; no se forzó una petición al servidor.");
+    setPhoneChecks(results);
+    const attention=results.filter(item=>item.status==="Revisar").length;
+    const unknown=results.filter(item=>item.status==="Sin dato"||item.status==="No disponible").length;
+    setOutcome(`Comprobación local terminada: ${results.length} controles, ${attention} requieren atención y ${unknown} quedaron sin verificar/no disponibles. No se modificó el calendario.`);
+    }catch{setOutcome("No se pudo completar la comprobación local. No se cambió el calendario.");}
     finally{setChecking(false);}
   };
   const repair=async()=>{
@@ -235,6 +277,11 @@ export default function AccountScreen() {
         <Text className="text-[17px] font-bold">Diagnóstico</Text>
         <Text className="text-[13px] text-muted-foreground">Se ejecuta solo una vez al día. Revisa datos, cupos, imágenes, sincronización, fuentes e interfaz sin modificar nada.</Text>
         <Text className="text-[13px] text-muted-foreground">{auto?`Último automático: ${new Date(auto.at).toLocaleString("es-CL")} · ${auto.errors} errores, ${auto.warnings} avisos, ${auto.persistent} persistentes${auto.reportedAt?` · reportado a GitHub el ${new Date(auto.reportedAt).toLocaleDateString("es-CL")}`:""}`:"Aún no se ha ejecutado el diagnóstico automático."}</Text>
+        {Platform.OS==="android"?<Button variant="tinted" disabled={!state||checking} onPress={()=>void checkPhone()}>{checking?checkLabel:"Comprobar este teléfono"}</Button>:null}
+        {phoneChecks.map(item=><View key={item.id} className="rounded-control bg-secondary p-item">
+          <Text className="font-semibold">{item.status} · {item.title}</Text>
+          <Text className="text-[13px] text-muted-foreground">{item.detail}</Text>
+        </View>)}
         <Button variant="tinted" disabled={!state||checking} onPress={()=>void analyze(false)}>Diagnóstico rápido</Button>
         <Button disabled={checking||!state} onPress={()=>void analyze(true)}>{checking?checkLabel:"Análisis profundo"}</Button>
         {checking?<Button variant="ghost" onPress={()=>{cancelCheck.current=true;setCheckLabel("Cancelando…");}}>Cancelar</Button>:null}
