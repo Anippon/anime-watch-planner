@@ -3,7 +3,7 @@
 - [Marca] El Jolly Roger ya usa un asset dedicado. Se reemplazó el wordmark Prime Video dibujado a mano por el icono local oficial proveniente del listado de App Store.
 - [Límite de fuente] AnimeThemes aporta títulos/artistas pero no URL de reproducción TV/Full; hoy el botón recurre a búsqueda externa si no hay URL por tema. No se añadió reproductor interno porque no hay fuente de reproducción autorizada integrada. Esto no implica descargar audio en la app.
 - [Pendiente] Completar enlaces exactos oficiales, comprobar evidencia territorial por título y revisar en teléfono real; el entorno Android 15/emulador sigue descartado.
-- [Publicación] OTA 2026.12.30.18; pendiente CI y manifiesto firmado.
+- [Publicación] OTA 2026.12.30.18 publicada y verificada tras reintento del chequeo de propagación; manifiesto firmado `240b61f3-3cd9-4bcc-91d1-178c5699642c`, 51 recursos y 8.926.101 bytes. Runtime Android conservado.
 
 ## Vínculos seguros de obras del informe — 2026-12-30
 - [Informe] 17 incidencias de catálogo: 10 portadas de series, 4 IDs faltantes y 3 portadas de películas. Calendario y SQLite pasan; el reloj/zona y la traducción local también. El registro de reparación es histórico y algunas consultas de MAL/AniList que aparecen allí no se completaron.
