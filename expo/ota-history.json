@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2026.12.30.18",
+    "date": "30/12/2026",
+    "changes": [
+      "Prime Video usa el icono oficial local de la app en el distintivo de streaming, en vez del wordmark SVG aproximado.",
+      "Sin cambios de calendario ni de reproducción: los botones de temas conservan enlaces directos cuando existen y búsqueda externa cuando faltan."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.17",
     "date": "30/12/2026",
     "changes": [

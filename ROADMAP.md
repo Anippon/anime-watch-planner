@@ -1,3 +1,10 @@
+## Fase 4 — auditoría y ajuste de distintivos — 2026-12-30
+- [Código] Se verificó que la ficha ya separa enlaces de versión TV y Full, distingue «Abrir» de «Buscar» y permite editar el enlace alternativo por obra mostrando el host en una tarjeta.
+- [Marca] El Jolly Roger ya usa un asset dedicado. Se reemplazó el wordmark Prime Video dibujado a mano por el icono local oficial proveniente del listado de App Store.
+- [Límite de fuente] AnimeThemes aporta títulos/artistas pero no URL de reproducción TV/Full; hoy el botón recurre a búsqueda externa si no hay URL por tema. No se añadió reproductor interno porque no hay fuente de reproducción autorizada integrada. Esto no implica descargar audio en la app.
+- [Pendiente] Completar enlaces exactos oficiales, comprobar evidencia territorial por título y revisar en teléfono real; el entorno Android 15/emulador sigue descartado.
+- [Publicación] OTA 2026.12.30.18; pendiente CI y manifiesto firmado.
+
 ## Vínculos seguros de obras del informe — 2026-12-30
 - [Informe] 17 incidencias de catálogo: 10 portadas de series, 4 IDs faltantes y 3 portadas de películas. Calendario y SQLite pasan; el reloj/zona y la traducción local también. El registro de reparación es histórico y algunas consultas de MAL/AniList que aparecen allí no se completaron.
 - [Fuentes] Confirmadas en AniList las fichas y formatos/temporadas para Otherworldly Munchkin (183960), Mera × Death (217433), NABETAMA (213498), Love Live! Hasunosora (210157) y Nijigasaki Final Chapter 3 (186603).
@@ -138,10 +145,10 @@ Estado reconciliado: 2026-12-30. El detalle de abajo sustituye el estado heredad
 
 | Bloque | Estado |
 |---|---|
-| Canciones y enlaces existentes | 🟡 Parcial; pendiente de auditoría |
-| TV/Full, MV y reproductor | ⚪ Pendiente de auditoría |
+| Canciones y enlaces existentes | 🟡 Parcial; ficha y nota por tema, fuentes MAL/AnimeThemes y rōmaji de nombres cubiertos; faltan enlaces oficiales por canción y auditoría de integridad/duplicados |
+| TV/Full, MV y reproductor | 🟡 Botones TV/Full separados; si no hay URL exacta usan búsqueda externa. Sin fuente autorizada integrada para reproducción interna; MV pendiente |
 | Estructura de evidencia de licencias territoriales | 🟡 [C][P] Registros por servicio, variante, alcance, exclusiones y referencia fechada; sin claims reales cargados |
-| Enlaces exactos y streaming Chile | 🟡 [C][P] Botones del calendario móvil y ficha web con degradado oscuro, texto blanco sombreado y proveedor legible; conserva Abrir vs. Buscar y muestra todos los proveedores Multi. `ServiceLink` usa logos disponibles y marcas de respaldo para Prime Video, Disney+, HIDIVE, Universal+ y AnimeThemes cuando aún no hay asset local. Los controles de la ficha conservan estilo redondeado tipo pastilla. Pendiente: validar enlaces y deep links oficiales de Chile; la ficha móvil usa `ServiceLink` (PR18). |
+| Enlaces exactos y streaming Chile | 🟡 [C][P] Botones móviles con logos y disponibilidad territorial; enlaces alternativos editables por obra, mostrados como nombre de host en tarjeta. El Jolly Roger usa el asset original de los Sombrero de Paja; Prime Video usa ahora su icono oficial local. Pendiente: verificar destinos/deep links y evidencia de disponibilidad por título en Chile; sin prueba visual de Android. |
 | Correcciones manuales y sincronización MAL | ⚪ Pendiente |
 | Validación local de directo frente a búsqueda | 🟡 [C][P] Solo HTTPS en dominio oficial coincidente y ruta no identificada como búsqueda; no confirma disponibilidad en Chile |
 
