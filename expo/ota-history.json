@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2026.12.30.4",
+    "date": "30/12/2026",
+    "changes": [
+      "El informe detectó obras cuyo título abreviado impedía vincularlas. Se añaden cinco vínculos AniList confirmados y se valida formato/año antes de usarlos; las demás coincidencias ambiguas siguen requiriendo selección manual.",
+      "El historial de reparación cambia de versión para volver a intentar las búsquedas que antes quedaron como revisión manual."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.3",
     "date": "30/12/2026",
     "changes": [
