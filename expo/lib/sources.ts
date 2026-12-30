@@ -168,7 +168,7 @@ export function combineTracks(first: Theme[], rest: Theme[]): Theme[] {
     const japanese=(v:string)=>/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(v);
     const match = out.findIndex((x) => x.kind.slice(0, 2) === t.kind.slice(0, 2)
       && ((clean(x.title) === clean(t.title) && (!x.artist || !t.artist || clean(x.artist) === clean(t.artist))) ||
-      (sequence(x.kind)===sequence(t.kind)&&x.artist&&t.artist&&clean(x.artist)===clean(t.artist)&&japanese(x.title)!==japanese(t.title))));
+      (sequence(x.kind)===sequence(t.kind)&&(!!t.sources?.Taizen||japanese(x.title)!==japanese(t.title)))));
     const prev = out[match];
     if (!prev) out.push(t);
     else out[match] = { ...prev, title:japanese(prev.title)&&!japanese(t.title)?t.title:prev.title,
@@ -309,7 +309,7 @@ export function fetchTracks(mal: number | null, ani: number | null, old?: MalInf
     // Prefer the MAL romanized title when known, while preserving verified links.
     const merged=combineTracks(data?malThemeTracks(data):[],at?.tracks??[]);
     return {...(data??old??{members:null,score:null,url:null,at:0,openings:[],endings:[]}),
-      tracks:combineTracks(combineTracks(merged,taizen),savedTracks(old)),failed,checkedAt:Date.now(),animeThemesAt:at?.at??old?.animeThemesAt};
+      tracks:combineTracks(combineTracks(merged,taizen),savedTracks(old)),failed,checkedAt:Date.now(),animeThemesAt:at?.at??old?.animeThemesAt,taizenAt:tr.status==="fulfilled"?Date.now():old?.taizenAt};
   })().finally(()=>pending.delete(key));
   pending.set(key, task);
   return task;

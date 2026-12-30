@@ -228,6 +228,8 @@ export interface MalInfo {
   failed?: string[];
   checkedAt?: number;
   animeThemesAt?: number | undefined;
+  /** Timestamp of the most recent successful Taizen theme query, including an empty result. */
+  taizenAt?: number | undefined;
   members: number | null;
   score: number | null;
   /** Votantes reales de la nota MAL (no seguidores). */

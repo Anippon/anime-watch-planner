@@ -1090,3 +1090,15 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] La ficha permite abrir el enlace externo entregado para cada canción y muestra «Data from Taizen» enlazado a Taizen en la vista que presenta estos datos. Las URLs se aceptan solo por HTTPS, sin credenciales. No se descarga ni reproduce audio.
 - [Límite de uso] Taizen indica que sus datos se pueden usar en bibliotecas personales privadas, pero pide contactar al mantenedor para un tracker distribuido. Esta integración se limita al uso personal de esta app; una distribución pública a otros usuarios requiere autorización del mantenedor.
 - [Pend] Confirmar cobertura y enlaces en el teléfono físico. No usar emulador.
+
+
+## Fase 4 — romanización prioritaria de temas — 2026-12-30
+- [C] Se usa el título romanizado que entrega Taizen con prioridad por secuencia OP/ED, incluso si MAL o AnimeThemes guardaron el título en japonés; el título original se conserva cuando la fuente lo entrega.
+- [C] Las fichas con canciones guardadas antes de Taizen vuelven a consultar los temas automáticamente al abrirse; una consulta exitosa queda fechada aunque Taizen no tenga temas para esa obra, y los fallos se reintentan con pausa.
+- [Límite] La romanización de artistas solo puede corregirse si una fuente entrega una variante romanizada; no se transliteran kanji a ciegas ni se inventan lecturas.
+
+
+## Fase 4 — romanización prioritaria de temas — 2026-12-30
+- [C] Se usa el título romanizado que entrega Taizen con prioridad por secuencia OP/ED, incluso si MAL o AnimeThemes guardaron el título en japonés; el título original se conserva cuando la fuente lo entrega.
+- [C] Las fichas con canciones guardadas antes de Taizen vuelven a consultar los temas automáticamente al abrirse; una consulta exitosa queda fechada aunque Taizen no tenga temas para esa obra, y los fallos se reintentan con pausa.
+- [Límite] La romanización de artistas solo puede corregirse si una fuente entrega una variante romanizada; no se transliteran kanji a ciegas ni se inventan lecturas.

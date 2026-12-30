@@ -101,7 +101,8 @@ export default function SeriesScreen() {
     try { await loadTracks(malId, ani); } catch { toast.show({message:"No se pudieron consultar canciones. Reintenta."}); } finally { setLoadingKeys(prev=>({...prev,[key]:false})); }
   };
   const needsSongs = !!s && !!key && s.kind !== "liveaction";
-  const stale = !!s && !hasMusic(s,songs) && !savedTracks(songs).length && Date.now() - (songs?.checkedAt ?? 0) > (songs?.failed?.length ? 60000 : savedTracks(songs).length ? 86400000 : 900000);
+  const taizenStale = !!s && !!key && (!songs || (songs.failed?.includes("Taizen") ? Date.now() - (songs.checkedAt ?? 0) > 60000 : Date.now() - (songs.taizenAt ?? 0) > 7 * 86400000));
+  const stale = taizenStale || (!!s && !hasMusic(s,songs) && !savedTracks(songs).length && Date.now() - (songs?.checkedAt ?? 0) > (songs?.failed?.length ? 60000 : savedTracks(songs).length ? 86400000 : 900000));
   useEffect(() => {
     if (needsSongs && stale) void retrySongs();
   }, [needsSongs, stale, loadTracks, malId, ani]);

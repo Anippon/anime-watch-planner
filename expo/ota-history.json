@@ -1,5 +1,21 @@
 [
   {
+    "version": "OTA 2026.12.30.22",
+    "date": "30/12/2026",
+    "changes": [
+      "Los títulos romanizados de Taizen ahora tienen prioridad por secuencia OP/ED aunque otra fuente los entregue en japonés; se conserva el original japonés como dato secundario cuando está disponible.",
+      "Las canciones guardadas antes de Taizen se vuelven a consultar automáticamente al abrir su ficha. La app registra también consultas sin resultados y conserva el respaldo para fallos del proveedor."
+    ]
+  },
+  {
+    "version": "OTA 2026.12.30.22",
+    "date": "30/12/2026",
+    "changes": [
+      "Los títulos romanizados de Taizen ahora tienen prioridad por secuencia OP/ED aunque otra fuente los entregue en japonés; se conserva el original japonés como dato secundario cuando está disponible.",
+      "Las canciones guardadas antes de Taizen se vuelven a consultar automáticamente al abrir su ficha. La app registra también consultas sin resultados y conserva el respaldo para fallos del proveedor."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.21",
     "date": "30/12/2026",
     "changes": [
