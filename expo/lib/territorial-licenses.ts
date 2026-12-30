@@ -79,6 +79,21 @@ function isNamedStreamingService(service: string): boolean {
   return LATAM_LICENSE_SERVICES.some((name) => normalized === name.replace(/[^a-z0-9+]/g, ""));
 }
 
+/** HIDIVE por sí solo no cuenta como disponibilidad oficial en los cinco servicios LATAM del plan. */
+export function isHidiveOnlyForLatam(
+  services: readonly string[],
+  displayedPlatform?: string | null,
+  evidence?: TerritorialLicenseEvidence[] | null,
+): boolean {
+  const names = [...services, displayedPlatform ?? ""].map((name) => name.trim()).filter(Boolean);
+  const hasHidive = names.some((name) => name.toLowerCase().replace(/[^a-z0-9]/g, "") === "hidive");
+  const hasNamedService = names.some(isNamedStreamingService);
+  const hasDatedLicense = (evidence ?? []).some((item) =>
+    item.claim === "licensed" && isNamedStreamingService(item.service) && includesChile(item.territory, item.exclusions ?? []),
+  );
+  return hasHidive && !hasNamedService && !hasDatedLicense;
+}
+
 function includesChile(scopeValue: TerritoryScope | null, excluded: TerritorialLicenseExclusion[]): boolean {
   if (!scopeValue) return false;
   const chileIsCovered = ["CHILE", "LATAM", "SOUTH_AMERICA", "AMERICAS", "GLOBAL"].includes(scopeValue);
