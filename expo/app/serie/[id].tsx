@@ -91,6 +91,9 @@ export default function SeriesScreen() {
   const songs = ctx.mal[key];
   const [rating, setRating] = useState(false);
   const [loadingKeys,setLoadingKeys]=useState<Record<number,boolean>>({});
+  const [editingTrack,setEditingTrack]=useState<number|null>(null);
+  const [songTvDraft,setSongTvDraft]=useState("");
+  const [songFullDraft,setSongFullDraft]=useState("");
   const retrying=!!loadingKeys[key];
   const retrySongs = async () => {
     if(!key||retrying)return;
@@ -148,6 +151,38 @@ export default function SeriesScreen() {
   const partStart = s.id === "fruits-basket" ? seasonStartDate(s, part) : s.premiere;
   const allThemes = displayTracks(s, savedTracks(songs));
   const themes = s.id === "fruits-basket" ? filterSeasonTracks(allThemes, part) : allThemes;
+  const beginSongLinkEdit = (index:number) => {
+    const theme=themes[index];
+    if(!theme)return;
+    setEditingTrack(index);
+    setSongTvDraft(theme.tvUrl??"");
+    setSongFullDraft(theme.fullUrl??"");
+  };
+  const saveSongLinks = (theme:typeof themes[number]) => {
+    const validate=(value:string) => {
+      const url=value.trim();
+      if(!url)return null;
+      try { const parsed=new URL(url); if(parsed.protocol!=="https:"||parsed.username||parsed.password)throw new Error(); return url; }
+      catch { return false; }
+    };
+    const tvUrl=validate(songTvDraft);
+    const fullUrl=validate(songFullDraft);
+    if(tvUrl===false||fullUrl===false){toast.show({message:"Usa enlaces HTTPS válidos, sin usuario ni contraseña."});return;}
+    const sameSequence=(a:string,b:string)=>a.slice(0,2).toUpperCase()===b.slice(0,2).toUpperCase()&&Number(a.match(/\\d+/)?.[0]??1)===Number(b.match(/\\d+/)?.[0]??1);
+    const titleKey=(value:string)=>value.trim().toLocaleLowerCase();
+    const index=s.themes.findIndex(item=>sameSequence(item.kind,theme.kind)&&(
+      (theme.original&&[item.title,item.original].some(value=>value&&titleKey(value)===titleKey(theme.original!)))||
+      [item.title,item.original].some(value=>value&&titleKey(value)===titleKey(theme.title))||
+      (theme.artist&&item.artist===theme.artist)
+    ));
+    const updated=[...s.themes];
+    const entry={...theme,tvUrl:tvUrl||null,fullUrl:fullUrl||null};
+    if(index>=0)updated[index]={...updated[index]!,tvUrl:tvUrl||null,fullUrl:fullUrl||null};
+    else updated.push(entry);
+    patchSeries(s.id,{themes:updated});
+    setEditingTrack(null);
+    toast.show({message:"Enlaces de canción guardados en este teléfono."});
+  };
   const pick = replacement(state, s, ctx, today, rating);
   const preview = pick ? pick.series.title + " · " + pick.reason : "Sin candidatas disponibles para ese día";
   const setStatus = (status: Status) => {
@@ -290,6 +325,14 @@ export default function SeriesScreen() {
                 <ServiceLink stretch forceLabel accessibilityLabel={`${t.kind} ${t.title}: versión TV${t.tvUrl ? "" : " (buscar)"}`} url={t.tvUrl ?? youtubeSearch(`${s.title} ${t.kind} ${t.title} ${t.artist} TV size`)} label={t.tvUrl ? "Versión TV" : "Buscar versión TV"} />
                 <ServiceLink stretch forceLabel accessibilityLabel={`${t.kind} ${t.title}: versión completa${t.fullUrl ? "" : " (buscar)"}`} url={t.fullUrl ?? youtubeSearch(`${t.title} ${t.artist} full`)} label={t.fullUrl ? "Versión Full" : "Buscar versión Full"} />
               </AuditBox>
+              {editingTrack===i ? <View className="gap-inline rounded-lg border border-border p-3">
+                <Text className="text-[13px] text-muted-foreground">Guarda enlaces HTTPS de versiones oficiales o que tengas autorización para usar. Si quedan vacíos, los botones seguirán ofreciendo búsqueda.</Text>
+                <Text className="text-[13px] font-semibold">Enlace versión TV</Text>
+                <TextInput value={songTvDraft} onChangeText={setSongTvDraft} placeholder="https://…" placeholderTextColor="#888" autoCapitalize="none" autoCorrect={false} keyboardType="url" className="rounded-lg border border-border bg-background px-3 py-3 text-foreground" />
+                <Text className="text-[13px] font-semibold">Enlace versión Full</Text>
+                <TextInput value={songFullDraft} onChangeText={setSongFullDraft} placeholder="https://…" placeholderTextColor="#888" autoCapitalize="none" autoCorrect={false} keyboardType="url" className="rounded-lg border border-border bg-background px-3 py-3 text-foreground" />
+                <View className="flex-row gap-inline"><Button className="flex-1" onPress={()=>saveSongLinks(t)}>Guardar enlaces</Button><Button className="flex-1" variant="tinted" onPress={()=>setEditingTrack(null)}>Cancelar</Button></View>
+              </View> : <Button variant="ghost" onPress={()=>beginSongLinkEdit(i)}>Editar enlaces TV / Full</Button>}
             </View>
           );
         })}

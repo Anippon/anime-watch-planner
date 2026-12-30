@@ -1069,3 +1069,9 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] Si ambos modelos están instalados, ejecuta muestras fijas en inglés y japonés por ML Kit con `download:false`. No usa red, cuota ni textos personales y no guarda las traducciones; si falta un modelo, lo informa sin descargarlo.
 - [Límite] La comprobación no reinicia la app, no confirma supervivencia real después de reiniciar, ni fuerza/reanuda/cancela la cola. Esas conductas se verifican con el teléfono en uso y quedan separadas del estado local que sí puede leer el diagnóstico.
 - [P][R] OTA 2026.12.30.14 publicada por Actions `52825660641`: manifiesto firmado `0be7fbbb-146b-4cf3-9086-710c068b92f1`, runtime `79478580694d44f678d795293957430bd2b366f3`, 51 recursos y 8.908.043 bytes. Pasaron regresión Android, protocolo OTA, TypeScript, publicación Cloudflare y verificación en vivo de firma/hashes.
+
+
+## Fase 4 — enlaces editables de canciones — 2026-12-30
+- [C] La ficha permite editar y guardar enlaces HTTPS separados para la versión TV y Full de cada tema musical. Los cambios se guardan en la ficha local de la obra y aparecen en sus botones existentes.
+- [C] Si un campo queda vacío, se mantiene el botón de búsqueda externa. Se rechazan direcciones que no sean HTTPS o que incluyan credenciales. No hay descarga ni reproductor de audio dentro de la app.
+- [Pend] La cobertura de enlaces exactos oficiales y evidencia de disponibilidad territorial sigue dependiendo de fuentes verificables; la comprobación visual en teléfono real queda pendiente. No usar emulador.

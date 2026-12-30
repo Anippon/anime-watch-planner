@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2026.12.30.19",
+    "date": "30/12/2026",
+    "changes": [
+      "Cada canción permite guardar por separado enlaces HTTPS de versión TV y Full; los enlaces quedan en el teléfono.",
+      "Los botones mantienen la búsqueda externa cuando no se guarda un enlace directo. No se descarga ni reproduce audio dentro de la app."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.18",
     "date": "30/12/2026",
     "changes": [
