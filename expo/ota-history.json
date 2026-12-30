@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2026.12.30.17",
+    "date": "30/12/2026",
+    "changes": [
+      "El reparador de diagnóstico reconoce cinco coincidencias exactas de AniList detectadas en el informe: Otherworldly Munchkin, Mera × Death, NABETAMA, Hasunosora y Nijigasaki Final Chapter 3.",
+      "Cada ficha todavía debe superar la validación local de formato y año; los resultados ambiguos continúan sin tocar el calendario."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.16",
     "date": "30/12/2026",
     "changes": [

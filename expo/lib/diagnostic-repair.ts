@@ -24,6 +24,11 @@ export async function resolveMetadata(target: RepairTarget, needCover: boolean, 
     "the final-boss prince is obsessed with the chubby villainess": 207782,
     "i lost my adventurer's license, adorable daughter": 205430,
     "the diary of a middle-aged sage in another world": 211258,
+    "otherworldly munchkin: 1 hp speedrun": 183960,
+    "mera × death": 217433,
+    "nabetama - getting shots on frying pan": 213498,
+    "love live! hasunosora girls' high school": 210157,
+    "love live! nijigasaki: final chapter (parte 3)": 186603,
   };
   const curatedId = ids ? undefined : curatedAniIds[target.title.trim().replace(/\\s+/g, " ").toLowerCase()];
   const queries = titleParts(target.title).queries;
