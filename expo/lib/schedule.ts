@@ -1,6 +1,6 @@
 // Copia de src/lib/schedule.ts: edita ese archivo y vuelve a copiarlo aquí.
 import type { Block, Film, FilmType, LiveInfo, MalInfo, Series, UserState } from "./types";
-import { licensedLatamServices } from "./territorial-licenses";
+import { isHidiveOnlyForLatam, licensedLatamServices } from "./territorial-licenses";
 
 export const DAY_NAMES = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 export const DAY_SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
