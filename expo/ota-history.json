@@ -5,7 +5,8 @@
     "changes": [
       "Las series con HIDIVE y sin proveedor oficial LATAM identificado quedan automáticamente en «Descartadas»; no entran a la banca ni pueden ser elegidas como reemplazo. La ficha explica el motivo.",
       "Las fichas del catálogo también bloquean su incorporación al calendario o a la banca cuando solo se identifica HIDIVE.",
-      "El botón de HIDIVE usa el recurso oficial de marca en formato horizontal, sin el logotipo improvisado."
+      "El botón de HIDIVE usa un wordmark horizontal de alto contraste, sin la tarjeta negra que ocultaba el nombre.",
+      "Los pendientes y la colocación vuelven a excluir series HIDIVE-only aunque exista un duplicado legado con otro ID; al descartar, se limpian los días guardados."
     ]
   },
   {
