@@ -21,7 +21,7 @@ import { connectivityAvailable, useConnectivity } from "@/lib/connectivity";
 import { backgroundTaskAvailable, backgroundTaskStatus, inspectBackgroundSystem, type BackgroundTaskStatus } from "@/lib/background-sync";
 import { providerHealth, loadProviderHealth } from "@/lib/public-api";
 import { useRouter } from "expo-router";
-import { diagnose, deepDiagnose, detailedIssueReport, issueReport, issueStates, lastAutoDiagnosis, recordIssues, repairIssues, sendIssueReport, type AutoDiagnosis, type DiagnosticIssue, type IssueState } from "@/lib/diagnostics";
+import { diagnose, deepDiagnose, detailedIssueReport, issueStates, lastAutoDiagnosis, recordIssues, repairIssues, type AutoDiagnosis, type DiagnosticIssue, type IssueState } from "@/lib/diagnostics";
 import { parseBackup, serializeBackup } from "@/lib/backup";
 import { AgentPanel } from "@/components/app/AgentPanel";
 import { TranslationPanel } from "@/components/app/TranslationPanel";
@@ -67,7 +67,6 @@ export default function AccountScreen() {
   const allSelected=selectable.length>0&&selectable.every(i=>selected.includes(i.id));
   const chosen=diagnostic.filter(i=>selected.includes(i.id));
   const repairable=chosen.filter(i=>i.repair).length;
-  const reportable=issueReport(chosen).length;
   const counts={error:diagnostic.filter(i=>i.severity==="error").length,warning:diagnostic.filter(i=>i.severity==="warning").length};
   const analyze=async(deep:boolean)=>{
     if(checking)return;
@@ -156,14 +155,6 @@ export default function AccountScreen() {
       setDiagnostic(after);setSelected(still.map(i=>i.id));
       setOutcome(`Reparación ${cancelCheck.current?"cancelada":"terminada"}: ${ids.length-unresolved.length} de ${ids.length} incidencias resueltas y verificadas.${still.length?` ${still.length} siguen presentes${result.manual?` (${result.manual} requieren revisión manual)`:""} y quedaron seleccionadas.`:""}`);
     }catch{setOutcome("No se pudo completar la reparación. No se perdió ningún dato.");}finally{setChecking(false);}
-  };
-  const sendReport=async()=>{
-    if(checking||!reportable)return;
-    setChecking(true);setCheckLabel("Enviando a GitHub…");setOutcome("");
-    try{
-      const sent=await sendIssueReport(chosen);
-      setOutcome(!sent?"No hay incidencias reportables en la selección.":!sent.configured?"El envío a GitHub aún no está activado: falta guardar el token del repositorio en los secretos del proyecto. Mientras tanto puedes compartir el informe.":`Reporte enviado a GitHub: ${sent.created} nuevas, ${sent.updated} actualizadas.${!sent.created&&!sent.updated?" Las incidencias ya están registradas; se limita la repetición diaria.":""}`);
-    }catch{setOutcome("No se pudo enviar el reporte. Reintenta con conexión o comparte el informe.");}finally{setChecking(false);}
   };
   const saveDiagnosticFile=async()=>{
     if(Platform.OS!=="android"||!phoneChecks.length||checking)return;
@@ -341,9 +332,8 @@ export default function AccountScreen() {
         {selectable.length?<View className="gap-inline">
           <Button variant="ghost" onPress={()=>setSelected(allSelected?[]:selectable.map(i=>i.id))}>{allSelected?"Quitar selección":`Seleccionar todas (${selectable.length})`}</Button>
           <Button disabled={checking||!repairable||offline} onPress={()=>void repair()}>{`Reparar seleccionadas (${repairable})`}</Button>
-          <Button variant="tinted" disabled={checking||!reportable||offline||mode!=="account"} onPress={()=>void sendReport()}>{`Enviar a GitHub (${reportable} tipo${reportable===1?"":"s"})`}</Button>
           <Button variant="ghost" disabled={!selected.length} onPress={()=>void detailedIssueReport(chosen).then(report=>Share.share({title:"Diagnóstico de Mi anime",message:JSON.stringify(report,null,2)})).catch(()=>setOutcome("No se pudo compartir el informe."))}>{`Compartir informe (${selected.length})`}</Button>
-          <Text className="text-[13px] text-muted-foreground">El informe incluye las obras afectadas, IDs públicos, causas e intentos de reparación en el repositorio privado. Nunca incluye credenciales ni datos de sesión.</Text>
+          <Text className="text-[13px] text-muted-foreground">El informe se comparte manualmente desde este teléfono. No se envía a GitHub y no incluye credenciales, sesión ni el calendario completo.</Text>
         </View>:null}
         {(showAll?diagnostic:diagnostic.slice(0,40)).map(item=>{
           const checked=selected.includes(item.id),pick=item.severity!=="info";
