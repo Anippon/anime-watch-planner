@@ -193,12 +193,26 @@ export function isWatched(state: UserState, id: string, ep: number | null): bool
 
 /** Lo que toca ver un día: 4 entre semana (con 1 finalizada), 12 el fin de semana en 3 bloques de 4. */
 export function dayPlan(state: UserState, date: string, ctx: LiveCtx): DayPlan {
+  // Legacy accounts can contain duplicate records for one work. A discarded HIDIVE
+  // record must suppress every matching active copy so it cannot leak into pending.
+  const discarded = state.series.filter((item) => item.status === "descartado");
+  const discardedAni = new Set(discarded.map((item) => item.anilistId).filter((id): id is number => id != null));
+  const discardedMal = new Set(discarded.map((item) => item.malId).filter((id): id is number => id != null));
+  const discardedTitles = new Set(discarded.map((item) => item.title.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "")).filter(Boolean));
+  const isSuppressed = (item: Series) => {
+    const title = item.title.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const live = liveOf(item, ctx);
+    return (item.anilistId != null && discardedAni.has(item.anilistId))
+      || (item.malId != null && discardedMal.has(item.malId))
+      || (!!title && discardedTitles.has(title))
+      || isHidiveOnlyForLatam(live?.links.map((link) => link.site) ?? [], item.platform, item.territorialLicenseEvidence);
+  };
   const wd = weekday(date);
   const weekend = wd >= 5;
   const { weekdayTotal, finishedPerDay, weekendPerBlock, liveActionPerDay } = state.settings;
   const due: { s: Series; info: EpisodeInfo }[] = [];
   for (const s of state.series) {
-    if (s.status !== "plan" || !s.days.includes(wd)) continue;
+    if (s.status !== "plan" || isSuppressed(s) || !s.days.includes(wd)) continue;
     const info = episodeFor(s, date, liveOf(s, ctx));
     if (info) due.push({ s, info });
   }
