@@ -84,6 +84,7 @@ export default function AccountScreen() {
     const results:PhoneCheckResult[]=[];
     const add=(id:string,title:string,status:PhoneCheckResult["status"],detail:string)=>results.push({id,title,status,detail});
     try{
+    try{
       const parsed=parseBackup(serializeBackup(snapshot));
       const valid=parsed.series.length===snapshot.series.length&&parsed.films.length===snapshot.films.length&&!!parsed.watched&&typeof parsed.watched==="object";
       add("calendar","Calendario y respaldo",valid?"Correcto":"Revisar",valid?`Calendario válido: ${snapshot.series.length} series y ${snapshot.films.length} películas. Se verificó el formato del respaldo en memoria; no se restauró ni escribió ningún dato.`:"El calendario o su formato de respaldo no pasó la comprobación.");
