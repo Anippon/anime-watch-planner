@@ -161,6 +161,13 @@ if [[ "$lovable_mode" == "1" ]]; then
 fi
 # app.config.js embeds OTA in every native build using the validated public endpoint and certificate.
 safe_env+=("AWP_OTA_URL=$ota_url" "AWP_OTA_CERTIFICATE=$ota_cert")
+if [[ -n "${EXPO_PUBLIC_UPDATE_PUBLIC_KEY:-}" ]]; then
+  if [[ ! "${EXPO_PUBLIC_UPDATE_PUBLIC_KEY}" =~ ^[A-Za-z0-9+/]{43}=$ ]]; then
+    echo "ERROR [apk-update-key]: invalid Ed25519 public key format." >&2
+    exit 2
+  fi
+  safe_env+=("EXPO_PUBLIC_UPDATE_PUBLIC_KEY=$EXPO_PUBLIC_UPDATE_PUBLIC_KEY")
+fi
 for name in AWP_VERSION_CODE AWP_VERSION_NAME; do
   if [[ -n "${!name:-}" ]]; then
     safe_env+=("$name=${!name}")
