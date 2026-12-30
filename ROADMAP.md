@@ -859,7 +859,7 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C][P] Reparación de temporadas: las series continuas ya no reciben filtro de año de estreno al buscar; se añadieron pruebas de contrato. Validación OTA/web 52373116442 correcta.
 - [R][P] OTA 2026.12.28.5 publicada en runtime 536594cb2874020939a9e7a93b5a090128bf6c3f; manifiesto firmado verificado en vivo, 49/49 archivos y 8.729.034 bytes confirmados. Publicación 52374035067.
 - [R] Automatización virtual PR #29: Playwright sobre UI Expo real y 71 pruebas pasaron; el typecheck falla por errores en preferencias/sincronización de la base apilada PR #28. Los trabajos Android y release-gate quedaron omitidos. No se considera todavía prueba Android ni barrera de APK válida; PR #29 sigue draft y apilado sobre PR #28/#27.
-- [Pend] Para cerrar Fase 1 aún falta verificación funcional en Android del APK actualizado, ejecutar instalación y regresión en emulador, validar WorkManager/respaldo, medir rendimiento y comprobar continuidad de firma/distribución.
+- [Pend] Para cerrar Fase 1 falta verificación funcional en teléfono Android ARM64 físico: reparación por títulos alternativos, portada de otra fuente y selección de obras ambiguas; WorkManager; respaldo/restauración; reconexión y solo Wi-Fi; rendimiento; continuidad de firma, paquete e instalación/actualización conservando datos. No ejecutar emuladores ni Maestro por decisión del usuario.
 
 
 ### 2026-12-28 — Resalte visual para episodios pendientes
@@ -927,3 +927,8 @@ Porcentajes sin cambios. Nada validado en Android.
 - [Backend] Mantener en servicios centrales lo que sí requiere identidad verificable, sincronización entre dispositivos, respaldo de cuenta, secretos, datos compartidos o tareas que deban ejecutarse aunque la app esté cerrada.
 - [Criterios de implementación] Aplicar por fase al tocar cada capacidad; evitar duplicar reglas entre web y Android, conservar una única fuente de verdad para datos de cuenta, y diseñar fallbacks para memoria, batería, almacenamiento y conectividad variables. Gama alta del dispositivo del usuario permite priorizar esta estrategia, pero la app debe seguir funcionando en equipos modestos.
 - [Objetivo operativo] Reducir Compute y lecturas/escrituras Cloud cuando sea viable sin degradar sincronización, seguridad, consistencia ni experiencia. Medir el consumo real tras cada bloque antes de decidir migraciones de infraestructura o costos adicionales.
+
+### 2026-12-30 — Revisión de cierre de Fase 1
+- [P] El flujo GitHub Actions `52631013867` finalizó correctamente en el commit `3e7ec5361e21d837d2b0adadca3e14f59b0a0821`: pruebas de restauración de cuenta, arte y protocolo móvil; verificaciones locales del APK ARM64; certificado/configuración OTA; build autónomo conectado y controles de versión/UI OTA. Se confirmó que el workflow omite explícitamente pruebas virtuales.
+- [Pend] Estos resultados comprueban código, empaquetado y compilación; no demuestran la experiencia en el teléfono. El cierre funcional requiere el dispositivo Android ARM64 físico para ejecutar la lista del bloque Fase 1. No se reactiva ni programa Android 15, AVD, KVM ni Maestro.
+- [Pend] Sin cambios de código en esta revisión: los puntos abiertos restantes son verificaciones del dispositivo y continuidad de distribución, no tareas de computación adicionales.
