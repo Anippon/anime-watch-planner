@@ -976,3 +976,10 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] El botón utiliza el recurso oficial de HIDIVE en presentación horizontal.
 - [P] Código publicado y manifiesto firmado verificado por Actions `52670015340` (commit `1cf9b2dedd0ddb8103ce2f7820a264a60adb67da`, manifiesto `c63bac8b-2585-47b0-a784-fc708f45b7bd`, runtime Android `79478580694d44f678d795293957430bd2b366f3`, 49 recursos, 8.792.636 bytes). Regresiones, protocolo OTA y typecheck pasaron.
 - [C] Historial de OTA actualizado a `2026.12.30.5` para mostrar el cambio; su publicación final corre con este commit.
+
+
+### 2026-12-30 — Seguimiento del descarte HIDIVE
+- [C] La programación diaria y «Pendientes» omiten una obra HIDIVE-only incluso si quedó una copia antigua planificada con otro ID. Al descartar se limpian los días; `place()` también devuelve la obra a «Descartadas» si solo se confirma HIDIVE.
+- [C] El botón HIDIVE pasa a un wordmark horizontal legible. El botón alternativo conserva la calavera con sombrero y ahora muestra claramente los huesos cruzados.
+- [P] OTA `2026.12.30.5` verificada por Actions `52672089612`: manifiesto firmado `c93e9ecf-a14b-46c2-b96d-9a5ee2401b93`, runtime Android `79478580694d44f678d795293957430bd2b366f3`, 49 recursos y 8.795.882 bytes. Regresiones, protocolo OTA y typecheck pasaron.
+- [Pend] Confirmar en el teléfono tras recibir la OTA que Kyouran Reijou Nia Liston ya no aparece en «Pendientes» y que el botón pirata se distingue como calavera y huesos cruzados. No usar emuladores.
