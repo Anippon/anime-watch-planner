@@ -1,6 +1,7 @@
 import { AgentWorkPanel } from "@/components/app/AgentPanel";
 import { TranslatedText } from "@/components/app/TranslatedText";
 import { ServiceLink } from "@/components/app/ServiceLink";
+import { copyText } from "@/lib/clipboard";
 import { OnePieceMark } from "@/components/app/OnePieceMark";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { editorialSynopsis } from "@/lib/catalog";
@@ -268,11 +269,14 @@ export default function SeriesScreen() {
           return (
             <View key={`${t.kind}-${i}`} className="gap-stack rounded-control bg-card p-item">
               <View>
-                <Text className="text-[15px] font-semibold">
-                  <Text className="text-[15px] font-semibold text-primary">{t.kind}</Text> · {t.title}
-                </Text>
-                {t.original && t.original !== t.title ? <Text className="text-[13px] text-muted-foreground">Original: {t.original}</Text> : null}
-                <Text className="text-[13px] text-muted-foreground">{[t.artist && t.artistOriginal && t.artistOriginal !== t.artist ? `${t.artist} (${t.artistOriginal})` : t.artist, t.season, Object.keys(t.sources ?? {}).join(" + ")].filter(Boolean).join(" · ")}</Text>
+                <Pressable accessibilityRole="button" accessibilityLabel={"Copiar título de canción "+t.kind+": "+t.title} onPress={()=>void copyText(t.title)} className="min-h-[44px] flex-row items-center gap-stack">
+                  <Text className="flex-1 text-[15px] font-semibold"><Text className="text-[15px] font-semibold text-primary">{t.kind}</Text> · {t.title}</Text>
+                  <Text className="text-[12px] font-semibold text-primary">Copiar</Text>
+                </Pressable>
+                {t.original && t.original !== t.title ? <Pressable accessibilityRole="button" accessibilityLabel={"Copiar título original de canción: "+t.original} onPress={()=>void copyText(t.original!)} className="min-h-[44px] flex-row items-center gap-stack"><Text className="flex-1 text-[13px] text-muted-foreground">Título original · fuente: {t.original}</Text><Text className="text-[12px] font-semibold text-primary">Copiar</Text></Pressable> : null}
+                {t.artist?<Pressable accessibilityRole="button" accessibilityLabel={"Copiar artista de la fuente: "+t.artist} onPress={()=>void copyText(t.artist)} className="min-h-[44px] flex-row items-center gap-stack"><Text className="flex-1 text-[13px] text-muted-foreground">Artista · nombre de la fuente: {t.artist}</Text><Text className="text-[12px] font-semibold text-primary">Copiar</Text></Pressable>:null}
+                {t.artistOriginal&&t.artistOriginal!==t.artist?<Pressable accessibilityRole="button" accessibilityLabel={"Copiar escritura original del artista: "+t.artistOriginal} onPress={()=>void copyText(t.artistOriginal!)} className="min-h-[44px] flex-row items-center gap-stack"><Text className="flex-1 text-[13px] text-muted-foreground">Artista · escritura original: {t.artistOriginal}</Text><Text className="text-[12px] font-semibold text-primary">Copiar</Text></Pressable>:null}
+                <Text className="text-[13px] text-muted-foreground">{[t.season,Object.keys(t.sources??{}).join(" + ")].filter(Boolean).join(" · ")}</Text>
               </View>
               {/* Las diez estrellas van en su propia fila para que los botones TV/Full nunca las tapen. */}
               <View className="flex-row items-center justify-between">

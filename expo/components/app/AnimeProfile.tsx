@@ -17,7 +17,7 @@ import type { Series, UserState } from "@/lib/types";
 type Child = {children: ReactNode};
 type Action = {label:string;tap:()=>void;active?:boolean};
 // Variantes del nombre: cada una se copia por separado.
-const NAME_ROWS=["Título original","Rōmaji · de la fuente, no generado","En inglés · oficial","Español · traducción libre","Nombre corto / alias","Otros nombres"];
+const NAME_ROWS=["Título original","Rōmaji · de la fuente, no generado","En inglés · oficial","Español · traducción libre","Nombre corto / alias","Otros nombres","Estudios"];
 const Stack=({children}:Child)=><View style={{gap:7}}>{children}</View>;
 const Card=({children,style}:Child & {style?:StyleProp<ViewStyle>})=><View className="rounded-control bg-card p-item" style={[{gap:12},style]}>{children}</View>;
 const Pair=({children}:Child)=><View style={{flexDirection:"row",gap:12}}>{Children.map(children,c=><View style={{flex:1}}>{c}</View>)}</View>;
@@ -25,6 +25,15 @@ const Row=({children}:Child)=><View style={{flexDirection:"row",flexWrap:"wrap",
 const Title=({children}:Child)=><Text className="text-[15px] font-bold">{children}</Text>;
 const Label=({children}:Child)=><Text className="text-[13px] text-muted-foreground">{children}</Text>;
 const Copy=({children}:Child)=><Text className="text-[15px] leading-6">{children}</Text>;
+function NameVariant({label,value}: {label:string;value?:string|null}) {
+  const text=value?.trim();
+  if(!text)return null;
+  return <Pressable accessibilityRole="button" accessibilityLabel={"Copiar "+label+": "+text} onPress={()=>void copyText(text)} className="min-h-[44px] flex-row items-center gap-stack active:opacity-70">
+    <View className="flex-1 gap-inline"><Label>{label}</Label><Copy>{text}</Copy></View>
+    <Text className="text-[13px] font-semibold text-primary">Copiar</Text>
+  </Pressable>;
+}
+
 const Pill=({label,tap,active}:Action)=><Pressable accessibilityRole="button" accessibilityState={{selected:!!active}} onPress={tap} className={active?"rounded-control bg-primary px-3 py-3":"rounded-control bg-secondary px-3 py-3"}><Text className={active?"text-[13px] font-bold text-primary-foreground":"text-[13px] font-bold"}>{label}</Text></Pressable>;
 const Link=({label,url}:{label:string;url:string})=>/^https?:\/\//i.test(url)?<Pressable accessibilityRole="link" onPress={()=>void Linking.openURL(url).catch(()=>Alert.alert("No se pudo abrir el enlace"))}><Text className="text-[14px] font-semibold text-primary">{label} ↗</Text></Pressable>:null;
 function Portrait({label,src}:{label:string;src?:string}){
@@ -66,8 +75,9 @@ function PersonCard({ p, role }: { p: Member; role: string }) {
   return <Stack>
     <Portrait src={p.image?.large??p.image?.medium} label={p.name.full} />
     <Label>{role}</Label>
-    <Title>{p.name.full}</Title>
-    {p.name.native && p.name.native !== p.name.full ? <Copy>{p.name.native}</Copy> : null}
+    <NameVariant label="Nombre romanizado · AniList" value={p.name.full}/>
+    {p.name.native && p.name.native !== p.name.full ? <NameVariant label="Nombre nativo · AniList" value={p.name.native}/> : null}
+    {(p.name.alternative??[]).filter(name=>name&&name!==p.name.full&&name!==p.name.native).map((name,index)=><NameVariant key={name+"-"+index} label="Variante de AniList" value={name}/>)}
     <Row>
       {social(p).map(url => <Link key={url} url={url} label={url.includes("instagram.com") ? "Instagram" : "X"} />)}
       {p.siteUrl ? <Link url={p.siteUrl} label="Perfil" /> : null}
@@ -80,7 +90,9 @@ function Crew({ rows }: { rows: Credit[] }) {
   return <Stack>{rows.map(({node,role},i) => (
     <Card key={node.id+"-"+i}>
       <Label>{role}</Label>
-      <Title>{node.name.full}</Title>
+      <NameVariant label="Nombre romanizado · AniList" value={node.name.full}/>
+      {node.name.native && node.name.native!==node.name.full?<NameVariant label="Nombre nativo · AniList" value={node.name.native}/>:null}
+      {(node.name.alternative??[]).filter(name=>name&&name!==node.name.full&&name!==node.name.native).map((name,index)=><NameVariant key={name+"-"+index} label="Variante de AniList" value={name}/>)}
       <Row>
         {social(node).map(url => <Link key={url} url={url} label={url.includes("instagram.com") ? "Instagram" : "X"} />)}
         {node.siteUrl ? <Link url={node.siteUrl} label="Perfil" /> : null}
@@ -119,7 +131,9 @@ function Aired({ id, staff, more, done, workId, ratings, onRate }: { done:boolea
     {ep ? <Pill label="‹ Volver a episodios" tap={()=>select(undefined)} /> : null}
     {error ? <Card><Copy>{error}</Copy><Pill label="Reintentar" tap={()=>retry(n=>n+1)} /></Card> : null}
     {ep ? <>
-      <Title>Episodio {ep} · {list?.items.find(x=>x.mal_id===ep)?.title}</Title>
+      <Title>Episodio {ep}</Title>
+      <NameVariant label="Título de episodio · fuente MAL/Jikan" value={detail?.title??list?.items.find(x=>x.mal_id===ep)?.title}/>
+      <NameVariant label="Título original · fuente MAL/Jikan" value={detail?.title_japanese??list?.items.find(x=>x.mal_id===ep)?.title_japanese}/>
       {workId && onRate ? <View className="gap-inline">
         <Label>Mi nota</Label>
         <View className="flex-row items-center gap-stack">
@@ -129,7 +143,7 @@ function Aired({ id, staff, more, done, workId, ratings, onRate }: { done:boolea
       </View> : null}
       {!detail && !error ? <Copy>Cargando sinopsis…</Copy> : null}
       {detail ? <Card>
-        {detail.title_japanese ? <Label>{detail.title_japanese}</Label> : null}
+        
         {detail.synopsis ? <TranslatedText text={detail.synopsis} source="MyAnimeList" /> : <Copy>MAL aún no incluye una sinopsis de este episodio.</Copy>}
       </Card> : null}
       <Title>Producción del episodio</Title>
@@ -174,6 +188,8 @@ function Aired({ id, staff, more, done, workId, ratings, onRate }: { done:boolea
       {list.items.map(e=><Card key={e.mal_id} style={{ borderLeftWidth: ratings?.[workId ? episodeRatingKey(workId, e.mal_id) : ""]?.score ? 4 : 0, borderLeftColor: scoreColor(ratings?.[workId ? episodeRatingKey(workId, e.mal_id) : ""]?.score) }}>
         <Label>{[e.aired?.slice(0,10) || "Fecha sin confirmar", e.score && "MAL " + e.score, e.filler && "Relleno", e.recap && "Resumen"].filter(Boolean).join(" · ")}</Label>
         <Title>{e.mal_id} · {e.title || e.title_japanese || "Sin título"}</Title>
+        <NameVariant label="Título de episodio · fuente MAL/Jikan" value={e.title}/>
+        <NameVariant label="Título original · fuente MAL/Jikan" value={e.title_japanese}/>
         {workId && onRate ? <View className="flex-row items-center gap-stack">
           <Text className="text-[13px]">Mi nota</Text>
           <RatingInput value={ratings?.[episodeRatingKey(workId, e.mal_id)]?.score ?? 0} max={10} half accessibilityLabel={"Nota del episodio " + e.mal_id} onChange={(score) => onRate(e.mal_id, score)} size={18} gap={2} />

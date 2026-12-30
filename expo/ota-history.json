@@ -1,5 +1,14 @@
 [
   {
+    "version": "OTA 2026.12.30.12",
+    "date": "30/12/2026",
+    "changes": [
+      "En personajes, seiyuus y equipo se pueden copiar por separado el nombre romanizado, el nativo y las variantes que entrega AniList.",
+      "En episodios se pueden copiar el título de MAL/Jikan y el original japonés cuando la fuente lo incluye.",
+      "En canciones se pueden copiar por separado el título, su forma original disponible y el nombre del artista de fuente; no se inventan transliteraciones ausentes."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.11",
     "date": "30/12/2026",
     "changes": [
