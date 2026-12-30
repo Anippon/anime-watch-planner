@@ -198,9 +198,9 @@ export function dayPlan(state: UserState, date: string, ctx: LiveCtx): DayPlan {
   const discarded = state.series.filter((item) => item.status === "descartado");
   const discardedAni = new Set(discarded.map((item) => item.anilistId).filter((id): id is number => id != null));
   const discardedMal = new Set(discarded.map((item) => item.malId).filter((id): id is number => id != null));
-  const discardedTitles = new Set(discarded.map((item) => item.title.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "")).filter(Boolean));
+  const discardedTitles = new Set(discarded.map((item) => item.title.toLowerCase().replace(/[^a-z0-9]/g, "")).filter(Boolean));
   const isSuppressed = (item: Series) => {
-    const title = item.title.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    const title = item.title.toLowerCase().replace(/[^a-z0-9]/g, "");
     const live = liveOf(item, ctx);
     return (item.anilistId != null && discardedAni.has(item.anilistId))
       || (item.malId != null && discardedMal.has(item.malId))
