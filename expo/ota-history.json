@@ -6,7 +6,7 @@
       "Las series con HIDIVE y sin proveedor oficial LATAM identificado quedan automáticamente en «Descartadas»; no entran a la banca ni pueden ser elegidas como reemplazo. La ficha explica el motivo.",
       "Las fichas del catálogo también bloquean su incorporación al calendario o a la banca cuando solo se identifica HIDIVE.",
       "El botón de HIDIVE usa un wordmark horizontal de alto contraste, sin la tarjeta negra que ocultaba el nombre.",
-      "Los pendientes y la colocación vuelven a excluir series HIDIVE-only aunque exista un duplicado legado con otro ID; al descartar, se limpian los días guardados."
+      "Los pendientes excluyen HIDIVE-only incluso si hay copias antiguas de la misma obra; al descartarla se limpian sus días. El emblema alternativo muestra ahora la calavera con huesos cruzados y sombrero, no solo el sombrero."
     ]
   },
   {
