@@ -1,5 +1,14 @@
 [
   {
+    "version": "OTA 2026.12.30.11",
+    "date": "30/12/2026",
+    "changes": [
+      "Banca, En calendario y Descartadas adoptan el formato de tarjetas de «Lo mejor»: portadas mayores, nombre y metadatos de valoración.",
+      "Cada tarjeta muestra la nota personal, la nota MAL con votos cuando están disponibles, popularidad, logos compactos de streaming y temporada/formato.",
+      "Se conservan el orden por hype, las pestañas y la navegación existente de cada serie."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.10",
     "date": "30/12/2026",
     "changes": [
