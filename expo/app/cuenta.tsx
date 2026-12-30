@@ -17,7 +17,7 @@ import { useStore } from "@/lib/app-store";
 import { signIn, signOut, useLovableSession } from "@/lib/lovable-auth-phone";
 import { getNetworkMode, getWifiOnly, networkReady, setNetworkMode, setWifiOnly, subscribeNetworkMode, type NetworkMode } from "@/lib/network-policy";
 import { connectivityAvailable, useConnectivity } from "@/lib/connectivity";
-import { backgroundTaskAvailable, backgroundTaskStatus, type BackgroundTaskStatus } from "@/lib/background-sync";
+import { backgroundTaskAvailable, backgroundTaskStatus, inspectBackgroundSystem, type BackgroundTaskStatus } from "@/lib/background-sync";
 import { providerHealth, loadProviderHealth } from "@/lib/public-api";
 import { useRouter } from "expo-router";
 import { diagnose, deepDiagnose, detailedIssueReport, issueReport, issueStates, lastAutoDiagnosis, recordIssues, repairIssues, sendIssueReport, type AutoDiagnosis, type DiagnosticIssue, type IssueState } from "@/lib/diagnostics";
@@ -80,14 +80,23 @@ export default function AccountScreen() {
   const checkPhone=async()=>{
     if(checking||!state)return;
     const snapshot=state;
+    cancelCheck.current=false;
     setChecking(true);setCheckLabel("Comprobando este teléfono…");setOutcome("");setPhoneChecks([]);
     const results:PhoneCheckResult[]=[];
     const add=(id:string,title:string,status:PhoneCheckResult["status"],detail:string)=>results.push({id,title,status,detail});
     try{
     try{
       const parsed=parseBackup(serializeBackup(snapshot));
-      const valid=parsed.series.length===snapshot.series.length&&parsed.films.length===snapshot.films.length&&!!parsed.watched&&typeof parsed.watched==="object";
-      add("calendar","Calendario y respaldo",valid?"Correcto":"Revisar",valid?`Calendario válido: ${snapshot.series.length} series y ${snapshot.films.length} películas. Se verificó el formato del respaldo en memoria; no se restauró ni escribió ningún dato.`:"El calendario o su formato de respaldo no pasó la comprobación.");
+      const seriesOk=parsed.series.length===snapshot.series.length&&parsed.series.every((item,index)=>{
+        const source=snapshot.series[index];
+        return !!source&&item.id===source.id&&item.status===source.status&&item.block===source.block&&item.premiere===source.premiere&&JSON.stringify(item.days)===JSON.stringify(source.days);
+      });
+      const filmsOk=parsed.films.length===snapshot.films.length&&parsed.films.every((item,index)=>{
+        const source=snapshot.films[index];
+        return !!source&&item.id===source.id&&item.watched===source.watched&&item.date===source.date&&item.releaseDate===source.releaseDate;
+      });
+      const valid=seriesOk&&filmsOk&&JSON.stringify(parsed.watched)===JSON.stringify(snapshot.watched)&&JSON.stringify(parsed.ratings??{})===JSON.stringify(snapshot.ratings??{})&&JSON.stringify(parsed.settings)===JSON.stringify(snapshot.settings);
+      add("calendar","Calendario y respaldo",valid?"Correcto":"Revisar",valid?`Calendario válido: ${snapshot.series.length} series y ${snapshot.films.length} películas. Se comprobó serializar y volver a leer IDs, días, progreso, notas y ajustes en memoria; no se restauró ni escribió ningún dato.`:"El respaldo leído no conserva todos los identificadores, días, progreso, valoraciones o ajustes.");
     }catch(error){add("calendar","Calendario y respaldo","Revisar",error instanceof Error?error.message:"No se pudo validar el estado local.");}
     try{
       const db=await cacheDatabase();
@@ -104,16 +113,29 @@ export default function AccountScreen() {
     add("storage","Almacenamiento del teléfono",free===undefined?"Sin dato":"Correcto",free===undefined?"Android no informó el espacio libre.":`Espacio libre: ${(free/1024/1024).toFixed(1)} MiB. Lectura informativa; no se crea ni elimina ningún archivo.`);
     add("images","Caché de imágenes",images?"Correcto":"Sin dato",images?`${images.count} imágenes · ${(images.bytes/1024/1024).toFixed(2)} MiB registrados. Se midió el espacio; no se abrieron ni descargaron todas las imágenes.`:"No se pudo medir la caché persistente.");
     add("network","Red del teléfono",connectivity.known?"Correcto":"Sin dato",connectivity.known?(connectivity.online?`Conectado por ${connectivity.wifi?"Wi‑Fi":"datos móviles"}.`:"Sin conexión; la app conserva sus datos locales."):"Android todavía no informó el tipo de conexión.");
-    add("wifi","Preferencia de descargas",wifiOnly?"Correcto":"Correcto",wifiOnly?"Las descargas pesadas están limitadas a Wi‑Fi.":"La opción de limitar descargas pesadas a Wi‑Fi está desactivada.");
-    if(!backgroundTaskAvailable)add("background","Trabajo en segundo plano","No disponible","Esta instalación no expone el módulo de tareas Android; se necesita una compilación compatible.");
-    else if(taskStatus)add("background","Trabajo en segundo plano",taskStatus.ok?"Correcto":"Revisar",`Última ejecución: ${new Date(taskStatus.at).toLocaleString("es-CL")} · ${taskStatus.message}`);
-    else add("background","Trabajo en segundo plano","Sin dato","El módulo está disponible, pero todavía no hay una ejecución registrada. Android decide cuándo ejecutarlo; esta comprobación no lo fuerza.");
+    add("wifi","Preferencia de descargas","Correcto",wifiOnly?"Las descargas pesadas están limitadas a Wi‑Fi.":"La opción de limitar descargas pesadas a Wi‑Fi está desactivada.");
+    add("network-mode","Modo de conexión","Correcto",networkMode==="offline"?"Modo sin conexión activo; la app debe conservar los datos locales.":networkMode==="online"?"Modo en línea forzado; se respeta el estado real de conectividad.":"Conexión automática; la app decide según el estado real de red.");
+    const system=await inspectBackgroundSystem();
+    if(!system.supported)add("background","Trabajo en segundo plano","No disponible","Esta instalación no expone el módulo de tareas Android; se necesita una compilación compatible.");
+    else if(system.error)add("background","Trabajo en segundo plano","Sin dato",`Android no permitió leer registro/estado: ${system.error}`);
+    else if(!system.available||!system.registered)add("background","Trabajo en segundo plano","Revisar",`Disponibilidad Android: ${system.status??"sin dato"} · tarea registrada: ${system.registered?"sí":"no"}.`);
+    else if(taskStatus)add("background","Trabajo en segundo plano",taskStatus.ok?"Correcto":"Revisar",`Android disponible · tarea registrada · última ejecución: ${new Date(taskStatus.at).toLocaleString("es-CL")} · ${taskStatus.message}`);
+    else add("background","Trabajo en segundo plano","Sin dato",`Android disponible · tarea registrada · todavía no hay ejecución guardada. No se fuerza una ejecución.`);
     const syncProblem=offline||pending||syncError;
     add("sync","Estado de sincronización",syncProblem?"Revisar":"Correcto",offline?"Modo sin conexión activo; los cambios quedan en el teléfono.":pending?"Hay cambios esperando sincronización.":syncError?"La última sincronización informó un problema.":"La app no informa cambios pendientes; no se forzó una petición al servidor.");
+    setCheckLabel("Análisis profundo local…");
+    const deep=await deepDiagnose(snapshot,ctxRef.current,setCheckLabel,()=>cancelCheck.current,runtime);
+    const cancelled=deep.some(item=>item.id==="cancelled");
+    const deepIssues=deep.filter(item=>item.severity!=="info"&&item.id!=="cancelled");
+    const deepUnknown=deep.filter(item=>["sqlite-unavailable","sqlite-check-failed","catalog-unchecked"].includes(item.id));
+    const deepStatus=deepIssues.length?"Revisar":cancelled||deepUnknown.length?"Sin dato":"Correcto";
+    const samples=deepIssues.slice(0,3).map(item=>item.title).join(" · ");
+    add("deep-local","Integridad ampliada del teléfono",deepStatus,
+      `Revisión local de catálogo, SQLite, cabeceras de portadas y duplicados: ${deepIssues.length} incidencias, ${deepUnknown.length} categorías sin dato${samples?` · ${samples}`:""}${cancelled?" · análisis cancelado":""}. No se descargaron archivos ni se modificó el calendario.`);
     setPhoneChecks(results);
     const attention=results.filter(item=>item.status==="Revisar").length;
     const unknown=results.filter(item=>item.status==="Sin dato"||item.status==="No disponible").length;
-    setOutcome(`Comprobación local terminada: ${results.length} controles, ${attention} requieren atención y ${unknown} quedaron sin verificar/no disponibles. No se modificó el calendario.`);
+    setOutcome(`Comprobación profunda terminada: ${results.length} controles, ${attention} requieren atención y ${unknown} quedaron sin dato/no disponibles. No se modificó el calendario.`);
     }catch{setOutcome("No se pudo completar la comprobación local. No se cambió el calendario.");}
     finally{setChecking(false);}
   };
