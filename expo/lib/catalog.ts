@@ -3,6 +3,7 @@ import type { Series, UserState, FilmType } from "./types";
 import { blankSeries } from "./season";
 import { readDisk,writeDisk } from "./profile-cache";
 import { seasons } from "./artwork";
+import { isHidiveOnlyForLatam } from "./territorial-licenses";
 
 const cacheMemory=new Map<string,{at:number;value:unknown}>();
 const cachePending=new Map<string,Promise<unknown>>();
@@ -30,7 +31,7 @@ export type CatalogFormat = "ALL" | "TV" | "MOVIE" | "OVA" | "ONA" | "SPECIAL";
 export type WorkIds = { malId: number | null; anilistId: number | null };
 export type Work = WorkIds & {
   title: string; romaji?: string | undefined; english?: string | null | undefined; cover: string | null; format: string | null;
-  episodes: number | null; status: string; startDate: string | null;
+  episodes: number | null; status: string; startDate: string | null; streamingSites?: string[];
   score?: number | null; votes?: number | null; popularity?: number | null; season?: string | null;
   year?: number; aliases?: string[]; synopsis?: string; genres?: string[]; studios?: string[]; nextAiring?: {episode:number; at:number}; source:Provider | "Anime Offline Database" | "Mi biblioteca";
 };
@@ -53,9 +54,9 @@ type AniAnime = {
   id:number; idMal?:number|null; title:{romaji?:string;english?:string;native?:string};
   coverImage?:{large?:string;extraLarge?:string}; format?:string; episodes?:number; status?:string; averageScore?:number; popularity?:number; season?:string; seasonYear?:number;
   startDate?:{year?:number;month?:number;day?:number}; description?:string; genres?:string[]; studios?:{nodes:{name:string}[]};
-  nextAiringEpisode?:{episode:number;airingAt:number}; isAdult?:boolean;
+  nextAiringEpisode?:{episode:number;airingAt:number}; externalLinks?:{site:string;type?:string|null;url?:string|null}[]; isAdult?:boolean;
 };
-const aniFields = "genres studios(isMain:true){nodes{name}} id idMal title{romaji english native} coverImage{extraLarge large} format episodes status averageScore popularity season seasonYear isAdult startDate{year month day} nextAiringEpisode{episode airingAt}";
+const aniFields = "genres studios(isMain:true){nodes{name}} id idMal title{romaji english native} coverImage{extraLarge large} format episodes status averageScore popularity season seasonYear isAdult startDate{year month day} nextAiringEpisode{episode airingAt} externalLinks{site type url}";
 export const formatMal = (s?:string|null) => s?.toUpperCase().replace(/ /g,"_") ?? null;
 export const statusMal = (s?:string) => s==="Finished Airing" ? "FINISHED" : s==="Currently Airing" ? "RELEASING" : s==="Not yet aired" ? "NOT_YET_RELEASED" : "";
 const plain = (s?:string|null) => (s ?? "").replace(/<br\s*\/?>/gi,"\n").replace(/<[^>]+>/g,"").replace(/&amp;/g,"&").trim();
@@ -64,7 +65,7 @@ export function malWork(m:MalAnime):Work {
   return { malId:m.mal_id, anilistId:null, title:m.title_english || m.title,romaji:m.title,english:m.title_english ?? null,
     cover:m.images?.jpg?.large_image_url ?? m.images?.jpg?.image_url ?? null,format:formatMal(m.type),
     episodes:m.episodes ?? null,status:statusMal(m.status),startDate:iso(m.aired?.from),year:m.year??undefined,season:m.season?.toUpperCase()??null,aliases:[m.title_japanese??"",...(m.title_synonyms??[]),...(m.titles??[]).map(t=>t.title)].filter(Boolean),
-    synopsis:plain(m.synopsis),score:m.score??null,votes:m.scored_by??null,popularity:m.members??null,
+    synopsis:plain(m.synopsis),streamingSites:(m.streaming??[]).map(x=>x.name).filter(Boolean),score:m.score??null,votes:m.scored_by??null,popularity:m.members??null,
     genres:m.genres?.map(g=>g.name.toLowerCase()),studios:m.studios?.map(x=>x.name),source:"MyAnimeList" };
 }
 export function aniWork(m:AniAnime):Work {
@@ -72,7 +73,7 @@ export function aniWork(m:AniAnime):Work {
   return {malId:positiveId(m.idMal)?m.idMal:null,anilistId:m.id,title:m.title.english || m.title.romaji || m.title.native || "Sin título",
     romaji:m.title.romaji,english:m.title.english,aliases:[m.title.native??""].filter(Boolean),year:m.seasonYear??d?.year,cover:m.coverImage?.extraLarge ?? m.coverImage?.large ?? null,format:m.format ?? null,episodes:m.episodes ?? null,
     status:m.status ?? "",startDate:d?.year && d.month && d.day ? [d.year,String(d.month).padStart(2,"0"),String(d.day).padStart(2,"0")].join("-") : null,
-    synopsis:plain(m.description),score:m.averageScore==null?null:m.averageScore/10,votes:null,popularity:m.popularity??null,season:m.season??null,nextAiring:m.nextAiringEpisode?{episode:m.nextAiringEpisode.episode,at:m.nextAiringEpisode.airingAt}:undefined,
+    synopsis:plain(m.description),streamingSites:(m.externalLinks??[]).filter(link=>link.type==="STREAMING").map(link=>link.site).filter(Boolean),score:m.averageScore==null?null:m.averageScore/10,votes:null,popularity:m.popularity??null,season:m.season??null,nextAiring:m.nextAiringEpisode?{episode:m.nextAiringEpisode.episode,at:m.nextAiringEpisode.airingAt}:undefined,
     genres:m.genres?.map(g=>g.toLowerCase()),studios:m.studios?.nodes.map(x=>x.name),source:"AniList"};
 }
 export function workKey(w:WorkIds) { return positiveId(w.malId) ? "mal-"+w.malId : positiveId(w.anilistId) ? "al-"+w.anilistId : ""; }
@@ -92,7 +93,10 @@ export function addCatalogWork(state:UserState,w:Work):UserState {
   const type=movieType(w.format);
   const common={id:workKey(w),title:w.romaji || w.title,anilistId:w.anilistId,malId:w.malId,cover:w.cover};
   if (!type) {
+    const hidiveOnly=isHidiveOnlyForLatam(w.streamingSites??[]);
+    const platform=w.streamingSites?.[0]??"Otra";
     const series:Series={...blankSeries(common.title,w.status==="FINISHED"?"finalizado":"simulcast"),...common,
+      platform,status:hidiveOnly?"descartado":"banca",discardReason:hidiveOnly?"Solo HIDIVE; sin proveedor oficial LATAM":null,
       totalEpisodes:w.episodes,premiere:w.status==="FINISHED"?null:w.startDate,custom:false};
     return {...state,series:[...state.series,series]};
   }
