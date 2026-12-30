@@ -2,7 +2,7 @@
 - [Informe del teléfono] La exportación adjunta solo contenía la prueba manual: Jikan terminó con solicitud cancelada y AniList respondió HTTP 400. No había hallazgos locales ni comprobación profunda en ese archivo; no demuestra que el calendario o el teléfono estén dañados.
 - [Código] Se sustituyó el chequeo de AniList por una consulta GraphQL pública mínima de un anime. La prueba ahora separa timeout de error de transporte y conserva hasta 220 caracteres del cuerpo de error HTTP para distinguir validación, limitación o respuesta del servicio.
 - [Privacidad] Las solicitudes siguen sin incluir cuenta, calendario ni notas y solo ocurren al tocar el botón manual.
-- [Publicación] OTA 2026.12.30.16; pendiente validación y verificación del manifiesto firmado.
+- [Publicación] OTA 2026.12.30.16 publicada y verificada por CI; manifiesto firmado `386282c7-2b7b-40bc-bd49-df2626b3dc27`, 51 recursos y 8.925.597 bytes. Runtime Android conservado.
 
 ## Diagnóstico ampliado de compatibilidad del teléfono — 2026-12-30
 - [Código] La comprobación profunda informa fecha/hora local, zona horaria y fecha usada por el calendario; muestra versión, compilación, runtime y si corre código embebido u OTA.
