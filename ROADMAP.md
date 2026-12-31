@@ -2,7 +2,7 @@
 - [Episodios] Se compactaron títulos por idioma y se usa el rōmaji de Tenrai cuando MAL/Jikan lo entrega; el título japonés nativo queda como referencia pequeña y copiable. No se muestra dos veces un título equivalente.
 - [Español] La vista admite un título [esp] solo si una fuente lo entrega como dato identificado; no se presenta una traducción automática como título oficial de Crunchyroll.
 - [Canciones] Título y artista romanizados se presentan juntos. El título japonés y el nombre original del artista quedan en una referencia compacta copiable. TV/Full abren la URL directa que aporta la fuente y se ocultan cuando no existe.
-- [Publicación] OTA 2026.12.31.1 preparada en main; pendiente de la publicación y verificación de GitHub Actions.
+- [Publicación] OTA 2026.12.31.1 publicada y verificada por GitHub Actions; manifiesto firmado `4e78e03b-26f1-46c3-878a-b5114f539343`, runtime `79478580694d44f678d795293957430bd2b366f3`, 51 recursos y 8.941.901 bytes.
 
 ## Fase 4 — auditoría y ajuste de distintivos — 2026-12-30
 - [Código] Se verificó que la ficha ya separa enlaces de versión TV y Full, distingue «Abrir» de «Buscar» y permite editar el enlace alternativo por obra mostrando el host en una tarjeta.
