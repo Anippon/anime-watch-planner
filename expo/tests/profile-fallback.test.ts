@@ -4,7 +4,8 @@ mock.module("../lib/public-api",()=>emptyApi);
 mock.module("../lib/catalog",()=>({crossIds:async()=>({}),formatMal:(s?:string|null)=>s?.toUpperCase()??null,statusMal:()=>""}));
 mock.module("../lib/mal-source",()=>({officialAnime:async()=>null,malShape:(item:unknown)=>item}));
 mock.module("../lib/profile-cache",()=>({readDisk:async()=>undefined,writeDisk:()=>undefined}));
-const { mergeMedia, type Media } = await import("../lib/profile");
+import type { Media } from "../lib/profile";
+const { mergeMedia } = await import("../lib/profile");
 
 
 const media=(over:Partial<Media>):Media=>({
