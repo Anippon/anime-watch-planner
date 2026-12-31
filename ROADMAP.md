@@ -2,7 +2,7 @@
 - [Fuente adicional] Se conectó Data from Taizen mediante el ID MAL exacto y el número de episodio. Cuando hay cobertura, aporta título inglés, japonés nativo, overview e imagen; los campos siguen siendo opcionales y se mantienen los datos de MAL/Tenrai si la fuente no responde o no tiene ese episodio.
 - [Uso] La respuesta de Taizen se cachea en el teléfono y la ficha muestra su crédito requerido.
 - [Español] Los títulos traducidos no se completan con rōmaji ni traducción automática. La fuente prioritaria prevista es la página oficial localizada de Crunchyroll cuando su episodio se pueda emparejar de forma exacta; la asociación global MAL↔Crunchyroll sigue pendiente.
-- [Publicación] OTA 2026.12.31.3 pendiente de verificación de GitHub Actions.
+- [Publicación] OTA 2026.12.31.3 publicada y verificada por GitHub Actions; manifiesto firmado `8b513829-6b6c-4efa-9a54-619146f3fd8f`, runtime `79478580694d44f678d795293957430bd2b366f3`, 51 recursos y 8.949.161 bytes.
 
 ## Corrección de nombres e información de episodios — 2026-12-31
 - [Presentación] Se retiró el rōmaji como variante visible de título. Se mantiene el título de MAL y el japonés original en escritura nativa, pequeño y copiable. El título español se mostrará cuando se relacione con el episodio exacto en la página española de Crunchyroll.
