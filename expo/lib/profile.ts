@@ -10,7 +10,7 @@ type Person = { id: number; name: { full: string; native?: string; alternative?:
 type Staff = { role: string; node: Person };
 type Pair = { node: Person; voiceActors: Person[]; role: string };
 type Link = { site: string; url: string };
-type Media = {
+export type Media = {
   id: number; idMal?: number; provider?: string; imageQualityChecked?: boolean; title: { native?: string; romaji?: string; english?: string };
   synonyms?: string[]; description?: string; hashtag?: string; countryOfOrigin?: string;
   format?: string; duration?: number; episodes?: number; source?: string; status?: string;
@@ -154,7 +154,7 @@ const available = (value:unknown):boolean => {
   if(typeof value==="object")return Object.keys(value).length>0;
   return true;
 };
-function mergeMedia(primary:Media, fallbacks:Media[]):Media {
+export function mergeMedia(primary:Media, fallbacks:Media[]):Media {
   const merged={...primary};
   const fields=["description","hashtag","countryOfOrigin","format","duration","episodes","source","status","seasonYear","genres","averageScore","popularity","studios","externalLinks"] as const;
   for(const field of fields)if(!available(merged[field])) {
