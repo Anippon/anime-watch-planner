@@ -1,3 +1,19 @@
+# Pendientes confirmados por CI y diagnóstico — 2026-12-31
+
+## Estado de Fase 2, parte 1
+- [Fusionado] PR #37 integrado en main, commit `e54f4b52c52c16d25d205af181460dacb71f7e6e`. Incluye respaldo campo por campo AniList/MAL/Kitsu, fallback de Seiyūs y Equipo cuando AniList entrega listas vacías y tratamiento de 0 en episodios/duración como valor desconocido.
+- [Pruebas] Las 7 pruebas nuevas/adaptadas pasan; typecheck y exportación/regresión web de Expo pasan. No se validó en teléfono ni con fuentes reales. No hubo prueba de emulador Android.
+- [Secuencia] Traducción con IA aún no iniciada.
+
+## Revisión de los fallos globales
+- [Reemplazos — 2 pruebas fallidas, no 3] `src/lib/replacement.test.ts` espera que el candidato id `3` se excluya por tener estreno futuro; el algoritmo lo elige porque está en banca y tiene más popularidad/nota. Esto contradice el requisito del usuario: cualquier título en banca puede ocupar el cupo y se ordena por hype o nota. La segunda prueba espera id `1`, por lo que falla en la comprobación inicial del reemplazo y no alcanza a probar el deshacer. Diagnóstico: expectativas desactualizadas respecto de la regla vigente; no modificar la lógica de reemplazo ni editar tests solo para hacer pasar CI sin decidir primero la regla final.
+- [Logos — divergencia real entre plataformas] `src/test/service-brand.test.ts` falla al exigir igualdad exacta entre `src/lib/service-brand.ts` y `expo/lib/service-brand.ts`. Expo Android ya contiene metadatos para Bilibili e iQIYI y web no. El test se detiene en la comparación de archivos, por lo que esa ejecución no verifica cada PNG. La cobertura web está fuera del alcance móvil actual; conservar el fallo como diferencia conocida y verificar específicamente los logos Android reportados antes de cambiar assets.
+- [HIDIVE — prueba desactualizada] `expo/tests/regional-alt-eligibility.test.ts` espera que evidencia sintética de HIDIVE oculte la alternativa. La política de Expo excluye HIDIVE del grupo de proveedores oficiales para LATAM; coincide con el requisito vigente de dejar esos títulos como alternativa/descartado. No ampliar el allowlist para satisfacer esta prueba.
+- [Marca de enlace — contrato de prueba distinto] `expo/tests/integration-review.test.ts` espera una etiqueta vacía para URL inválida; `expo/lib/service-brand.ts` devuelve el rótulo genérico `Streaming`. Es una diferencia de fallback textual, no una falla de acceso al enlace. Revisar si el diseño móvil debe mantener el rótulo genérico o si el test debe reflejarlo.
+- [TypeScript en fuentes] `npx tsc --noEmit` reporta errores reales en `src/lib/sources.ts`: usar acceso por índice para `sources["Taizen"]` (la fuente tiene firma de índice) y normalizar `sourceUrl` a `string | null` antes de crear un `Theme` con `exactOptionalPropertyTypes`. No se modificó aquí.
+- [TENRAI — mock de pruebas incompleto] Cuatro importaciones fallan en `expo/tests/link.test.ts` porque `tests/helpers/public-api-mock.ts` no exporta `TENRAI`; el módulo de producción `expo/lib/public-api.ts` sí lo exporta. Corregir el mock compartido para reflejar las exportaciones reales; no hay evidencia de una falla de la app.
+- [Baseline main] No hay ejecución de Actions registrada para el SHA base anterior de main. Se compararon los tests y módulos de las fallas con main: son iguales; las fallas de test no provienen de los tres archivos del PR #37. Aún no existe una ejecución independiente de CI sobre main que demuestre el resultado completo.
+
 ## Segunda fuente para títulos y datos por episodio — 2026-12-31
 - [Fuente adicional] Se conectó Data from Taizen mediante el ID MAL exacto y el número de episodio. Cuando hay cobertura, aporta título inglés, japonés nativo, overview e imagen; los campos siguen siendo opcionales y se mantienen los datos de MAL/Tenrai si la fuente no responde o no tiene ese episodio.
 - [Uso] La respuesta de Taizen se cachea en el teléfono y la ficha muestra su crédito requerido.
