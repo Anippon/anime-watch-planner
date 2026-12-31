@@ -16,10 +16,10 @@ import { Text } from "@/components/ui/Text";
 import { useStore } from "@/lib/app-store";
 import { extraItems } from "@/lib/catchup";
 import {
-  addDays, dayPlan, DAY_NAMES, DAY_SHORT, EP_MINUTES, FILM_LABEL, fridaySlot, hypeOf, liveOf, longDate, openUrl, parseISO, pendingItems, shortDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekday, weekStart,
+  addDays, dayPlan, effectivePremiere, DAY_NAMES, DAY_SHORT, EP_MINUTES, FILM_LABEL, fridaySlot, hypeOf, liveOf, longDate, openUrl, parseISO, pendingItems, shortDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekday, weekStart,
   type PendingItem, type PlanItem,
 } from "@/lib/schedule";
-import type { Film, FilmType } from "@/lib/types";
+import type { Film, FilmType, Series } from "@/lib/types";
 import { symbolProps } from "@/lib/symbols";
 import { useThemeColors } from "@/lib/theme";
 import { nextConfirmedAiring, artworkCandidate, type ArtworkCandidate } from "@/lib/work-media";
@@ -30,6 +30,7 @@ type Row =
   | { k: "item"; id: string; item: PlanItem }
   | { k: "film"; id: string; type: FilmType; film: Film | null }
   | { k: "note"; id: string; text: string }
+  | { k: "wait"; id: string; series: Series; premiere: string }
   | { k: "pending"; id: string; it: PendingItem };
 
 export default function HomeScreen() {
@@ -74,6 +75,12 @@ export default function HomeScreen() {
     rows.push({ k: "group", id: `g-${g.key}`, label: g.label, right: `${g.items.length} ${g.items.length === 1 ? "episodio" : "episodios"}` });
     for (const item of g.items) rows.push({ k: "item", id: item.series.id, item });
   }
+  const waiting = state.series.flatMap(series => {
+    if (series.status !== "plan" || !series.days.includes(weekday(date))) return [];
+    const premiere = effectivePremiere(series, liveOf(series, ctx));
+    return premiere && date < premiere ? [{ series, premiere }] : [];
+  });
+  for (const item of waiting) rows.push({ k: "wait", id: "wait-" + item.series.id, series: item.series, premiere: item.premiere });
   const extras = extraItems(state, date, today);
   if (extras.length) {
     rows.push({ k: "group", id: "g-catchup", label: "Ponerme al día · temporal", right: `${extras.length} extra` });
@@ -83,7 +90,7 @@ export default function HomeScreen() {
     rows.push({ k: "group", id: "g-film", label: "Viernes de película", right: `Toca: ${FILM_LABEL[slot.type]}` });
     rows.push({ k: "film", id: "film", type: slot.type, film: slot.film });
   }
-  if (!plan.groups.length && !slot && !extras.length) rows.push({ k: "note", id: "empty", text: "Nada programado para este día." });
+  if (!plan.groups.length && !slot && !extras.length && !waiting.length) rows.push({ k: "note", id: "empty", text: "Nada programado para este día." });
   if (plan.overflow.length) rows.push({ k: "note", id: "overflow", text: `Fuera por cupo (menos hype): ${plan.overflow.map((s) => s.title).join(", ")}.` });
   if (pending.length) {
     rows.push({ k: "group", id: "g-pend", label: "Pendientes", right: `${pending.length} sin ver` });
@@ -186,6 +193,7 @@ export default function HomeScreen() {
       );
     }
     if (row.k === "note") return <Text className="rounded-card bg-card p-inset text-[15px] text-muted-foreground">{row.text}</Text>;
+    if (row.k === "wait") return <Pressable accessibilityRole="button" accessibilityLabel={"Cupo en espera para " + row.series.title + "; estrena el " + shortDate(row.premiere)} onPress={() => router.push("/serie/" + row.series.id)} className="gap-inline rounded-card bg-card p-inset"><Text className="font-bold">{row.series.title}</Text><Text className="text-[13px] text-muted-foreground">Cupo en espera · estrena el {shortDate(row.premiere)}</Text></Pressable>;
     if (row.k === "pending") {
       const { it } = row;
       const index = seasonFor(it.series,it.info.ep ?? 1);
