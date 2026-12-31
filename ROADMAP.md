@@ -1163,3 +1163,10 @@ Porcentajes sin cambios. Nada validado en Android.
 - [Verificación] Regresión de planificación añadida al test canónico. Pendiente resultado de CI/OTA y revisión visual en teléfono; no se declara validación manual del dispositivo.
 
 - [CI, 2026-12-31] La prueba de planificación pasó (17/17 y OTA protocol 4/4). La primera exportación se detuvo en typecheck por tres errores de tipado introducidos al añadir fichas/estudios; corregidos en el commit de seguimiento. Pendiente nueva ejecución.
+
+
+## Streaming de «Lo mejor» y previsión de episodios — 2026-12-31
+- [Implementado] Las tarjetas de «Lo mejor» consultan en lote los servicios publicados por Tenrai para hasta 25 obras de la página y muestran los logos reconocidos en Nota MAL, Mi ranking y Por descubrir. Las fichas históricas agregan estos servicios a los enlaces completos; la pantalla de serie usa la misma fuente.
+- [Implementado] El catálogo de streaming conserva caché local por siete días; el detalle invalida la caché anterior para volver a consultar datos enriquecidos.
+- [Implementado] Las previsiones semanales sin total de episodios se detienen en el episodio 13. Las series continuas y las que tienen un total confirmado mayor mantienen sus excepciones; un episodio confirmado que exceda el total conocido se descarta.
+- [Verificación] Añadida regresión para extrapolación sin total y emisión confirmada incompatible. Pendiente CI y publicación OTA.

@@ -30,6 +30,22 @@ describe("calendario", () => {
     }
   });
 
+  it("no extrapola una temporada sin episodios confirmados más allá de 13; conserva excepciones declaradas", () => {
+    const base = { ...blankSeries("Temporada sin total", "simulcast"), id: "unknown-total", premiere: "2027-01-04", days: [0] };
+    const live: LiveInfo = {
+      anilistId: 1, malId: 1, title: base.title, cover: null, popularity: 0, score: null,
+      status: "RELEASING", episodes: null, duration: null, format: "TV", source: null,
+      genres: [], studio: null, startDate: "2027-01-04",
+      schedule: [{ episode: 1, at: Math.floor(Date.parse("2027-01-04T00:00:00Z") / 1000) }],
+      links: [], siteUrl: null,
+    };
+    expect(episodeFor(base, "2027-05-03", live)).toBeNull();
+    const impossibleConfirmed = { ...live, episodes: 12, schedule: [{ episode: 18, at: Math.floor(Date.parse("2027-05-02T00:00:00Z") / 1000) }] };
+    expect(episodeFor(base, "2027-05-03", impossibleConfirmed)).toBeNull();
+    expect(episodeFor({ ...base, continuing: true }, "2027-05-03", live)?.ep).toBeGreaterThan(13);
+    expect(episodeFor({ ...base, totalEpisodes: 24 }, "2027-05-03", live)?.ep).toBeGreaterThan(13);
+  });
+
   it("rellena huecos entre semana con series estrenadas de la banca y omite HIDIVE sin licencia LATAM", () => {
     const s = state();
     const bank = { ...blankSeries("Reserva elegible", "simulcast"), id: "bank-eligible", premiere: "2027-01-04", status: "banca" as const, days: [3], platform: "Crunchyroll", hype: 999 };

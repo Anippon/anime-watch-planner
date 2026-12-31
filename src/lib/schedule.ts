@@ -116,13 +116,13 @@ export function episodeFor(s: Series, date: string, live: LiveInfo | undefined):
     if (!last) return null;
     const inWindow = aired.filter((e) => e.at > start);
     const latest = inWindow[inWindow.length - 1];
-    if (latest) return { ep: latest.episode, delayed: false, nextAir: null, estimated: false, ...NO_PART };
-    const next = sched.find((e) => e.at > end);
+    if (latest) return total != null && latest.episode > total ? null : { ep: latest.episode, delayed: false, nextAir: null, estimated: false, ...NO_PART };
+    const next = sched.find((e) => e.at > end && (total == null || e.episode <= total));
     if (next) return { ep: null, delayed: true, nextAir: isoFromUnix(next.at), estimated: false, ...NO_PART };
     if (total != null && last.episode >= total) return null;
     if (live?.status === "FINISHED" || live?.status === "CANCELLED") return null;
     const ep = last.episode + Math.floor((end - last.at) / (7 * 86400));
-    if (total != null && ep > total) return null;
+    if (ep > (total ?? (s.continuing ? Number.POSITIVE_INFINITY : 13))) return null;
     return { ep, delayed: false, nextAir: null, estimated: true, ...NO_PART };
   }
 
@@ -133,7 +133,7 @@ export function episodeFor(s: Series, date: string, live: LiveInfo | undefined):
   const skipped = s.delays.filter((w) => w >= weekStart(premiere) && w < week).length;
   const ep = s.startEpisode + Math.floor(diffDays(date, premiere) / 7) - skipped;
   if (ep < s.startEpisode) return null;
-  if (total != null && ep > total) return null;
+  if (ep > (total ?? (s.continuing ? Number.POSITIVE_INFINITY : 13))) return null;
   return { ep, delayed: false, nextAir: null, estimated: true, ...NO_PART };
 }
 
@@ -379,8 +379,9 @@ export function streamLinkAccessibilityLabel(link: StreamLink, title: string): s
   return `${link.direct ? "Abrir" : "Buscar"} ${title} en ${link.site}`;
 }
 /** Abre HTTPS manuales sin validarlos como servicio ni como disponibilidad territorial. */
-export function streamLinks(s: Series, live: LiveInfo | undefined): StreamLink[] {
-  const sites = s.platform === "Multi" ? ["Crunchyroll", "Netflix", "Disney+"] : [canonicalStreamSite(s.platform) ?? s.platform];
+export function streamLinks(s: Series, live: LiveInfo | undefined, extraSites: readonly string[] = []): StreamLink[] {
+  const selected = s.platform === "Multi" ? ["Crunchyroll", "Netflix", "Disney+"] : [canonicalStreamSite(s.platform) ?? s.platform];
+  const sites = [...new Set([...selected, ...extraSites.map(site => canonicalStreamSite(site) ?? site.trim())])];
   const q = encodeURIComponent(s.title.replace(/\s*(Season \d+|Part \d+|S\d+)\b.*$/i, "").trim() || s.title);
   const out: StreamLink[] = [];
   sites.forEach((requestedSite, i) => {

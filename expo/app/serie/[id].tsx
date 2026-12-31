@@ -4,7 +4,7 @@ import { ServiceLink } from "@/components/app/ServiceLink";
 import { copyText } from "@/lib/clipboard";
 import { OnePieceMark } from "@/components/app/OnePieceMark";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
-import { editorialSynopsis } from "@/lib/catalog";
+import { catalogStreamingSites, editorialSynopsis } from "@/lib/catalog";
 import { asSeries } from "@/lib/franchise";
 import { Connections } from "@/components/app/Connections";
 import { RatingPanel } from "@/components/app/RatingPanel";
@@ -63,6 +63,14 @@ export default function SeriesScreen() {
   const seasonPart=s?seasons(s)[partIndex]:undefined;
   const ani = seasonPart?.anilistId ?? (partIndex===0?s?.anilistId:null) ?? null;
   const malId = seasonPart?.malId ?? (ani ? ctx.live[ani]?.malId : null) ?? (partIndex===0?s?.malId:null) ?? null;
+  const [officialSites,setOfficialSites]=useState<string[]>([]);
+  useEffect(()=>{
+    let active=true;
+    setOfficialSites([]);
+    if(!malId)return;
+    void catalogStreamingSites([malId]).then(result=>{if(active)setOfficialSites(result[malId]??[]);}).catch(()=>{});
+    return()=>{active=false;};
+  },[malId]);
   const baseLive=s?liveOf(s,ctx):undefined;
   const live=s
     ? partIndex===0 ? seasonMedia(s,ctx.live,partIndex)??baseLive : seasonPart?.anilistId ? ctx.live[seasonPart.anilistId] : undefined
@@ -120,7 +128,7 @@ export default function SeriesScreen() {
   const hype = hypeOf(s, ctx);
   const info = episodeFor(s, today, baseLive);
   const upcoming=nextConfirmedAiring(live?.schedule);
-  const links = streamLinks(s, live);
+  const links = streamLinks(s, live, officialSites);
   const savedRegionalAlt = s.regionalAltUrl ?? s.hidiveAltUrl ?? "";
   const [regionalAltDraft, setRegionalAltDraft] = useState(savedRegionalAlt);
   const [editingRegionalAlt,setEditingRegionalAlt]=useState(!savedRegionalAlt);
