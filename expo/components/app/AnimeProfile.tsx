@@ -108,20 +108,22 @@ function EpisodeNames({episode}:{episode?:Episode}) {
   const title=clean(episode.title),romanji=clean(episode.title_romanji),spanish=clean(episode.title_spanish),native=clean(episode.title_japanese);
   const key=(value:string)=>value.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
   const same=(a:string,b:string)=>!!a&&!!b&&key(a)===key(b);
-  const rows:{lang:string;value:string}[]=[];
   const hasJapanese=(value:string)=>/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value);
-  if(title&&!same(title,romanji))rows.push({lang:hasJapanese(title)?"jpn":"eng",value:title});
-  if(romanji&&!rows.some(row=>same(row.value,romanji)))rows.push({lang:"jpn",value:romanji});
-  else if(!title&&romanji)rows.push({lang:"jpn",value:romanji});
+  const rows:{lang:string;value:string}[]=[];
+  if(title)rows.push({lang:hasJapanese(title)||same(title,romanji)?"jpn":"eng",value:title});
   if(spanish&&!rows.some(row=>same(row.value,spanish)))rows.push({lang:"esp",value:spanish});
   return <Stack>
     {rows.map(row=><Pressable key={row.lang} accessibilityRole="button" accessibilityLabel={`Copiar título [${row.lang}]: ${row.value}`} onPress={()=>void copyText(row.value)} className="min-h-[34px] flex-row items-center gap-stack">
-      <Text className="flex-1 text-[14px] leading-5"><Text className="text-muted-foreground">[{row.lang}] </Text>{row.value}</Text><Text className="text-[12px] font-semibold text-primary">Copiar</Text>
+      <Text className="flex-1 text-[14px] leading-5"><Text className="text-muted-foreground">{`[${row.lang}] `}</Text>{row.value}</Text><Text className="text-[12px] font-semibold text-primary">Copiar</Text>
     </Pressable>)}
     {native&&!rows.some(row=>same(row.value,native))?<Pressable accessibilityRole="button" accessibilityLabel={"Copiar título japonés: "+native} onPress={()=>void copyText(native)} className="min-h-[30px] flex-row items-center gap-stack">
-      <Text className="flex-1 text-[12px] leading-4 text-muted-foreground">[日本語] {native}</Text><Text className="text-[12px] font-semibold text-primary">Copiar</Text>
+      <Text className="flex-1 text-[12px] leading-4 text-muted-foreground">[jpn] {native}</Text><Text className="text-[12px] font-semibold text-primary">Copiar</Text>
     </Pressable>:null}
   </Stack>;
+}
+function EpisodeArtwork({episode}:{episode?:Episode}) {
+  const url=episode?.images?.jpg?.image_url?.trim();
+  return url?<Image cachePolicy="memory-disk" style={{width:64,height:90,borderRadius:9}} contentFit="cover" contentPosition="top" source={{uri:savedPoster(url)}} onLoad={()=>void persistLoadedImage(url)}/>:null;
 }
 
 function Aired({ id, staff, more, done, workId, ratings, onRate }: { done:boolean; id:number; staff:Credit[]; more?:()=>void; workId?:string; ratings?:UserState["ratings"]; onRate?:(episode:number,score:number)=>void }) {
@@ -154,7 +156,7 @@ function Aired({ id, staff, more, done, workId, ratings, onRate }: { done:boolea
     {error ? <Card><Copy>{error}</Copy><Pill label="Reintentar" tap={()=>retry(n=>n+1)} /></Card> : null}
     {ep ? <>
       <Title>Episodio {ep}</Title>
-      <EpisodeNames episode={detail??list?.items.find(x=>x.mal_id===ep)}/> 
+      <View className="flex-row items-start gap-item"><EpisodeArtwork episode={detail??list?.items.find(x=>x.mal_id===ep)}/><View className="flex-1"><EpisodeNames episode={detail??list?.items.find(x=>x.mal_id===ep)}/></View></View>
       {workId && onRate ? <View className="gap-inline">
         <Label>Mi nota</Label>
         <View className="flex-row items-center gap-stack">
@@ -209,7 +211,13 @@ function Aired({ id, staff, more, done, workId, ratings, onRate }: { done:boolea
       {list.items.map(e=><Card key={e.mal_id} style={{ borderLeftWidth: ratings?.[workId ? episodeRatingKey(workId, e.mal_id) : ""]?.score ? 4 : 0, borderLeftColor: scoreColor(ratings?.[workId ? episodeRatingKey(workId, e.mal_id) : ""]?.score) }}>
         <Label>{[e.aired?.slice(0,10) || "Fecha sin confirmar", e.score && "MAL " + e.score, e.filler && "Relleno", e.recap && "Resumen"].filter(Boolean).join(" · ")}</Label>
         <Title>Episodio {e.mal_id}</Title>
-        <EpisodeNames episode={e}/>
+        <View className="flex-row items-start gap-item">
+          <EpisodeArtwork episode={e}/>
+          <View className="flex-1 gap-inline">
+            <EpisodeNames episode={e}/>
+            {e.synopsis?<Text className="text-[13px] leading-5 text-muted-foreground">{e.synopsis.length>240?e.synopsis.slice(0,240).trimEnd()+"…":e.synopsis}</Text>:<Label>MAL no tiene sinopsis de este episodio.</Label>}
+          </View>
+        </View>
         {workId && onRate ? <View className="flex-row items-center gap-stack">
           <Text className="text-[13px]">Mi nota</Text>
           <RatingInput value={ratings?.[episodeRatingKey(workId, e.mal_id)]?.score ?? 0} max={10} half accessibilityLabel={"Nota del episodio " + e.mal_id} onChange={(score) => onRate(e.mal_id, score)} size={18} gap={2} />

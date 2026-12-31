@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2026.12.31.2",
+    "date": "31/12/2026",
+    "changes": [
+      "Los títulos de episodios dejan de mostrar rōmaji como variante adicional; se conserva el título en inglés y el japonés original en kanji/kana, más pequeño y copiable.",
+      "Los episodios muestran su miniatura y un extracto de sinopsis cuando la fuente MAL los entrega; la ficha del episodio conserva la sinopsis completa y su producción."
+    ]
+  },
+  {
     "version": "OTA 2026.12.31.1",
     "date": "31/12/2026",
     "changes": [
