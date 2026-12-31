@@ -6,7 +6,7 @@ mock.module("../lib/profile-cache", () => ({ readDisk: async () => undefined, wr
 mock.module("expo-constants", () => ({ default: { expoConfig: { version: "1.0.0" } } }));
 mock.module("react-native", () => ({ Platform: { OS: "android" } }));
 mock.module("../lib/cache-db", () => ({ getCache: async () => undefined, putCache: async () => true }));
-mock.module("../lib/disk", () => ({ savedPoster: (u: string) => u, posterStatus: async () => "unchecked", repairPoster: async () => false, posterFailure: async () => "archivo no verificado" }));
+mock.module("../lib/disk", () => ({ readDisk: async () => undefined, writeDisk: () => undefined, savedPoster: (u: string) => u, posterStatus: async () => "unchecked", repairPoster: async () => false, posterFailure: async () => "archivo no verificado" }));
 mock.module("../lib/local-catalog", () => ({ downloadInfo: async () => undefined }));
 mock.module("../lib/api.gen", () => ({ reportIssues: async () => ({ configured: true, created: 0, updated: 0, url: null }) }));
 
