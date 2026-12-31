@@ -29,3 +29,37 @@ export function mergeMedia(primary:Media, fallbacks:Media[]):Media {
   merged.provider=[primary,...fallbacks].map(x=>x.provider).filter((value,index,all)=>!!value&&all.indexOf(value)===index).join(" + ");
   return merged;
 }
+
+export type ProfileSection = "all" | "info" | "cast" | "staff";
+export type ProfileSources = {
+  ani:()=>Promise<Media>;
+  mal:()=>Promise<Media>;
+  kitsu:()=>Promise<Media>;
+};
+const infoFields=["description","hashtag","countryOfOrigin","format","duration","episodes","source","status","seasonYear","genres","averageScore","popularity","studios","externalLinks","synonyms"] as const;
+const kitsuFields=["description","format","duration","episodes","status","seasonYear"] as const;
+/** Resolve info with lazy provider fallbacks; data is only requested when AniList lacks it. */
+export async function resolveProfileSources(section:ProfileSection,sources:ProfileSources):Promise<Media>{
+  if(section!=="info"&&section!=="all"){
+    try{return await sources.ani();}catch{
+      if(section==="cast"||section==="staff")return sources.mal();
+      throw new Error("No se pudo consultar esta sección. Reintenta; las otras secciones siguen disponibles.");
+    }
+  }
+  let ani:Media|undefined;
+  try{ani=await sources.ani();}catch{/* independently try fallback providers */}
+  const missing=(candidate:Media|undefined,keys:readonly string[])=>!candidate||keys.some(key=>!available((candidate as unknown as Record<string,unknown>)[key]));
+  const needsMal=missing(ani,infoFields)||(section==="all"&&(!available(ani?.characters?.edges)||!available(ani?.staff?.edges)));
+  const needsKitsu=missing(ani,kitsuFields);
+  const tasks:Promise<{name:"mal"|"kitsu";value:Media}>[]=[];
+  if(needsMal)tasks.push(sources.mal().then(value=>({name:"mal" as const,value})));
+  if(needsKitsu)tasks.push(sources.kitsu().then(value=>({name:"kitsu" as const,value})));
+  const settled=await Promise.allSettled(tasks);
+  const values=settled.flatMap(result=>result.status==="fulfilled"?[result.value]:[]);
+  const mal=values.find(item=>item.name==="mal")?.value;
+  const kitsu=values.find(item=>item.name==="kitsu")?.value;
+  if(!ani&&!mal&&!kitsu)throw new Error("No se pudo consultar esta sección. Reintenta; las otras secciones siguen disponibles.");
+  const ordered=[ani,mal,kitsu].filter((item):item is Media=>!!item);
+  const primary=ani??mal??kitsu!;
+  return mergeMedia(primary,ordered.filter(item=>item!==primary));
+}
