@@ -13,11 +13,12 @@ export const available = (value:unknown):boolean => {
   return true;
 };
 const positiveId=(n:unknown):n is number=>typeof n==="number"&&Number.isSafeInteger(n)&&n>0;
+const availableField=(field:string,value:unknown):boolean => (field==="episodes"||field==="duration")&&value===0 ? false : available(value);
 export function mergeMedia(primary:Media, fallbacks:Media[]):Media {
   const merged={...primary};
   const fields=["description","hashtag","countryOfOrigin","format","duration","episodes","source","status","seasonYear","genres","averageScore","popularity","studios","externalLinks","synonyms","characters","staff"] as const;
-  for(const field of fields)if(!available(merged[field])) {
-    const backup=fallbacks.find(candidate=>available(candidate[field]));
+  for(const field of fields)if(!availableField(field,merged[field])) {
+    const backup=fallbacks.find(candidate=>availableField(field,candidate[field]));
     if(backup)Object.assign(merged,{[field]:backup[field]});
   }
   merged.title={
@@ -40,15 +41,16 @@ const infoFields=["description","hashtag","countryOfOrigin","format","duration",
 const kitsuFields=["description","format","duration","episodes","status","seasonYear"] as const;
 /** Resolve info with lazy provider fallbacks; data is only requested when AniList lacks it. */
 export async function resolveProfileSources(section:ProfileSection,sources:ProfileSources):Promise<Media>{
-  if(section!=="info"&&section!=="all"){
-    try{return await sources.ani();}catch{
-      if(section==="cast"||section==="staff")return sources.mal();
-      throw new Error("No se pudo consultar esta sección. Reintenta; las otras secciones siguen disponibles.");
-    }
+  if(section==="cast"||section==="staff"){
+    let ani:Media;
+    try{ani=await sources.ani();}catch{return sources.mal();}
+    const rows=section==="cast"?ani.characters?.edges:ani.staff?.edges;
+    if(available(rows))return ani;
+    try{return await sources.mal();}catch{return ani;}
   }
   let ani:Media|undefined;
   try{ani=await sources.ani();}catch{/* independently try fallback providers */}
-  const missing=(candidate:Media|undefined,keys:readonly string[])=>!candidate||keys.some(key=>!available((candidate as unknown as Record<string,unknown>)[key]));
+  const missing=(candidate:Media|undefined,keys:readonly string[])=>!candidate||keys.some(key=>!availableField(key,(candidate as unknown as Record<string,unknown>)[key]));
   const needsMal=missing(ani,infoFields)||(section==="all"&&(!available(ani?.characters?.edges)||!available(ani?.staff?.edges)));
   const needsKitsu=missing(ani,kitsuFields);
   const tasks:Promise<{name:"mal"|"kitsu";value:Media}>[]=[];
