@@ -15,8 +15,8 @@ const bench = [1,2,3].map((malId): Series => ({ ...original, malId, id: String(m
   status: "banca", days: [], premiere: malId === 3 ? "2027-02-07" : "2027-01-03" }));
 const state = { ...initial, series: [original,...bench] };
 
-it("prefiere seguidores antes del estreno y permite priorizar notas después", () => {
-  expect(replacement(state,original,ctx,"2026-12-25",true)?.series.id).toBe("1");
+it("excluye estrenos futuros y permite priorizar notas", () => {
+  expect(replacement(state,original,ctx,"2026-12-25",true)?.series.id).toBe("2");
   expect(replacement(state,original,ctx,"2026-12-25",true)?.series.id).not.toBe("3");
   expect(replacement(state,original,ctx,"2027-01-04",true)?.series.id).toBe("2");
   expect(replacement(state,original,ctx,"2027-01-04")?.series.id).toBe("1");
