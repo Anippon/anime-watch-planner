@@ -10,6 +10,7 @@ import { ServiceLink } from "@/components/app/ServiceLink";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { WorkArtworkCover } from "@/components/app/WorkArtworkCover";
 import { WorkTitle } from "@/components/app/WorkTitle";
+import { StudioBadge } from "@/components/app/StudioBadge";
 import { Welcome } from "@/components/app/Welcome";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
@@ -206,6 +207,7 @@ export default function HomeScreen() {
             <WorkArtworkCover ids={ids} candidates={images} fallbackUrl={hasExactRootArtwork(it.series,index)?it.series.cover:null} title={it.series.title} className="h-[68px] w-[48px] shrink-0" />
             <View className="min-w-0 flex-1 justify-center">
               <WorkTitle romaji={media?.titleRomaji} english={media?.titleEnglish} fallback={it.series.title} primaryClassName="text-[15px] font-bold" secondaryClassName="text-[12px] text-muted-foreground" />
+            <StudioBadge malId={ids.malId??media?.malId??it.series.malId} name={media?.studio??it.series.studio}/>
             <Text className="text-[13px] text-muted-foreground">
               Episodio {it.info.ep} · tocaba el {DAY_SHORT[weekday(it.date)]} {shortDate(it.date)}
             </Text>
@@ -227,7 +229,8 @@ export default function HomeScreen() {
           <View className="flex-1 gap-inline">
             <Chip tone="warn">{f.platform}</Chip>
             <Pressable accessibilityRole="button" onPress={()=>router.push(`/serie/${f.id}`)}><WorkTitle romaji={live?.titleRomaji} english={live?.titleEnglish} fallback={`${f.title} ›`} primaryClassName="text-[17px] font-bold leading-[22px] underline" secondaryClassName="text-[12px] text-muted-foreground" /></Pressable>
-            <Text className="text-[13px] text-muted-foreground">{[f.studio, f.director].filter(Boolean).join(" · ")}</Text>
+            <StudioBadge malId={ids.malId} name={live?.studio??f.studio}/>
+            <Text className="text-[13px] text-muted-foreground">{f.director}</Text>
             <View className="self-start"><ServiceLink service={f.platform} url={f.url ?? openUrl(f.platform, f.title)}
               label={`${f.url ? "Abrir en" : "Buscar en"} ${f.platform}`} accessibilityLabel={`${f.url ? "Abrir" : "Buscar"} ${f.title} en ${f.platform}`} /></View>
           </View>
@@ -257,8 +260,10 @@ export default function HomeScreen() {
               <View className="flex-row flex-wrap gap-inline">
                 <Chip tone="warn">{s.platform}</Chip>
                 {row.item.star ? <Chip tone="lime">Estelar</Chip> : null}
+                {row.item.fromBank ? <Chip tone="warn">Banca</Chip> : null}
               </View>
               <WorkTitle romaji={artLive?.titleRomaji} english={artLive?.titleEnglish} fallback={s.title} primaryClassName="text-[17px] font-bold leading-[22px]" secondaryClassName="text-[12px] text-muted-foreground" />
+              <StudioBadge malId={ids.malId??live?.malId??s.malId} name={artLive?.studio??live?.studio??s.studio}/>
               {info.delayed ? (
                 <Text className="text-[15px] font-semibold text-amber-300 dark:text-amber-300">Retrasado{info.nextAir ? ` · vuelve el ${shortDate(info.nextAir)}` : " esta semana"}</Text>
               ) : (

@@ -5,6 +5,7 @@ import { useStore } from "@/lib/app-store";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { WorkArtworkCover } from "@/components/app/WorkArtworkCover";
 import { WorkTitle } from "@/components/app/WorkTitle";
+import { StudioBadge } from "@/components/app/StudioBadge";
 import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
 import { GENRES,workKey,type CatalogFormat,type CatalogStatus,type Provider,type Work } from "@/lib/catalog";
@@ -250,6 +251,7 @@ export default function CatalogScreen(){
           <WorkArtworkCover ids={ids} candidates={images} fallbackUrl={w.cover} title={w.title} className="h-[96px] w-[64px]"/>
           <View className="flex-1 justify-center gap-inline">
             <WorkTitle romaji={w.romaji} english={w.english??(w.source==="AniList"?w.title:null)} fallback={`${w.title} ›`} primaryClassName="font-bold text-[16px]" secondaryClassName="text-[12px] text-muted-foreground"/>
+            <StudioBadge malId={ids.malId} name={w.studios?.[0]??live?.studio}/>
             <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4)??w.year,w.episodes&&w.episodes+" ep.",w.score!=null&&"★ "+w.score+" ("+w.source+")",w.votes!=null&&w.votes.toLocaleString("es-CL")+" votos",!(w.score&&w.score>0)&&w.popularity!=null&&"Hype inicial: "+w.popularity.toLocaleString("es-CL")+" seguidores"].filter(Boolean).join(" · ")}</Text>
             {w.nextAiring?<AiringCountdown {...w.nextAiring} compact/>:null}
           </View>

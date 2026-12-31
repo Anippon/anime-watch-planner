@@ -7,7 +7,8 @@ import { fmt } from "@/components/app/parts";
 import { WorkArtworkCover } from "@/components/app/WorkArtworkCover";
 import { WorkTitle } from "@/components/app/WorkTitle";
 import { ServiceLink } from "@/components/app/ServiceLink";
-import { serviceBrand } from "@/lib/service-brand";
+import { StudioBadge } from "@/components/app/StudioBadge";
+import { serviceBrand, uniqueServiceSites } from "@/lib/service-brand";
 import { readRating } from "@/lib/ratings";
 import { useStore } from "@/lib/app-store";
 import { hypeOf,sortByHype } from "@/lib/schedule";
@@ -17,7 +18,7 @@ import type { Status } from "@/lib/types";
 
 
 function StreamingMarks({sites,alternative=false}:{sites:string[];alternative?:boolean}){
-  const known=[...new Set(sites)].filter(site=>!!serviceBrand(site,"").logo).slice(0,5);
+  const known=uniqueServiceSites(sites).filter(site=>!!serviceBrand(site,"").logo).slice(0,5);
   if(!known.length&&!alternative)return null;
   return <View className="flex-row flex-wrap items-center gap-1">
     {known.map(site=><ServiceLink key={site} service={site} url="" label={site} accessibilityLabel={site} compact iconOnly disabled/>)}
@@ -59,6 +60,7 @@ export default function Bank(){
             {mal?.score!=null?<Text className="text-muted-foreground">Nota MAL: {mal.score}/10{mal.votes?` · ${mal.votes.toLocaleString("es-CL")} votos`:""}</Text>:null}
             <Text className="text-[12px] text-muted-foreground">{s.status==="plan"?"Calendario":s.status==="banca"?"Banca":"Descartada"} · {fmt(hypeOf(s,ctx).value)} seguidores</Text>
             <StreamingMarks sites={sites} alternative={!!(s.regionalAltUrl??s.hidiveAltUrl)}/>
+            <StudioBadge malId={ids.malId??live?.malId??s.malId} name={live?.studio??s.studio}/>
             {detail?<Text className="text-muted-foreground">{detail}</Text>:null}
           </View>
         </Pressable>;

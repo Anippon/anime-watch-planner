@@ -93,3 +93,17 @@ export function serviceBrand(service: string | undefined, url: string) {
   const colors = palette[index] ?? palette[0]!;
   return { name: readable, color: colors[0], bg: colors[1], logo: undefined };
 }
+
+/** Collapse aliases that resolve to the same known service logo (for example, Prime Video and Amazon Prime Video). */
+export function uniqueServiceSites(sites: readonly string[]): string[] {
+  const seen = new Set<string>();
+  return sites.filter((site) => {
+    const value = site.trim();
+    if (!value) return false;
+    const brand = serviceBrand(value, "");
+    const key = brand.logo ? "logo:" + brand.logo : "name:" + value.toLocaleLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}

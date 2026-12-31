@@ -1,5 +1,6 @@
 // Copia de src/lib/schedule.ts: edita ese archivo y vuelve a copiarlo aquí.
 import type { Block, Film, FilmType, LiveInfo, MalInfo, Series, UserState } from "./types";
+import { isHidiveOnlyForLatam } from "./territorial-licenses";
 import { isHidiveOnlyForLatam, licensedLatamServices } from "./territorial-licenses";
 
 export const DAY_NAMES = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
@@ -172,6 +173,7 @@ export interface PlanItem {
   info: EpisodeInfo;
   watched: boolean;
   star: boolean;
+  fromBank?: boolean;
 }
 export interface PlanGroup {
   key: string;
@@ -228,21 +230,28 @@ export function dayPlan(state: UserState, date: string, ctx: LiveCtx): DayPlan {
     list.flatMap((s, i) => {
       const info = infoOf.get(s.id);
       if (!info) return [];
-      return [{ series: s, info, watched: isWatched(state, s.id, info.ep), star: star && i === list.length - 1 && list.length > 1 }];
+      return [{ series: s, info, watched: isWatched(state, s.id, info.ep), star: star && i === list.length - 1 && list.length > 1, fromBank: s.status === "banca" }];
     });
 
-  const sims = due.filter((d) => d.s.kind === "simulcast").map((d) => d.s);
+  const sims = due.filter((d) => d.s.kind === "simulcast" && d.s.status === "plan").map((d) => d.s);
+  const bankSims = due.filter((d) => d.s.kind === "simulcast" && d.s.status === "banca").map((d) => d.s);
   const fins = due.filter((d) => d.s.kind === "finalizado").map((d) => d.s);
   const groups: PlanGroup[] = [];
   const finCapped = cap(fins, finishedPerDay);
   if (weekend) {
     for (const b of ["manana", "tarde", "noche"] as const) {
-      const inBlock = sims.filter((s) => (s.block === "dia" ? "manana" : s.block) === b);
-      const items = toItems(cap(inBlock, weekendPerBlock), true);
+      const active = sims.filter((s) => (s.block === "dia" ? "manana" : s.block) === b);
+      const bank = bankSims.filter((s) => (s.block === "dia" ? "manana" : s.block) === b);
+      const selected = cap(active, weekendPerBlock);
+      const fill = sortByHype(bank, ctx).slice(0, Math.max(0, weekendPerBlock - selected.length));
+      const items = toItems(sortByHype([...selected, ...fill], ctx), true);
       if (items.length) groups.push({ key: b, label: BLOCK_LABEL[b], items });
     }
   } else {
-    const items = toItems(cap(sims, weekdayTotal - finCapped.length), true);
+    const limit = Math.max(0, weekdayTotal - finCapped.length);
+    const selected = cap(sims, limit);
+    const fill = sortByHype(bankSims, ctx).slice(0, Math.max(0, limit - selected.length));
+    const items = toItems(sortByHype([...selected, ...fill], ctx), true);
     if (items.length) groups.push({ key: "sim", label: "Simulcasts", items });
   }
   const finItems = toItems(finCapped, false);

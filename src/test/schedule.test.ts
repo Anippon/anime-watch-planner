@@ -30,6 +30,19 @@ describe("calendario", () => {
     }
   });
 
+  it("rellena huecos entre semana con series estrenadas de la banca y omite HIDIVE sin licencia LATAM", () => {
+    const s = state();
+    const bank = { ...blankSeries("Reserva elegible", "simulcast"), id: "bank-eligible", premiere: "2027-01-04", status: "banca" as const, days: [3], platform: "Crunchyroll", hype: 999 };
+    const hidive = { ...blankSeries("Reserva HIDIVE", "simulcast"), id: "bank-hidive", premiere: "2027-01-04", status: "banca" as const, days: [3], platform: "HIDIVE", hype: 1000 };
+    s.series.push(bank, hidive);
+    const plan = dayPlan(s, "2027-01-21", ctx);
+    const items = plan.groups.flatMap(group => group.items);
+    expect(items).toHaveLength(4);
+    expect(items.some(item => item.series.id === bank.id && item.fromBank)).toBe(true);
+    expect(items.some(item => item.series.id === hidive.id)).toBe(false);
+    expect(s.series.find(item => item.id === bank.id)?.status).toBe("banca");
+  });
+
   it("una serie sin estrenar no aparece el día que toca verla", () => {
     expect(titles(state(), "2027-01-04")).not.toContain("SAKAMOTO DAYS Season 2");
     expect(titles(state(), "2027-01-11")).not.toContain("SAKAMOTO DAYS Season 2");

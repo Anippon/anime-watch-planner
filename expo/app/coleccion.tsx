@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { WorkArtworkCover } from "@/components/app/WorkArtworkCover";
 import { WorkTitle } from "@/components/app/WorkTitle";
+import { StudioBadge } from "@/components/app/StudioBadge";
 import { artworkCandidate, type ArtworkCandidate } from "@/lib/work-media";
 import { useStore } from "@/lib/app-store";
 import { FILM_ORDER,FILM_LABEL,linkedFridays,shortDate } from "@/lib/schedule";
@@ -34,7 +35,7 @@ export default function Collection(){
         const images=[live?.cover,...(live?.previousCovers??[])].map(url=>artworkCandidate(url,ids)).filter((image):image is ArtworkCandidate=>!!image);
         return <Pressable className="flex-row gap-item bg-card rounded-card p-item" onPress={()=>router.push({pathname:"/serie/[id]",params:{id:f.id}})}>
           <WorkArtworkCover ids={ids} candidates={images} fallbackUrl={f.cover} title={f.title} className="w-[60px] h-[88px]"/>
-          <View className="flex-1 justify-center gap-inline"><WorkTitle romaji={live?.titleRomaji} english={live?.titleEnglish} fallback={`${f.title} ›`} primaryClassName="font-bold" secondaryClassName="text-[12px] text-muted-foreground"/><Text>{FILM_LABEL[f.type]} · {f.watched?"Visto":"Pendiente"}</Text>{dates.has(f.id)?<Text className="text-primary">Previsto: {shortDate(dates.get(f.id)!)}</Text>:f.date?<Text className="text-muted-foreground">{shortDate(f.date)}</Text>:null}</View>
+          <View className="flex-1 justify-center gap-inline"><WorkTitle romaji={live?.titleRomaji} english={live?.titleEnglish} fallback={`${f.title} ›`} primaryClassName="font-bold" secondaryClassName="text-[12px] text-muted-foreground"/><StudioBadge malId={ids.malId} name={live?.studio??f.studio}/><Text>{FILM_LABEL[f.type]} · {f.watched?"Visto":"Pendiente"}</Text>{dates.has(f.id)?<Text className="text-primary">Previsto: {shortDate(dates.get(f.id)!)}</Text>:f.date?<Text className="text-muted-foreground">{shortDate(f.date)}</Text>:null}</View>
         </Pressable>;
       }}/>
   </View>;

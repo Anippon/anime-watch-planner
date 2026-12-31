@@ -11,7 +11,8 @@ import { storedPage, onlinePage, freshPage, savedRankingSnapshot, downloadRankin
 import { getNetworkMode, networkReady, subscribeNetworkMode } from "@/lib/network-policy";
 import { liveOf, malOf } from "@/lib/schedule";
 import { exactArtworkIds, seasons } from "@/lib/artwork";
-import { serviceBrand } from "@/lib/service-brand";
+import { serviceBrand, uniqueServiceSites } from "@/lib/service-brand";
+import { StudioBadge } from "@/components/app/StudioBadge";
 import { readRating } from "@/lib/ratings";
 import type { Series } from "@/lib/types";
 
@@ -33,7 +34,7 @@ function currentSeason(){
 const statusLabel=(status:Series["status"])=>status==="plan"?"Calendario":status==="banca"?"Banca":"Descartada";
 
 function StreamingMarks({sites,alternative=false}:{sites:string[];alternative?:boolean}){
-  const known=[...new Set(sites)].filter(site=>!!serviceBrand(site,"").logo).slice(0,5);
+  const known=uniqueServiceSites(sites).filter(site=>!!serviceBrand(site,"").logo).slice(0,5);
   if(!known.length&&!alternative)return null;
   return <View className="flex-row flex-wrap items-center gap-1">
     {known.map(site=><ServiceLink key={site} service={site} url="" label={site} accessibilityLabel={site} compact iconOnly disabled/>)}
@@ -194,6 +195,7 @@ export default function BestScreen() {
         if(mode==="mal"){
           const w=item as Work;
           const existing=state?findCatalogWork(state,w):undefined;
+          const live=w.anilistId?ctx.live[w.anilistId]:undefined;
           const savedStatus=existing&&"status" in existing?statusLabel(existing.status):existing?"Colección":"Catálogo";
           return <Pressable className="flex-row gap-item rounded-card bg-card p-item" onPress={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(w),title:w.title}})}>
             <Cover src={w.cover} title={w.title} className="h-[92px] w-[62px]"/>
@@ -202,6 +204,7 @@ export default function BestScreen() {
               <Text className="text-primary font-bold">{w.score!=null?"Nota MAL: "+w.score+"/10":"Sin nota MAL"}{w.votes?" · "+w.votes.toLocaleString("es-CL")+" votos":""}</Text>
               <Text className="text-[12px] text-muted-foreground">{savedStatus}</Text>
               <StreamingMarks sites={w.streamingSites??[]}/>
+              <StudioBadge malId={w.malId??live?.malId??existing?.malId} name={w.studios?.[0]??live?.studio??existing?.studio}/>
               <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4)??w.year,seasonLabels[seasonOf(w)]??seasonOf(w)].filter(Boolean).join(" · ")}</Text>
             </View>
           </Pressable>;
@@ -210,12 +213,12 @@ export default function BestScreen() {
           const w=item as Work;
           return <Pressable className="flex-row gap-item rounded-card bg-card p-item" onPress={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(w),title:w.title}})}>
             <Cover src={w.cover} title={w.title} className="h-[92px] w-[62px]"/>
-            <View className="flex-1 justify-center gap-inline"><Text className="font-bold">{w.romaji??w.title} ›</Text><Text className="text-primary font-bold">{w.score!=null?"★ "+w.score+"/10 · MAL":"Sin nota MAL"}{w.votes?" · "+w.votes.toLocaleString("es-CL")+" votos":""}</Text><StreamingMarks sites={w.streamingSites??[]}/><Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4),seasonLabels[seasonOf(w)]??seasonOf(w)].filter(Boolean).join(" · ")}</Text></View>
+            <View className="flex-1 justify-center gap-inline"><Text className="font-bold">{w.romaji??w.title} ›</Text><Text className="text-primary font-bold">{w.score!=null?"★ "+w.score+"/10 · MAL":"Sin nota MAL"}{w.votes?" · "+w.votes.toLocaleString("es-CL")+" votos":""}</Text><StreamingMarks sites={w.streamingSites??[]}/><StudioBadge malId={w.malId??(w.anilistId?ctx.live[w.anilistId]?.malId:null)} name={w.studios?.[0]??(w.anilistId?ctx.live[w.anilistId]?.studio:null)}/><Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4),seasonLabels[seasonOf(w)]??seasonOf(w)].filter(Boolean).join(" · ")}</Text></View>
           </Pressable>;
         }
         const entry=item as RankEntry,w=entry.work,s=entry.series;
         const scoreLabel=entry.personal!=null?`Mi nota: ${entry.personal}/10`:"Sin nota personal";
-        const sites=[...new Set([...(w.streamingSites??[]),s.platform])].filter(Boolean);
+        const sites=uniqueServiceSites([...(w.streamingSites??[]),s.platform]);
         return <Pressable className="flex-row gap-item rounded-card bg-card p-item" onPress={()=>router.push({pathname:"/serie/[id]",params:{id:s.id,...(entry.partIndex!==undefined?{part:String(entry.partIndex)}:{})}})}>
           <Cover src={w.cover} title={s.title} className="h-[92px] w-[62px]"/>
           <View className="flex-1 justify-center gap-inline">
@@ -223,6 +226,7 @@ export default function BestScreen() {
             <Text className="text-primary font-bold">{scoreLabel}</Text>
             <Text className="text-[12px] text-muted-foreground">{entry.status}</Text>
             <StreamingMarks sites={sites} alternative={!!(s.regionalAltUrl??s.hidiveAltUrl)}/>
+            <StudioBadge malId={w.malId??(w.anilistId?ctx.live[w.anilistId]?.malId:null)??s.malId} name={w.studios?.[0]??(w.anilistId?ctx.live[w.anilistId]?.studio:null)??s.studio}/>
             <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4),seasonLabels[seasonOf(w)]??seasonOf(w)].filter(Boolean).join(" · ")}</Text>
           </View>
         </Pressable>;

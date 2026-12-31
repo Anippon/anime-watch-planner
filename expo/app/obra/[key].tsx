@@ -5,6 +5,8 @@ import { TranslatedText } from "@/components/app/TranslatedText";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { ArtworkGallery } from "@/components/app/ArtworkGallery";
 import { WorkTitle } from "@/components/app/WorkTitle";
+import { ServiceLink } from "@/components/app/ServiceLink";
+import { StudioBadge } from "@/components/app/StudioBadge";
 import { useWorkArtwork } from "@/components/app/useWorkArtwork";
 import { RatingPanel } from "@/components/app/RatingPanel";
 import { useLocalSearchParams,useRouter } from "expo-router";
@@ -14,7 +16,8 @@ import { savedWork,rememberWorks } from "@/lib/local-catalog";
 import { officialAnime } from "@/lib/mal-source";
 import { blankSeries, place } from "@/lib/season";
 import { useToast } from "@/components/ui/Toast";
-import { DAY_NAMES } from "@/lib/schedule";
+import { DAY_NAMES, openUrl } from "@/lib/schedule";
+import { uniqueServiceSites, serviceBrand } from "@/lib/service-brand";
 import { useStore } from "@/lib/app-store";
 import { Cover } from "@/components/app/parts";
 import { artworkCandidate,type ArtworkCandidate } from "@/lib/work-media";
@@ -83,13 +86,15 @@ export default function WorkScreen(){
   const musicInfo=work?ctx.mal[work.malId??-(work.anilistId??0)]:undefined;
   const songs=savedTracks(musicInfo);
   const liveWork=work?.anilistId?ctx.live[work.anilistId]:undefined;
+  const existing=state?findCatalogWork(state,work):undefined;
   const workForAdd=work?{...work,streamingSites:[...new Set([...(work.streamingSites??[]),...(liveWork?.links??[]).map(link=>link.site)])]}:undefined;
+  const streamingSites=uniqueServiceSites([...(workForAdd?.streamingSites??[]),existing?.platform??""]);
+  const smallStreamingSites=streamingSites.filter(site=>!!serviceBrand(site,"").logo);
   if(!work||!series)return <View className="flex-1 justify-center gap-stack bg-background p-margin">
     <Text className="font-bold">{params.title??"Ficha de anime"}</Text>
     <Text>{error||"Consultando ficha…"}</Text>
     {error?<Button onPress={()=>setAttempt(n=>n+1)}>Reintentar</Button>:null}
   </View>;
-  const existing=state?findCatalogWork(state,work):undefined;
   const isFilm=["MOVIE","OVA","ONA","SPECIAL","TV_SPECIAL"].includes(work.format??"");
   const hidiveOnly=!isFilm&&isHidiveOnlyForLatam(workForAdd?.streamingSites??[]);
   // Agrega la obra y le busca días según los cupos; si no hay cupo libre queda en la banca. Siempre se puede deshacer.
@@ -112,6 +117,8 @@ export default function WorkScreen(){
       <View className="flex-1 gap-inline">
         <WorkTitle romaji={work.romaji} english={work.english} fallback={work.title} primaryClassName="text-[22px] font-extrabold" secondaryClassName="text-[13px] text-muted-foreground"/>
         <Text className="text-muted-foreground">{[work.format,work.startDate??work.year,work.episodes&&work.episodes+" episodios"].filter(Boolean).join(" · ")}</Text>
+        <StudioBadge malId={work.malId??liveWork?.malId} name={work.studios?.[0]??liveWork?.studio}/>
+        {smallStreamingSites.length?<View className="flex-row flex-wrap items-center gap-1">{smallStreamingSites.slice(0,5).map(site=><ServiceLink key={site} service={site} url="" label={site} accessibilityLabel={site} compact iconOnly disabled/>)}</View>:null}
         <Text className="text-muted-foreground">{work.status==="FINISHED"?"Finalizado":work.status==="RELEASING"?"En emisión":work.status==="NOT_YET_RELEASED"?"Próximamente":"Estado por confirmar"}</Text>
       </View>
     </View>
@@ -121,6 +128,7 @@ export default function WorkScreen(){
     </View>:null}
     {error?<View className="gap-stack"><Text className="text-muted-foreground">{error}</Text><Button variant="tinted" onPress={()=>setAttempt(n=>n+1)}>Reintentar</Button></View>:null}
     {work.nextAiring?<AiringCountdown {...work.nextAiring}/>:work.status!=="FINISHED"?<Text className="text-muted-foreground">Próxima emisión sin horario confirmado.</Text>:null}
+    {streamingSites.length?<View className="gap-inline"><Text className="font-semibold">Ver o buscar en</Text><View className="flex-row flex-wrap gap-stack">{streamingSites.map(site=>{const direct=liveWork?.links.find(link=>link.site.trim().toLocaleLowerCase()===site.trim().toLocaleLowerCase());const url=direct?.url??openUrl(site,work.title);return <ServiceLink key={site} service={site} url={url} label={direct?"Abrir en "+site:"Buscar en "+site} accessibilityLabel={(direct?"Abrir":"Buscar")+" "+work.title+" en "+site}/>})}</View></View>:null}
     <ArtworkGallery
       images={artwork.images}
       title={work.romaji||work.english||work.title}

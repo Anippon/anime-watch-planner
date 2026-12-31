@@ -5,6 +5,7 @@ import { symbolProps } from "@/lib/symbols";
 import { logoAppearance, serviceBrand, serviceGradient, SERVICE_LINK_RADIUS } from "@/lib/service-brand";
 import { OnePieceMark } from "@/components/app/OnePieceMark";
 import { BilibiliMark } from "@/components/app/BilibiliMark";
+import { PrimeVideoMark } from "@/components/app/PrimeVideoMark";
 
 const serviceLogos: Record<string, ImageSourcePropType> = {
   animethemes: require("../../assets/service-logos/animethemes.png"),
@@ -98,8 +99,8 @@ export function ServiceLink({
             <OnePieceMark size={40} />
           </View>
         ) : brand.logo === "primevideo" ? (
-          <View accessible={false} style={{ width: tileSize + 38, height: tileSize + 2, borderRadius: 8, backgroundColor: "#0F171E", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-            <Image source={serviceLogos.primevideo} resizeMode="contain" style={{ width: tileSize + 34, height: tileSize + 1 }} />
+          <View accessible={false} style={{ width: tileSize + 38, height: tileSize + 2, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <PrimeVideoMark width={tileSize + 34} height={tileSize + 1} />
           </View>
         ) : brand.logo === "bilibili" ? (
           <View accessible={false} style={{ width: tileSize, height: tileSize, borderRadius: 8, backgroundColor: "#00A1D6", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>

@@ -1153,3 +1153,11 @@ Porcentajes sin cambios. Nada validado en Android.
 ## Corrección de cierre al abrir «Lo mejor» — 2026-12-31
 - [C] «Nota MAL» y «Por descubrir» usan claves de obra del catálogo; «Mi ranking» usa el ID de serie de la biblioteca. Esto evita claves vacías al abrir la lista de resultados MAL.
 - [V] El workflow de publicación ejecuta la verificación del cliente y despliega una OTA correctiva; no usar el emulador Android 15.
+
+
+## OTA correctiva — 2026-12-31
+- [Implementado] Prime Video usa el distintivo vectorial de marca y las listas de servicios deduplican alias equivalentes para evitar marcas repetidas.
+- [Implementado] «Lo mejor de…» muestra disponibilidad/insignias de streaming en las filas y, al abrir una obra histórica, distintivos compactos y botones de servicio cuando hay datos de plataforma.
+- [Implementado] Las tarjetas de calendario, banca, catálogo, colección y fichas compartidas incorporan «Animación:» con el logotipo del estudio cuando Tenrai/MAL entrega una imagen segura; el nombre queda como respaldo.
+- [Implementado] El planificador llena cupos simulcast libres con series elegibles de banca según sus días y bloque, ordenadas por hype. Las series siguen en banca; solo entran después de su estreno y se excluyen las disponibles únicamente en HIDIVE para LATAM. Los episodios finalizados conservan su cupo reservado.
+- [Verificación] Regresión de planificación añadida al test canónico. Pendiente resultado de CI/OTA y revisión visual en teléfono; no se declara validación manual del dispositivo.
