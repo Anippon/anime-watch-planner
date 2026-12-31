@@ -41,3 +41,46 @@ test("rellena episodios realmente ausentes y no pisa metadatos completos",()=>{
   expect(result.externalLinks).toEqual([{site:"Official Site",url:"https://example.com"}]);
 });
 
+import { resolveProfileSources } from "../lib/profile-merge";
+const completeInfo=()=>media({description:"Primary",hashtag:"#frieren",countryOfOrigin:"JP",format:"TV",duration:24,episodes:0,source:"MANGA",status:"RELEASING",seasonYear:2023,genres:["Adventure"],averageScore:90,popularity:1000,studios:{nodes:[{name:"Madhouse"}]},externalLinks:[{site:"Official Site",url:"https://example.com"}],synonyms:["Frieren"]});
+
+test("fetchProfile resolver simulado no consulta respaldos si AniList tiene los campos, incluso episodes: 0",async()=>{
+  let malCalls=0,kitsuCalls=0;
+  const result=await resolveProfileSources("info",{
+    ani:async()=>completeInfo(),
+    mal:async()=>{malCalls++;throw new Error("no debe consultar MAL");},
+    kitsu:async()=>{kitsuCalls++;throw new Error("no debe consultar Kitsu");},
+  });
+  expect(result.episodes).toBe(0);
+  expect(malCalls).toBe(0);
+  expect(kitsuCalls).toBe(0);
+});
+
+test("fetchProfile resolver simulado completa campos y reparto/staff desde respaldos",async()=>{
+  let malCalls=0,kitsuCalls=0;
+  const primary=completeInfo();
+  primary.duration=undefined;
+  primary.characters=emptyCast;
+  primary.staff={edges:[],pageInfo:{hasNextPage:false}};
+  const result=await resolveProfileSources("all",{
+    ani:async()=>primary,
+    mal:async()=>{malCalls++;return media({provider:"MAL",duration:23,characters:oneCast,staff:oneStaff});},
+    kitsu:async()=>{kitsuCalls++;return media({provider:"Kitsu",duration:22});},
+  });
+  expect(malCalls).toBe(1);
+  expect(kitsuCalls).toBe(1);
+  expect(result.duration).toBe(23);
+  expect(result.characters).toEqual(oneCast);
+  expect(result.staff).toEqual(oneStaff);
+  expect(result.episodes).toBe(0);
+});
+
+test("fetchProfile resolver simulado puede usar respaldos cuando falla la fuente primaria",async()=>{
+  const result=await resolveProfileSources("info",{
+    ani:async()=>{throw new Error("AniList offline");},
+    mal:async()=>media({provider:"MAL",description:"Descripción MAL",episodes:12}),
+    kitsu:async()=>media({provider:"Kitsu",description:"",duration:24}),
+  });
+  expect(result.description).toBe("Descripción MAL");
+  expect(result.duration).toBe(24);
+});
