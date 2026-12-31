@@ -1161,3 +1161,5 @@ Porcentajes sin cambios. Nada validado en Android.
 - [Implementado] Las tarjetas de calendario, banca, catálogo, colección y fichas compartidas incorporan «Animación:» con el logotipo del estudio cuando Tenrai/MAL entrega una imagen segura; el nombre queda como respaldo.
 - [Implementado] El planificador llena cupos simulcast libres con series elegibles de banca según sus días y bloque, ordenadas por hype. Las series siguen en banca; solo entran después de su estreno y se excluyen las disponibles únicamente en HIDIVE para LATAM. Los episodios finalizados conservan su cupo reservado.
 - [Verificación] Regresión de planificación añadida al test canónico. Pendiente resultado de CI/OTA y revisión visual en teléfono; no se declara validación manual del dispositivo.
+
+- [CI, 2026-12-31] La prueba de planificación pasó (17/17 y OTA protocol 4/4). La primera exportación se detuvo en typecheck por tres errores de tipado introducidos al añadir fichas/estudios; corregidos en el commit de seguimiento. Pendiente nueva ejecución.

@@ -86,7 +86,7 @@ export default function WorkScreen(){
   const musicInfo=work?ctx.mal[work.malId??-(work.anilistId??0)]:undefined;
   const songs=savedTracks(musicInfo);
   const liveWork=work?.anilistId?ctx.live[work.anilistId]:undefined;
-  const existing=state?findCatalogWork(state,work):undefined;
+  const existing=state&&work?findCatalogWork(state,work):undefined;
   const workForAdd=work?{...work,streamingSites:[...new Set([...(work.streamingSites??[]),...(liveWork?.links??[]).map(link=>link.site)])]}:undefined;
   const streamingSites=uniqueServiceSites([...(workForAdd?.streamingSites??[]),existing?.platform??""]);
   const smallStreamingSites=streamingSites.filter(site=>!!serviceBrand(site,"").logo);

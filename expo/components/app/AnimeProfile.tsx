@@ -288,7 +288,7 @@ function ProfileContent({ s, fallbackMal, hasSynopsis, episodeRatings, onEpisode
   const links = networks(m,s.id==="fruits-basket");
   return <Stack>
     <Row>{["Ficha","Seiyūs","Equipo","Episodios"].map(t=><Pill key={t} active={tab===t} label={t} tap={()=>show(t)} />)}</Row>
-    <StudioBadge malId={malId??m?.idMal} name={s.studio??m?.studios?.[0]}/>
+    <StudioBadge malId={malId??m?.idMal} name={s.studio??m?.studios?.nodes?.[0]?.name}/>
     {busy ? <Copy>Consultando {tab.toLowerCase()}…</Copy> : null}
     {error ? <Card><Copy>{error}</Copy><Pill label="Reintentar sección" tap={()=>retry(n=>n+1)} /></Card> : null}
     {tab==="Ficha" ? <>
