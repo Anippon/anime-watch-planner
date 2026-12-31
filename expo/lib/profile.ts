@@ -171,22 +171,26 @@ export function mergeMedia(primary:Media, fallbacks:Media[]):Media {
 }
 async function fetchProfile(s:Series,cast:number,crew:number,section:Section):Promise<Media> {
   if(section==="info"||section==="all"){
-    const tasks=[
-      aniProfile(s,cast,crew,section).then(value=>({name:"AniList",value})),
-      (async()=>{
-        let id=s.malId;
-        if(!id&&s.anilistId){const ids=await crossIds(s);if(positiveId(ids.myanimelist))id=ids.myanimelist;}
-        if(!positiveId(id))throw new Error("Sin ID MAL exacto");
-        return {name:"MyAnimeList · API oficial/Tenrai",value:await malProfile(id,s,cast,crew,section)};
-      })(),
-      kitsuProfile(s).then(value=>({name:"Kitsu",value})),
-    ];
+    let ani:Media|undefined;
+    try{ani=await aniProfile(s,cast,crew,section);}catch{/* independent field fallbacks */}
+    const fields=["description","hashtag","countryOfOrigin","format","duration","episodes","source","status","seasonYear","genres","averageScore","popularity","studios","externalLinks"] as const;
+    const missing=(candidate:Media|undefined,keys:readonly (typeof fields)[number][])=>!candidate||keys.some(key=>!available(candidate[key]));
+    const kitsuFields=["description","format","duration","episodes","status","seasonYear"] as const;
+    const needsMal=missing(ani,fields)||(section==="all"&&(!available(ani?.characters?.edges)||!available(ani?.staff?.edges)));
+    const needsKitsu=missing(ani,kitsuFields);
+    const tasks:Promise<{name:string;value:Media}>[]=[];
+    if(needsMal)tasks.push((async()=>{
+      let id=s.malId;
+      if(!id&&s.anilistId){const ids=await crossIds(s);if(positiveId(ids.myanimelist))id=ids.myanimelist;}
+      if(!positiveId(id))throw new Error("Sin ID MAL exacto");
+      return {name:"MyAnimeList · API oficial/Tenrai",value:await malProfile(id,s,cast,crew,section)};
+    })());
+    if(needsKitsu)tasks.push(kitsuProfile(s).then(value=>({name:"Kitsu",value})));
     const settled=await Promise.allSettled(tasks);
     const candidates=settled.flatMap(result=>result.status==="fulfilled"?[result.value]:[]);
-    if(!candidates.length)throw new Error("No se pudo consultar esta sección. Reintenta; las otras secciones siguen disponibles.");
-    const ani=candidates.find(item=>item.name==="AniList")?.value;
     const mal=candidates.find(item=>item.name==="MyAnimeList · API oficial/Tenrai")?.value;
     const kitsu=candidates.find(item=>item.name==="Kitsu")?.value;
+    if(!ani&&!mal&&!kitsu)throw new Error("No se pudo consultar esta sección. Reintenta; las otras secciones siguen disponibles.");
     const ordered=[ani,mal,kitsu].filter((item):item is Media=>!!item);
     const primary=ani??mal??kitsu!;
     return mergeMedia(primary,ordered.filter(item=>item!==primary));
