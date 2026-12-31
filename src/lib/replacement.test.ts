@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import { initialState } from "./initial";
-import { changeSlot, replacement } from "./replacement";
+import { changeSlot, manualReplacement, replacement } from "./replacement";
 import type { LiveCtx } from "./schedule";
 import type { MalInfo, Series } from "./types";
 
@@ -17,6 +17,7 @@ const state = { ...initial, series: [original,...bench] };
 
 it("prefiere seguidores antes del estreno y permite priorizar notas después", () => {
   expect(replacement(state,original,ctx,"2026-12-25",true)?.series.id).toBe("1");
+  expect(replacement(state,original,ctx,"2026-12-25",true)?.series.id).not.toBe("3");
   expect(replacement(state,original,ctx,"2027-01-04",true)?.series.id).toBe("2");
   expect(replacement(state,original,ctx,"2027-01-04")?.series.id).toBe("1");
 });
@@ -29,4 +30,19 @@ it("conserva el bloque del domingo y revierte el reemplazo al deshacer", () => {
     expect(moved.series.filter(x=>x.status==="plan")).toMatchObject([{id:"1",days:[6],block:"tarde"}]);
     expect(action.undo(moved).series.filter(x=>x.status==="plan")).toEqual([original]);
   }
+});
+
+it("manual selection can reserve a future series and exposes its premiere date", () => {
+  const selected = manualReplacement(state, original, ctx, "2026-12-25", "3");
+  expect(selected?.series.id).toBe("3");
+  expect(selected?.premiere).toBe("2027-02-07");
+  expect(selected?.waiting).toBe(true);
+  expect(replacement(state, original, ctx, "2026-12-25")?.series.id).not.toBe("3");
+});
+
+it("automatic replacement excludes a bank series with no known premiere", () => {
+  const unknown = { ...bench[0]!, id: "unknown", malId: 3, premiere: null };
+  const candidates = { ...state, series: [original, unknown] };
+  expect(replacement(candidates, original, ctx, "2026-12-25")).toBeNull();
+  expect(manualReplacement(candidates, original, ctx, "2026-12-25", "unknown")?.waiting).toBe(false);
 });
