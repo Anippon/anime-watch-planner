@@ -1,12 +1,6 @@
-import { expect, mock, test } from "bun:test";
-const emptyApi={aniQuery:async()=>({}),publicJson:async()=>({}),TENRAI:"https://api.tenrai.org/v1",positiveId:(n:unknown):n is number=>typeof n==="number"&&Number.isSafeInteger(n)&&n>0};
-mock.module("../lib/public-api",()=>emptyApi);
-mock.module("../lib/catalog",()=>({crossIds:async()=>({}),formatMal:(s?:string|null)=>s?.toUpperCase()??null,statusMal:()=>""}));
-mock.module("../lib/mal-source",()=>({officialAnime:async()=>null,malShape:(item:unknown)=>item}));
-mock.module("../lib/profile-cache",()=>({readDisk:async()=>undefined,writeDisk:()=>undefined}));
+import { expect, test } from "bun:test";
+import { mergeMedia } from "../lib/profile-merge";
 import type { Media } from "../lib/profile";
-const { mergeMedia } = await import("../lib/profile");
-
 
 const media=(over:Partial<Media>):Media=>({
   id:52991,provider:"AniList",title:{native:"葬送のフリーレン",romaji:"Sousou no Frieren",english:"Frieren: Beyond Journey's End"},...over,
