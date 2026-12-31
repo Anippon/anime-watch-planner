@@ -1148,3 +1148,8 @@ Porcentajes sin cambios. Nada validado en Android.
 - La descarga local conserva hasta 40 páginas por año y 20 por temporada; la pantalla reutiliza la copia cuando está sin conexión y permite actualizarla en línea.
 - Este bloque no incorpora proveedor de IA ni genera texto o imágenes.
 - Verificación/publicación: workflow OTA automático en el commit de main; revisar pruebas de regresión y resultado de publicación antes de anunciar la OTA.
+
+
+## Corrección de cierre al abrir «Lo mejor» — 2026-12-31
+- [C] «Nota MAL» y «Por descubrir» usan claves de obra del catálogo; «Mi ranking» usa el ID de serie de la biblioteca. Esto evita claves vacías al abrir la lista de resultados MAL.
+- [V] El workflow de publicación ejecuta la verificación del cliente y despliega una OTA correctiva; no usar el emulador Android 15.

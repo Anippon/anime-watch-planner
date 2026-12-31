@@ -163,7 +163,7 @@ export default function BestScreen() {
   return <View className="flex-1 bg-background">
     <FlatList
       data={list}
-      keyExtractor={(item:any)=>mode==="discover"?workKey(item as Work):item.series.id}
+      keyExtractor={(item:any)=>mode==="personal"?item.series.id:workKey(item as Work)}
       contentContainerStyle={{ padding: 16, gap: 10, paddingBottom: 24 }}
       ListHeaderComponent={<View className="gap-stack pb-item">
         <Text className="text-[22px] font-extrabold">{heading}</Text>
