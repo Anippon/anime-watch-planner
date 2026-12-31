@@ -2,7 +2,7 @@
 - [Presentación] Se retiró el rōmaji como variante visible de título. Se mantiene el título de MAL y el japonés original en escritura nativa, pequeño y copiable. El título español se mostrará cuando se relacione con el episodio exacto en la página española de Crunchyroll.
 - [Episodios] Tenrai/MAL entrega miniaturas e información de sinopsis; la app ahora presenta una miniatura y un extracto en la lista, y la sinopsis completa al abrir el detalle.
 - [Fuente española] Crunchyroll tiene páginas públicas localizadas con títulos y sinopsis de episodios. Falta resolver de forma fiable el identificador Crunchyroll correspondiente a cada obra/episodio del catálogo para poblar [esp], evitando emparejar por parecido de nombre.
-- [Publicación] OTA 2026.12.31.2 pendiente de verificación de GitHub Actions.
+- [Publicación] OTA 2026.12.31.2 publicada y verificada por GitHub Actions; manifiesto firmado `a0624ce2-21d0-4e8f-ae29-6abac551849f`, runtime `79478580694d44f678d795293957430bd2b366f3`, 51 recursos y 8.943.509 bytes.
 
 ## Ajuste de títulos y enlaces de canciones — 2026-12-31
 - [Episodios] Se compactaron títulos por idioma y se usa el rōmaji de Tenrai cuando MAL/Jikan lo entrega; el título japonés nativo queda como referencia pequeña y copiable. No se muestra dos veces un título equivalente.
