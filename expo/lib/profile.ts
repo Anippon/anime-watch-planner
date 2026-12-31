@@ -5,12 +5,13 @@ import { names } from "./names";
 import { aniQuery, TENRAI, publicJson, positiveId } from "./public-api";
 import { crossIds, formatMal, statusMal, type MalAnime } from "./catalog";
 import { malShape, officialAnime } from "./mal-source";
+import { resolveProfileSources } from "./profile-merge";
 
 type Person = { id: number; name: { full: string; native?: string; alternative?: string[] }; image?: { medium?: string; large?: string }; siteUrl?: string; description?: string };
 type Staff = { role: string; node: Person };
 type Pair = { node: Person; voiceActors: Person[]; role: string };
 type Link = { site: string; url: string };
-type Media = {
+export type Media = {
   id: number; idMal?: number; provider?: string; imageQualityChecked?: boolean; title: { native?: string; romaji?: string; english?: string };
   synonyms?: string[]; description?: string; hashtag?: string; countryOfOrigin?: string;
   format?: string; duration?: number; episodes?: number; source?: string; status?: string;
@@ -58,7 +59,7 @@ async function cached<T>(key:string, valid:(v:T, age:number)=>boolean, fetcher:(
 }
 
 function profileKey(s:Pick<Series,"title"|"anilistId"|"malId">,cast:number,crew:number,section:Section) {
-  return ["profile3",s.anilistId || s.malId ? "" : s.title,s.anilistId,s.malId,section,section==="staff"?0:cast,section==="cast"?0:crew].join("|");
+  return ["profile4",s.anilistId || s.malId ? "" : s.title,s.anilistId,s.malId,section,section==="staff"?0:cast,section==="cast"?0:crew].join("|");
 }
 
 /** Lee solo páginas de reparto que ya están en caché; nunca consulta la red. */
@@ -148,14 +149,17 @@ async function kitsuProfile(s:Series):Promise<Media>{
     status:a.status==="finished"?"FINISHED":a.status==="current"?"RELEASING":undefined,seasonYear:Number(a.startDate?.slice(0,4))||undefined};
 }
 async function fetchProfile(s:Series,cast:number,crew:number,section:Section):Promise<Media> {
-  // Metadata: AniList first, Kitsu as independent info fallback, Tenrai only when needed.
-  try{return await aniProfile(s,cast,crew,section);}catch{/* another provider */}
-  if(section==="info"||section==="all")try{return await kitsuProfile(s);}catch{/* fall through */}
-  if(s.malId)try{return await malProfile(s.malId,s,cast,crew,section);}catch{/* fall through */}
-  if(!s.malId && s.anilistId){
-    try{const x=await crossIds(s);if(positiveId(x.myanimelist))return await malProfile(x.myanimelist,s,cast,crew,section);}catch{/* fall through */}
-  }
-  throw new Error("No se pudo consultar esta sección. Reintenta; las otras secciones siguen disponibles.");
+  const sources={
+    ani:()=>aniProfile(s,cast,crew,section),
+    mal:async()=>{
+      let id=s.malId;
+      if(!id&&s.anilistId){const ids=await crossIds(s);if(positiveId(ids.myanimelist))id=ids.myanimelist;}
+      if(!positiveId(id))throw new Error("Sin ID MAL exacto");
+      return malProfile(id,s,cast,crew,section);
+    },
+    kitsu:()=>kitsuProfile(s),
+  };
+  return resolveProfileSources(section,sources);
 }
 export function social(person: Person) {
   if (person.name.native?.replace(/\s/g,"") === "石見舞菜香") return ["https://x.com/_manaka_430"];
