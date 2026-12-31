@@ -1138,3 +1138,13 @@ Porcentajes sin cambios. Nada validado en Android.
 - [C] Se usa el título romanizado que entrega Taizen con prioridad por secuencia OP/ED, incluso si MAL o AnimeThemes guardaron el título en japonés; el título original se conserva cuando la fuente lo entrega.
 - [C] Las fichas con canciones guardadas antes de Taizen vuelven a consultar los temas automáticamente al abrirse; una consulta exitosa queda fechada aunque Taizen no tenga temas para esa obra, y los fallos se reintentan con pausa.
 - [Límite] La romanización de artistas solo puede corregirse si una fuente entrega una variante romanizada; no se transliteran kanji a ciegas ni se inventan lecturas.
+
+
+## Corrección de «Lo mejor» en Android
+
+- «Nota MAL» debe mostrar todos los resultados del catálogo para el año o temporada elegidos, incluidos títulos sin nota al final, y no solo las series de la biblioteca personal.
+- Cada resultado abre su ficha de catálogo por ID exacto; se muestra si ya está en calendario, banca, descartadas o si aún no está guardado.
+- «Mi ranking» sigue mostrando solo obras de la biblioteca con la valoración personal.
+- La descarga local conserva hasta 40 páginas por año y 20 por temporada; la pantalla reutiliza la copia cuando está sin conexión y permite actualizarla en línea.
+- Este bloque no incorpora proveedor de IA ni genera texto o imágenes.
+- Verificación/publicación: workflow OTA automático en el commit de main; revisar pruebas de regresión y resultado de publicación antes de anunciar la OTA.

@@ -76,7 +76,7 @@ export default function BestScreen() {
     (async () => {
       try {
         let keepExisting=page>1;
-        const q:Query={q:"",page,format:"ALL",status:"all",year,season:selectedSeason,order:"score",minScore:"0.01",online:policy!=="offline",provider:page>1?provider.current:"MyAnimeList"};
+        const q:Query={q:"",page,format:"ALL",status:"all",year,season:selectedSeason,order:"score",minScore:"",online:policy!=="offline",provider:page>1?provider.current:"MyAnimeList"};
         if(page===1){
           const snapshot=await savedRankingSnapshot(q);
           if(!active)return;
@@ -109,10 +109,10 @@ export default function BestScreen() {
 
     const downloadSelected=async()=>{
     if(policy==="offline"||downloading)return;
-    const q:Query={q:"",page:1,format:"ALL",status:"all",year,season:selectedSeason,order:"score",minScore:"0.01",online:true,provider:"MyAnimeList"};
+    const q:Query={q:"",page:1,format:"ALL",status:"all",year,season:selectedSeason,order:"score",minScore:"",online:true,provider:"MyAnimeList"};
     setDownloading(true);setError("");setDownloadProgress("Preparando descarga…");
     try{
-      const snapshot=await downloadRankingSnapshot(q,scope==="year"?24:12,(done,total)=>setDownloadProgress(`Descargando página ${done} de ${total}…`));
+      const snapshot=await downloadRankingSnapshot(q,scope==="year"?40:20,(done,total)=>setDownloadProgress(`Descargando página ${done} de ${total}…`));
       setRows(snapshot.rows);setSavedAt(snapshot.at);setMore(false);
       setOrigin(`Guardado en este teléfono · ${snapshot.rows.length} títulos · ${snapshot.pages} páginas`);
       setError(snapshot.error??(snapshot.complete?"":"La copia quedó parcial; puedes reintentar la descarga."));
@@ -156,9 +156,8 @@ export default function BestScreen() {
     });
   },[state,ctx,rows,year,scope,season]);
   const personalRows=[...libraryRows].sort((a,b)=>(b.personal??-1)-(a.personal??-1)||a.series.title.localeCompare(b.series.title));
-  const malRows=[...libraryRows].sort((a,b)=>(b.work.score??-1)-(a.work.score??-1)||(b.work.votes??0)-(a.work.votes??0)||a.series.title.localeCompare(b.series.title));
   const discovered = filtered.filter(w => !state || !findCatalogWork(state, w));
-  const list:RankEntry[]|Work[]=mode==="personal"?personalRows:mode==="mal"?malRows:discovered;
+  const list:RankEntry[]|Work[]=mode==="personal"?personalRows:mode==="mal"?filtered:discovered;
   const heading=scope==="year"?`Lo mejor del año · ${year||"elige un año"}`:`Lo mejor de la temporada · ${seasonLabels[season]??season} ${year}`;
 
   return <View className="flex-1 bg-background">
@@ -192,6 +191,21 @@ export default function BestScreen() {
       </View>}
       ListFooterComponent={mode!=="personal"&&more&&!busy&&!error?<Button variant="tinted" onPress={()=>setPage(n=>n+1)}>Cargar más</Button>:undefined}
       renderItem={({ item }: { item: any }) => {
+        if(mode==="mal"){
+          const w=item as Work;
+          const existing=state?findCatalogWork(state,w):undefined;
+          const savedStatus=existing&&"status" in existing?statusLabel(existing.status):existing?"Colección":"Catálogo";
+          return <Pressable className="flex-row gap-item rounded-card bg-card p-item" onPress={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(w),title:w.title}})}>
+            <Cover src={w.cover} title={w.title} className="h-[92px] w-[62px]"/>
+            <View className="flex-1 justify-center gap-inline">
+              <Text className="font-bold">{w.romaji??w.title} ›</Text>
+              <Text className="text-primary font-bold">{w.score!=null?"Nota MAL: "+w.score+"/10":"Sin nota MAL"}{w.votes?" · "+w.votes.toLocaleString("es-CL")+" votos":""}</Text>
+              <Text className="text-[12px] text-muted-foreground">{savedStatus}</Text>
+              <StreamingMarks sites={w.streamingSites??[]}/>
+              <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4)??w.year,seasonLabels[seasonOf(w)]??seasonOf(w)].filter(Boolean).join(" · ")}</Text>
+            </View>
+          </Pressable>;
+        }
         if(mode==="discover"){
           const w=item as Work;
           return <Pressable className="flex-row gap-item rounded-card bg-card p-item" onPress={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(w),title:w.title}})}>
