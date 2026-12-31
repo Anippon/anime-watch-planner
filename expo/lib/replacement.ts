@@ -1,5 +1,5 @@
 // Copia de src/lib/replacement.ts: edita ese archivo y vuelve a copiarlo aquí.
-import { addDays, effectivePremiere, liveOf, malOf, weekday } from "./schedule";
+import { addDays, effectivePremiere, episodeFor, liveOf, malOf, weekday } from "./schedule";
 import type { LiveCtx } from "./schedule";
 import type { Series, UserState } from "./types";
 import { isHidiveOnlyForLatam } from "./territorial-licenses";
@@ -12,8 +12,6 @@ export function replacement(state: UserState, out: Series, ctx: LiveCtx, today: 
   const slot = addDays(from, next);
   const choices = state.series.flatMap(s => {
     if (s.status !== "banca" || s.id === out.id) return [];
-    const services = s.anilistId ? ctx.live[s.anilistId]?.links.map((link) => link.site) ?? [] : [];
-    if (isHidiveOnlyForLatam(services, s.platform, s.territorialLicenseEvidence)) return [];
     const live = liveOf(s, ctx);
     const mal = malOf(s, ctx);
     return [{ s, members: mal?.members ?? 0, score: mal?.score ?? 0, popularity: live?.popularity ?? s.hype }];
