@@ -168,14 +168,14 @@ export function combineTracks(first: Theme[], rest: Theme[]): Theme[] {
     const japanese=(v:string)=>/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(v);
     const match = out.findIndex((x) => x.kind.slice(0, 2) === t.kind.slice(0, 2)
       && ((clean(x.title) === clean(t.title) && (!x.artist || !t.artist || clean(x.artist) === clean(t.artist))) ||
-      (sequence(x.kind)===sequence(t.kind)&&(!!t.sources?.Taizen||japanese(x.title)!==japanese(t.title)))));
+      (sequence(x.kind)===sequence(t.kind)&&(!!t.sources?.["Taizen"]||japanese(x.title)!==japanese(t.title)))));
     const prev = out[match];
     if (!prev) out.push(t);
     else out[match] = { ...prev, title:japanese(prev.title)&&!japanese(t.title)?t.title:prev.title,
       original: prev.original ?? t.original ?? (japanese(prev.title)&&!japanese(t.title)?prev.title:japanese(t.title)&&!japanese(prev.title)?t.title:null),
       artistOriginal: prev.artistOriginal ?? t.artistOriginal ?? (prev.artist&&t.artist&&japanese(prev.artist)!==japanese(t.artist)?(japanese(prev.artist)?prev.artist:t.artist):null),
       artist: prev.artist&&japanese(prev.artist)&&t.artist&&!japanese(t.artist)?t.artist:prev.artist || t.artist, tvUrl: prev.tvUrl || t.tvUrl,
-      fullUrl: prev.fullUrl || t.fullUrl, sourceUrl: prev.sourceUrl || t.sourceUrl, sources: { ...t.sources, ...prev.sources } };
+      fullUrl: prev.fullUrl || t.fullUrl, sourceUrl: prev.sourceUrl ?? t.sourceUrl ?? null, sources: { ...t.sources, ...prev.sources } };
   }
   return out;
 }
