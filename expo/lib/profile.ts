@@ -5,6 +5,7 @@ import { names } from "./names";
 import { aniQuery, TENRAI, publicJson, positiveId } from "./public-api";
 import { crossIds, formatMal, statusMal, type MalAnime } from "./catalog";
 import { malShape, officialAnime } from "./mal-source";
+import { available, mergeMedia } from "./profile-merge";
 
 type Person = { id: number; name: { full: string; native?: string; alternative?: string[] }; image?: { medium?: string; large?: string }; siteUrl?: string; description?: string };
 type Staff = { role: string; node: Person };
@@ -146,34 +147,6 @@ async function kitsuProfile(s:Series):Promise<Media>{
   return {id:ids.anilist??s.anilistId??0,idMal:ids.myanimelist??s.malId??undefined,provider:"Kitsu",title:{romaji:a.titles?.en_jp??a.canonicalTitle??s.title,english:a.titles?.en,native:a.titles?.ja_jp},
     description:a.synopsis??a.description,episodes:a.episodeCount,duration:a.episodeLength,format:formatMal(a.subtype)??undefined,
     status:a.status==="finished"?"FINISHED":a.status==="current"?"RELEASING":undefined,seasonYear:Number(a.startDate?.slice(0,4))||undefined};
-}
-const available = (value:unknown):boolean => {
-  if(value===null||value===undefined)return false;
-  if(typeof value==="string")return !!value.trim();
-  if(Array.isArray(value))return value.length>0;
-  if(typeof value==="object"){
-    const object=value as Record<string,unknown>;
-    if(Array.isArray(object.nodes))return object.nodes.length>0;
-    if(Array.isArray(object.edges))return object.edges.length>0;
-    return Object.values(object).some(available);
-  }
-  return true;
-};
-export function mergeMedia(primary:Media, fallbacks:Media[]):Media {
-  const merged={...primary};
-  const fields=["description","hashtag","countryOfOrigin","format","duration","episodes","source","status","seasonYear","genres","averageScore","popularity","studios","externalLinks","synonyms","characters","staff"] as const;
-  for(const field of fields)if(!available(merged[field])) {
-    const backup=fallbacks.find(candidate=>available(candidate[field]));
-    if(backup)Object.assign(merged,{[field]:backup[field]});
-  }
-  merged.title={
-    native:available(primary.title?.native)?primary.title.native:fallbacks.find(x=>available(x.title?.native))?.title.native,
-    romaji:available(primary.title?.romaji)?primary.title.romaji:fallbacks.find(x=>available(x.title?.romaji))?.title.romaji,
-    english:available(primary.title?.english)?primary.title.english:fallbacks.find(x=>available(x.title?.english))?.title.english,
-  };
-  if(!primary.idMal)merged.idMal=fallbacks.find(candidate=>positiveId(candidate.idMal))?.idMal??primary.idMal;
-  merged.provider=[primary,...fallbacks].map(x=>x.provider).filter((value,index,all)=>!!value&&all.indexOf(value)===index).join(" + ");
-  return merged;
 }
 async function fetchProfile(s:Series,cast:number,crew:number,section:Section):Promise<Media> {
   if(section==="info"||section==="all"){
