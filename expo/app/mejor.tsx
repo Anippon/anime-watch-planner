@@ -214,13 +214,13 @@ export default function BestScreen() {
           </Pressable>;
         }
         const entry=item as RankEntry,w=entry.work,s=entry.series;
-        const scoreLabel=mode==="mal"?(w.score!=null?`Nota MAL: ${w.score}/10`:"Sin nota MAL"):(entry.personal!=null?`Mi nota: ${entry.personal}/10`:"Sin nota personal");
+        const scoreLabel=entry.personal!=null?`Mi nota: ${entry.personal}/10`:"Sin nota personal";
         const sites=[...new Set([...(w.streamingSites??[]),s.platform])].filter(Boolean);
         return <Pressable className="flex-row gap-item rounded-card bg-card p-item" onPress={()=>router.push({pathname:"/serie/[id]",params:{id:s.id,...(entry.partIndex!==undefined?{part:String(entry.partIndex)}:{})}})}>
           <Cover src={w.cover} title={s.title} className="h-[92px] w-[62px]"/>
           <View className="flex-1 justify-center gap-inline">
             <Text className="font-bold">{w.romaji??s.title} ›</Text>
-            <Text className="text-primary font-bold">{scoreLabel}{mode==="mal"&&w.votes?" · "+w.votes.toLocaleString("es-CL")+" votos":""}</Text>
+            <Text className="text-primary font-bold">{scoreLabel}</Text>
             <Text className="text-[12px] text-muted-foreground">{entry.status}</Text>
             <StreamingMarks sites={sites} alternative={!!(s.regionalAltUrl??s.hidiveAltUrl)}/>
             <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4),seasonLabels[seasonOf(w)]??seasonOf(w)].filter(Boolean).join(" · ")}</Text>
