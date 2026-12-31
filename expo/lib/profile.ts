@@ -58,7 +58,7 @@ async function cached<T>(key:string, valid:(v:T, age:number)=>boolean, fetcher:(
 }
 
 function profileKey(s:Pick<Series,"title"|"anilistId"|"malId">,cast:number,crew:number,section:Section) {
-  return ["profile3",s.anilistId || s.malId ? "" : s.title,s.anilistId,s.malId,section,section==="staff"?0:cast,section==="cast"?0:crew].join("|");
+  return ["profile4",s.anilistId || s.malId ? "" : s.title,s.anilistId,s.malId,section,section==="staff"?0:cast,section==="cast"?0:crew].join("|");
 }
 
 /** Lee solo páginas de reparto que ya están en caché; nunca consulta la red. */
@@ -147,14 +147,53 @@ async function kitsuProfile(s:Series):Promise<Media>{
     description:a.synopsis??a.description,episodes:a.episodeCount,duration:a.episodeLength,format:formatMal(a.subtype)??undefined,
     status:a.status==="finished"?"FINISHED":a.status==="current"?"RELEASING":undefined,seasonYear:Number(a.startDate?.slice(0,4))||undefined};
 }
-async function fetchProfile(s:Series,cast:number,crew:number,section:Section):Promise<Media> {
-  // Metadata: AniList first, Kitsu as independent info fallback, Tenrai only when needed.
-  try{return await aniProfile(s,cast,crew,section);}catch{/* another provider */}
-  if(section==="info"||section==="all")try{return await kitsuProfile(s);}catch{/* fall through */}
-  if(s.malId)try{return await malProfile(s.malId,s,cast,crew,section);}catch{/* fall through */}
-  if(!s.malId && s.anilistId){
-    try{const x=await crossIds(s);if(positiveId(x.myanimelist))return await malProfile(x.myanimelist,s,cast,crew,section);}catch{/* fall through */}
+const available = (value:unknown):boolean => {
+  if(value===null||value===undefined)return false;
+  if(typeof value==="string")return !!value.trim();
+  if(Array.isArray(value))return value.length>0;
+  if(typeof value==="object")return Object.keys(value).length>0;
+  return true;
+};
+function mergeMedia(primary:Media, fallbacks:Media[]):Media {
+  const merged={...primary};
+  const fields=["description","hashtag","countryOfOrigin","format","duration","episodes","source","status","seasonYear","genres","averageScore","popularity","studios","externalLinks"] as const;
+  for(const field of fields)if(!available(merged[field])) {
+    const backup=fallbacks.find(candidate=>available(candidate[field]));
+    if(backup)Object.assign(merged,{[field]:backup[field]});
   }
+  merged.title={
+    native:available(primary.title?.native)?primary.title.native:fallbacks.find(x=>available(x.title?.native))?.title.native,
+    romaji:available(primary.title?.romaji)?primary.title.romaji:fallbacks.find(x=>available(x.title?.romaji))?.title.romaji,
+    english:available(primary.title?.english)?primary.title.english:fallbacks.find(x=>available(x.title?.english))?.title.english,
+  };
+  merged.provider=[primary,...fallbacks].map(x=>x.provider).filter((value,index,all)=>!!value&&all.indexOf(value)===index).join(" + ");
+  return merged;
+}
+async function fetchProfile(s:Series,cast:number,crew:number,section:Section):Promise<Media> {
+  if(section==="info"||section==="all"){
+    const tasks=[
+      aniProfile(s,cast,crew,section).then(value=>({name:"AniList",value})),
+      (async()=>{
+        let id=s.malId;
+        if(!id&&s.anilistId){const ids=await crossIds(s);if(positiveId(ids.myanimelist))id=ids.myanimelist;}
+        if(!positiveId(id))throw new Error("Sin ID MAL exacto");
+        return {name:"MyAnimeList · API oficial/Tenrai",value:await malProfile(id,s,cast,crew,section)};
+      })(),
+      kitsuProfile(s).then(value=>({name:"Kitsu",value})),
+    ];
+    const settled=await Promise.allSettled(tasks);
+    const candidates=settled.flatMap(result=>result.status==="fulfilled"?[result.value]:[]);
+    if(!candidates.length)throw new Error("No se pudo consultar esta sección. Reintenta; las otras secciones siguen disponibles.");
+    const ani=candidates.find(item=>item.name==="AniList")?.value;
+    const mal=candidates.find(item=>item.name==="MyAnimeList · API oficial/Tenrai")?.value;
+    const kitsu=candidates.find(item=>item.name==="Kitsu")?.value;
+    const ordered=[ani,mal,kitsu].filter((item):item is Media=>!!item);
+    const primary=ani??mal??kitsu!;
+    return mergeMedia(primary,ordered.filter(item=>item!==primary));
+  }
+  try{return await aniProfile(s,cast,crew,section);}catch{/* MAL/Tenrai fallback */}
+  if(s.malId)try{return await malProfile(s.malId,s,cast,crew,section);}catch{/* fall through */}
+  if(!s.malId&&s.anilistId)try{const ids=await crossIds(s);if(positiveId(ids.myanimelist))return await malProfile(ids.myanimelist,s,cast,crew,section);}catch{/* fall through */}
   throw new Error("No se pudo consultar esta sección. Reintenta; las otras secciones siguen disponibles.");
 }
 export function social(person: Person) {
