@@ -1,10 +1,11 @@
 import { AgentWorkPanel } from "@/components/app/AgentPanel";
 import { TranslatedText } from "@/components/app/TranslatedText";
 import { ServiceLink } from "@/components/app/ServiceLink";
+import { StudioBadge } from "@/components/app/StudioBadge";
 import { copyText } from "@/lib/clipboard";
 import { OnePieceMark } from "@/components/app/OnePieceMark";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
-import { catalogStreamingSites, editorialSynopsis } from "@/lib/catalog";
+import { editorialSynopsis } from "@/lib/catalog";
 import { asSeries } from "@/lib/franchise";
 import { Connections } from "@/components/app/Connections";
 import { RatingPanel } from "@/components/app/RatingPanel";
@@ -63,14 +64,6 @@ export default function SeriesScreen() {
   const seasonPart=s?seasons(s)[partIndex]:undefined;
   const ani = seasonPart?.anilistId ?? (partIndex===0?s?.anilistId:null) ?? null;
   const malId = seasonPart?.malId ?? (ani ? ctx.live[ani]?.malId : null) ?? (partIndex===0?s?.malId:null) ?? null;
-  const [officialSites,setOfficialSites]=useState<string[]>([]);
-  useEffect(()=>{
-    let active=true;
-    setOfficialSites([]);
-    if(!malId)return;
-    void catalogStreamingSites([malId]).then(result=>{if(active)setOfficialSites(result[malId]??[]);}).catch(()=>{});
-    return()=>{active=false;};
-  },[malId]);
   const baseLive=s?liveOf(s,ctx):undefined;
   const live=s
     ? partIndex===0 ? seasonMedia(s,ctx.live,partIndex)??baseLive : seasonPart?.anilistId ? ctx.live[seasonPart.anilistId] : undefined
@@ -128,7 +121,7 @@ export default function SeriesScreen() {
   const hype = hypeOf(s, ctx);
   const info = episodeFor(s, today, baseLive);
   const upcoming=nextConfirmedAiring(live?.schedule);
-  const links = streamLinks(s, live, officialSites);
+  const links = streamLinks(s, live);
   const savedRegionalAlt = s.regionalAltUrl ?? s.hidiveAltUrl ?? "";
   const [regionalAltDraft, setRegionalAltDraft] = useState(savedRegionalAlt);
   const [editingRegionalAlt,setEditingRegionalAlt]=useState(!savedRegionalAlt);
@@ -266,7 +259,7 @@ export default function SeriesScreen() {
       ) : null}
 
       <View className="flex-row flex-wrap">
-        <Fact label="Estudio" value={s.studio || live?.studio || "Por confirmar"} />
+        {(s.studio || live?.studio) ? <View className="w-1/2 pb-item pr-stack"><StudioBadge malId={live?.malId ?? s.malId} name={s.studio || live?.studio}/></View> : <Fact label="Estudio" value="Por confirmar" />}
         <Fact label="Director" value={s.director || "Por confirmar"} />
         {!film && <><Fact label="Días" value={s.days.length ? s.days.map((d) => DAY_SHORT[d]).join(", ") : "Sin asignar"} />
         <Fact label="Bloque" value={BLOCK_LABEL[s.block]} /></>}

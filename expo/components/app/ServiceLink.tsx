@@ -99,8 +99,13 @@ export function ServiceLink({
             <OnePieceMark size={40} />
           </View>
         ) : brand.logo === "primevideo" ? (
-          <View accessible={false} style={{ width: tileSize + 38, height: tileSize + 2, alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-            <PrimeVideoMark width={tileSize + 34} height={tileSize + 1} />
+          <View accessible={false} style={{ width: tileSize, height: tileSize, borderRadius: 8, backgroundColor: "#0F171E", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <PrimeVideoMark width={tileSize - 2} height={tileSize - 2} />
+          </View>
+        ) : brand.logo === "hbomax" ? (
+          <View accessible={false} style={{ width: tileSize, height: tileSize, borderRadius: 8, backgroundColor: "#261B45", borderWidth: 1, borderColor: "#A78BFA66", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
+            <Text style={{ color: "#FFFFFF", fontSize: compact ? 8 : 9, lineHeight: compact ? 9 : 10, fontWeight: "900", textAlign: "center" }}>HBO</Text>
+            <Text style={{ color: "#C4B5FD", fontSize: compact ? 7 : 8, lineHeight: compact ? 8 : 9, fontWeight: "700" }}>max</Text>
           </View>
         ) : brand.logo === "bilibili" ? (
           <View accessible={false} style={{ width: tileSize, height: tileSize, borderRadius: 8, backgroundColor: "#00A1D6", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>

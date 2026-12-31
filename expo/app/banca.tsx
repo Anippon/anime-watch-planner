@@ -12,6 +12,7 @@ import { serviceBrand, uniqueServiceSites } from "@/lib/service-brand";
 import { readRating } from "@/lib/ratings";
 import { useStore } from "@/lib/app-store";
 import { hypeOf,sortByHype } from "@/lib/schedule";
+import { localStreamingServices } from "@/lib/territorial-licenses";
 import { exactArtworkIds,exactSeasonArtwork,hasExactRootArtwork,seasonFor } from "@/lib/artwork";
 import { artworkCandidate,type ArtworkCandidate } from "@/lib/work-media";
 import type { Status } from "@/lib/types";
@@ -47,7 +48,7 @@ export default function Bank(){
         const malId=ids.malId??live?.malId??s.malId??null;
         const mal=malId!=null?ctx.mal[malId]:undefined;
         const personal=readRating(state,"series",s.id);
-        const sites=[...(live?.links.map(link=>link.site)??[]),s.platform].filter((site):site is string=>!!site);
+        const sites=localStreamingServices(s.territorialLicenseEvidence,s.platform);
         const startDate=live?.startDate??s.premiere;
         const month=Number(startDate?.slice(5,7)??0);
         const seasonLabel=month?(month<=3?"Invierno":month<=6?"Primavera":month<=9?"Verano":"Otoño"):"";

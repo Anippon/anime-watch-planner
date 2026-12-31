@@ -13,6 +13,8 @@ export interface TerritorialLicenseEvidence {
   service: string;
   /** Free-form edition/variant label; separate records can represent different variants. */
   variant: string | null;
+  /** ISO 3166-1 alpha-2 territory when the source identifies one exact country. */
+  countryCode?: string | null;
   territory: TerritoryScope | null;
   exclusions: TerritorialLicenseExclusion[];
   /** A claim is retained only with a scoped HTTPS source reference and check date. */

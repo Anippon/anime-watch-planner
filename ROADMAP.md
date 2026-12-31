@@ -1170,3 +1170,14 @@ Porcentajes sin cambios. Nada validado en Android.
 - [Implementado] El catálogo de streaming conserva caché local por siete días; el detalle invalida la caché anterior para volver a consultar datos enriquecidos.
 - [Implementado] Las previsiones semanales sin total de episodios se detienen en el episodio 13. Las series continuas y las que tienen un total confirmado mayor mantienen sus excepciones; un episodio confirmado que exceda el total conocido se descarta.
 - [Verificación] Añadida regresión para extrapolación sin total y emisión confirmada incompatible. Pendiente CI y publicación OTA.
+
+
+## Corrección OTA: marcas y disponibilidad territorial (2026-12-31)
+
+- Prime Video usa una marca compacta azul dentro de una ficha cuadrada, al tamaño del resto de plataformas.
+- HBO Max usa la marca actual y se ordena después de Prime Video, antes de Disney+; dejó de depender del recurso gráfico antiguo de Max.
+- Los logos de estudios se muestran más grandes, redondos y con borde de color sobre el fondo oscuro en calendario, banca, Lo mejor, catálogo y ficha. Se conserva el rótulo «Animación».
+- Calendario, banca, ranking y ficha ya no mezclan listas globales sin país. En Chile se muestran servicios con evidencia local o el servicio asignado a la ficha; fuera de Chile se aceptan hasta dos servicios explícitos con código de país.
+- Para Dragon Ball Super: Beerus, el orden local es Crunchyroll, Netflix, Prime Video y HBO Max. Se retiraron Disney+, ADN, U-NEXT, Hulu, Wacha, Catchplay y Timvision de la ficha.
+- El botón manual de Luffy permanece intacto.
+- La exploración de catálogos de streaming desde cuentas personales no está implementada. Para datos de capítulos e imágenes, evaluar una fuente pública de metadatos; para disponibilidad regional, usar una fuente con país explícito.

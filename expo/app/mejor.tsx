@@ -6,10 +6,11 @@ import { ServiceLink } from "@/components/app/ServiceLink";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useStore } from "@/lib/app-store";
-import { catalogStreamingSites, findCatalogWork, workKey, type Work } from "@/lib/catalog";
+import { findCatalogWork, workKey, type Work } from "@/lib/catalog";
 import { storedPage, onlinePage, freshPage, savedRankingSnapshot, downloadRankingSnapshot, type Query } from "@/lib/local-catalog";
 import { getNetworkMode, networkReady, subscribeNetworkMode } from "@/lib/network-policy";
 import { liveOf, malOf } from "@/lib/schedule";
+import { localStreamingServices } from "@/lib/territorial-licenses";
 import { exactArtworkIds, seasons } from "@/lib/artwork";
 import { serviceBrand, uniqueServiceSites } from "@/lib/service-brand";
 import { StudioBadge } from "@/components/app/StudioBadge";
@@ -50,7 +51,6 @@ export default function BestScreen() {
   const [year, setYear] = useState(String(new Date().getFullYear()));
   const [season, setSeason] = useState(currentSeason());
   const [rows, setRows] = useState<Work[]>([]);
-  const [streamingByMal,setStreamingByMal]=useState<Record<number,string[]>>({});
   const [busy, setBusy] = useState(false);
   const [downloading,setDownloading]=useState(false);
   const [downloadProgress,setDownloadProgress]=useState("");
@@ -161,16 +161,6 @@ export default function BestScreen() {
   const discovered = useMemo(()=>filtered.filter(w => !state || !findCatalogWork(state, w)),[filtered,state]);
   const list:RankEntry[]|Work[]=mode==="personal"?personalRows:mode==="mal"?filtered:discovered;
   const serviceWorks=useMemo(()=>mode==="personal"?personalRows.map(entry=>entry.work):mode==="mal"?filtered:discovered,[mode,personalRows,filtered,discovered]);
-  useEffect(()=>{
-    if(mode==="personal"||mode==="mal"||mode==="discover"){
-      const ids=serviceWorks.map(work=>work.malId).filter((id):id is number=>typeof id==="number"&&id>0);
-      let active=true;
-      setStreamingByMal({});
-      if(!ids.length)return;
-      void catalogStreamingSites(ids).then(result=>{if(active)setStreamingByMal(result);}).catch(()=>{});
-      return()=>{active=false;};
-    }
-  },[mode,serviceWorks]);
   const heading=scope==="year"?`Lo mejor del año · ${year||"elige un año"}`:`Lo mejor de la temporada · ${seasonLabels[season]??season} ${year}`;
 
   return <View className="flex-1 bg-background">
@@ -215,7 +205,7 @@ export default function BestScreen() {
               <Text className="font-bold">{w.romaji??w.title} ›</Text>
               <Text className="text-primary font-bold">{w.score!=null?"Nota MAL: "+w.score+"/10":"Sin nota MAL"}{w.votes?" · "+w.votes.toLocaleString("es-CL")+" votos":""}</Text>
               <Text className="text-[12px] text-muted-foreground">{savedStatus}</Text>
-              <StreamingMarks sites={[...(w.streamingSites??[]),...(w.malId?streamingByMal[w.malId]??[]:[])]}/>
+              <StreamingMarks sites={existing ? localStreamingServices(existing.territorialLicenseEvidence,existing.platform) : []}/>
               <StudioBadge malId={w.malId??live?.malId??existing?.malId} name={w.studios?.[0]??live?.studio??existing?.studio}/>
               <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4)??w.year,seasonLabels[seasonOf(w)]??seasonOf(w)].filter(Boolean).join(" · ")}</Text>
             </View>
@@ -225,19 +215,19 @@ export default function BestScreen() {
           const w=item as Work;
           return <Pressable className="flex-row gap-item rounded-card bg-card p-item" onPress={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(w),title:w.title}})}>
             <Cover src={w.cover} title={w.title} className="h-[92px] w-[62px]"/>
-            <View className="flex-1 justify-center gap-inline"><Text className="font-bold">{w.romaji??w.title} ›</Text><Text className="text-primary font-bold">{w.score!=null?"★ "+w.score+"/10 · MAL":"Sin nota MAL"}{w.votes?" · "+w.votes.toLocaleString("es-CL")+" votos":""}</Text><StreamingMarks sites={w.streamingSites??[]}/><StudioBadge malId={w.malId??(w.anilistId?ctx.live[w.anilistId]?.malId:null)} name={w.studios?.[0]??(w.anilistId?ctx.live[w.anilistId]?.studio:null)}/><Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4),seasonLabels[seasonOf(w)]??seasonOf(w)].filter(Boolean).join(" · ")}</Text></View>
+            <View className="flex-1 justify-center gap-inline"><Text className="font-bold">{w.romaji??w.title} ›</Text><Text className="text-primary font-bold">{w.score!=null?"★ "+w.score+"/10 · MAL":"Sin nota MAL"}{w.votes?" · "+w.votes.toLocaleString("es-CL")+" votos":""}</Text><StreamingMarks sites={[]}/><StudioBadge malId={w.malId??(w.anilistId?ctx.live[w.anilistId]?.malId:null)} name={w.studios?.[0]??(w.anilistId?ctx.live[w.anilistId]?.studio:null)}/><Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4),seasonLabels[seasonOf(w)]??seasonOf(w)].filter(Boolean).join(" · ")}</Text></View>
           </Pressable>;
         }
         const entry=item as RankEntry,w=entry.work,s=entry.series;
         const scoreLabel=entry.personal!=null?`Mi nota: ${entry.personal}/10`:"Sin nota personal";
-        const sites=uniqueServiceSites([...(w.streamingSites??[]),s.platform]);
+        const sites=localStreamingServices(s.territorialLicenseEvidence,s.platform);
         return <Pressable className="flex-row gap-item rounded-card bg-card p-item" onPress={()=>router.push({pathname:"/serie/[id]",params:{id:s.id,...(entry.partIndex!==undefined?{part:String(entry.partIndex)}:{})}})}>
           <Cover src={w.cover} title={s.title} className="h-[92px] w-[62px]"/>
           <View className="flex-1 justify-center gap-inline">
             <Text className="font-bold">{w.romaji??s.title} ›</Text>
             <Text className="text-primary font-bold">{scoreLabel}</Text>
             <Text className="text-[12px] text-muted-foreground">{entry.status}</Text>
-            <StreamingMarks sites={[...sites,...(w.malId?streamingByMal[w.malId]??[]:[])]} alternative={!!(s.regionalAltUrl??s.hidiveAltUrl)}/>
+            <StreamingMarks sites={sites} alternative={!!(s.regionalAltUrl??s.hidiveAltUrl)}/>
             <StudioBadge malId={w.malId??(w.anilistId?ctx.live[w.anilistId]?.malId:null)??s.malId} name={w.studios?.[0]??(w.anilistId?ctx.live[w.anilistId]?.studio:null)??s.studio}/>
             <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4),seasonLabels[seasonOf(w)]??seasonOf(w)].filter(Boolean).join(" · ")}</Text>
           </View>

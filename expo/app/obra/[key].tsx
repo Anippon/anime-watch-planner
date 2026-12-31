@@ -26,7 +26,7 @@ import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
 import { savedTracks } from "@/lib/sources";
 import { copyText } from "@/lib/clipboard";
-import { isHidiveOnlyForLatam } from "@/lib/territorial-licenses";
+import { isHidiveOnlyForLatam, localStreamingServices } from "@/lib/territorial-licenses";
 
 export default function WorkScreen(){
   const params=useLocalSearchParams<{key:string;title?:string;relation?:string;from?:string}>(),router=useRouter(),insets=useSafeAreaInsets();
@@ -87,8 +87,9 @@ export default function WorkScreen(){
   const songs=savedTracks(musicInfo);
   const liveWork=work?.anilistId?ctx.live[work.anilistId]:undefined;
   const existing=state&&work?findCatalogWork(state,work):undefined;
-  const workForAdd=work?{...work,streamingSites:[...new Set([...(work.streamingSites??[]),...(liveWork?.links??[]).map(link=>link.site)])]}:undefined;
-  const streamingSites=uniqueServiceSites([...(workForAdd?.streamingSites??[]),existing?.platform??""]);
+  const rawStreamingSites=work?[...new Set([...(work.streamingSites??[]),...(liveWork?.links??[]).map(link=>link.site)])]:[];
+  const workForAdd=work?{...work,streamingSites:existing?localStreamingServices(existing.territorialLicenseEvidence,existing.platform):(isHidiveOnlyForLatam(rawStreamingSites)?["HIDIVE"]:[])}:undefined;
+  const streamingSites=existing?localStreamingServices(existing.territorialLicenseEvidence,existing.platform):[];
   const smallStreamingSites=streamingSites.filter(site=>!!serviceBrand(site,"").logo);
   if(!work||!series)return <View className="flex-1 justify-center gap-stack bg-background p-margin">
     <Text className="font-bold">{params.title??"Ficha de anime"}</Text>
@@ -96,7 +97,7 @@ export default function WorkScreen(){
     {error?<Button onPress={()=>setAttempt(n=>n+1)}>Reintentar</Button>:null}
   </View>;
   const isFilm=["MOVIE","OVA","ONA","SPECIAL","TV_SPECIAL"].includes(work.format??"");
-  const hidiveOnly=!isFilm&&isHidiveOnlyForLatam(workForAdd?.streamingSites??[]);
+  const hidiveOnly=!isFilm&&isHidiveOnlyForLatam(rawStreamingSites);
   // Agrega la obra y le busca días según los cupos; si no hay cupo libre queda en la banca. Siempre se puede deshacer.
   const addToCalendar=()=>{
     if(!state||!workForAdd)return;

@@ -1,6 +1,6 @@
 // Copia de src/lib/schedule.ts: edita ese archivo y vuelve a copiarlo aquí.
 import type { Block, Film, FilmType, LiveInfo, MalInfo, Series, UserState } from "./types";
-import { isHidiveOnlyForLatam, licensedLatamServices } from "./territorial-licenses";
+import { isHidiveOnlyForLatam, licensedOtherTerritoryServices, localStreamingServices } from "./territorial-licenses";
 
 export const DAY_NAMES = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 export const DAY_SHORT = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
@@ -380,34 +380,34 @@ export interface StreamLink {
   direct: boolean;
   /** true = URL HTTPS manual fuera del host oficial, o proveedor sin dominio oficial conocido. */
   manual: boolean;
+  territoryCode?: string;
 }
 export function streamLinkLabel(link: StreamLink): string {
   if (link.manual) return "Manual · no verificado";
-  return `${link.direct ? "Abrir en" : "Buscar en"} ${link.site}`;
+  return `${link.direct ? "Abrir en" : "Buscar en"} ${link.site}${link.territoryCode ? ` (${link.territoryCode})` : ""}`;
 }
 export function streamLinkAccessibilityLabel(link: StreamLink, title: string): string {
   if (link.manual) return `Abrir enlace manual no verificado de ${title}`;
-  return `${link.direct ? "Abrir" : "Buscar"} ${title} en ${link.site}`;
+  return `${link.direct ? "Abrir" : "Buscar"} ${title} en ${link.site}${link.territoryCode ? ` (${link.territoryCode})` : ""}`;
 }
-/** Abre HTTPS manuales sin validarlos como servicio ni como disponibilidad territorial. */
-export function streamLinks(s: Series, live: LiveInfo | undefined, extraSites: readonly string[] = []): StreamLink[] {
-  const discovered = [...(live?.links ?? []).map((link) => link.site), ...extraSites].map((site) => canonicalStreamSite(site) ?? site.trim()).filter((site) => !!site && !/^(official site|website|anilist|myanimelist|wikipedia)$/i.test(site));
-  const selected = s.platform === "Multi" ? [] : [canonicalStreamSite(s.platform) ?? s.platform];
-  const evidenced = licensedLatamServices(s.territorialLicenseEvidence);
-  const sites = [...new Set([...selected, ...discovered, ...evidenced])];
+/** Usa solo disponibilidad local confirmada; live.links puede mezclar territorios. */
+export function streamLinks(s: Series, live: LiveInfo | undefined, _extraSites: readonly string[] = []): StreamLink[] {
+  const local = localStreamingServices(s.territorialLicenseEvidence, s.platform);
+  const other = local.length ? [] : licensedOtherTerritoryServices(s.territorialLicenseEvidence, s.platform);
+  const entries = [...local.map(site => ({ site })), ...other.map(item => ({ site: item.service, territoryCode: item.countryCode }))];
   const q = encodeURIComponent(s.title.replace(/\s*(Season \d+|Part \d+|S\d+)\b.*$/i, "").trim() || s.title);
   const out: StreamLink[] = [];
-  sites.forEach((requestedSite, i) => {
-    const site = canonicalStreamSite(requestedSite) ?? requestedSite;
+  entries.forEach(({ site, territoryCode }, i) => {
     const savedUrl = i === 0 && s.streamUrl ? safeHttpsStreamUrl(s.streamUrl) : null;
     const direct = savedUrl && isOfficialStreamPage(site, savedUrl.href) ? savedUrl.href : null;
     const manual = savedUrl && !hasOfficialStreamHost(site, savedUrl) ? savedUrl.href : null;
-    const found = live?.links.find((l) => (canonicalStreamSite(l.site) ?? l.site.trim().toLowerCase()) === (canonicalStreamSite(site) ?? site.trim().toLowerCase()) && !!safeHttpsStreamUrl(l.url))?.url ?? null;
+    const found = live?.links.find(l => (canonicalStreamSite(l.site) ?? l.site.trim().toLowerCase()) === (canonicalStreamSite(site) ?? site.trim().toLowerCase()) && !!safeHttpsStreamUrl(l.url))?.url ?? null;
     const build = SEARCH[site];
-    if (direct) out.push({ site, url: direct, direct: true, manual: false });
-    else if (manual) out.push({ site, url: manual, direct: false, manual: true });
-    else if (found) out.push({ site, url: found, direct: true, manual: false });
-    else out.push({ site, url: build ? build(q) : `https://www.google.com/search?q=${q}+ver+anime+online`, direct: false, manual: false });
+    const data = { site, ...(territoryCode ? { territoryCode } : {}) };
+    if (direct) out.push({ ...data, url: direct, direct: true, manual: false });
+    else if (manual) out.push({ ...data, url: manual, direct: false, manual: true });
+    else if (found && !territoryCode) out.push({ ...data, url: found, direct: true, manual: false });
+    else out.push({ ...data, url: build ? build(q) : `https://www.google.com/search?q=${q}+ver+anime+online`, direct: false, manual: false });
   });
   return out;
 }

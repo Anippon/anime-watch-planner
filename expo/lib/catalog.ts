@@ -207,40 +207,7 @@ export async function fetchAniWork(ids:WorkIds):Promise<Work>{
 export function cachedAiringWork(ids:WorkIds,force=false):Promise<Work>{
   return onDemand("catalog-airing:"+workKey(ids),()=>15*60000,()=>fetchAniWork(ids),force);
 }
-type TenraiStreamingEntry={mal_id?:number;streaming?:{name?:string;url?:string}[]};
-export function catalogStreamingSites(ids:number[]):Promise<Record<number,string[]>>{
-  const normalized=[...new Set(ids.filter(id=>positiveId(id)))].slice(0,25);
-  if(!normalized.length)return Promise.resolve({});
-  const key="catalog-streaming:"+normalized.join(",");
-  return onDemand(key,()=>7*day,async()=>{
-    const [first,...rest]=normalized;
-    const query=rest.length?"?ids="+rest.join(","):"";
-    const payload=await publicJson<{data?:TenraiStreamingEntry;included?:TenraiStreamingEntry[]}>(TENRAI+"/anime/"+first+"/full"+query);
-    const entries=[payload.data,...(payload.included??[])].filter((entry):entry is TenraiStreamingEntry=>!!entry&&positiveId(entry.mal_id));
-    return Object.fromEntries(entries.map(entry=>[entry.mal_id!,[...new Set((entry.streaming??[]).map(link=>link.name?.trim()).filter((name):name is string=>!!name))]]));
-  });
-}
-export async function fetchMalWork(id:number):Promise<Work>{
-  const official=await officialAnime(id);
-  if(official)return malWork(malShape(official));
-  const r=await publicJson<{data:MalAnime}>(TENRAI+"/anime/"+id);
-  if(r.data?.mal_id!==id)throw new Error("MAL no coincide");
-  return malWork(r.data);
-}
-async function loadCatalogWork(ids:WorkIds):Promise<Work>{
-  try{return await fetchAniWork(ids);}catch(e){
-    if(!ids.malId)throw e;
-    return {...await fetchMalWork(ids.malId),anilistId:ids.anilistId};
-  }
-}
-export function catalogWork(ids:WorkIds,force=false):Promise<Work>{return onDemand("catalog-work-v3-streaming:"+workKey(ids),w=>w.status==="FINISHED"?7*day:6*3600000,async()=>{
-  const work=await loadCatalogWork(ids);
-  if(!work.malId)return work;
-  try{
-    const extra=await catalogStreamingSites([work.malId]).then(items=>items[work.malId!]??[]);
-    return {...work,streamingSites:[...new Set([...(work.streamingSites??[]),...extra])]};
-  }catch{return work;}
-},force);}
+export function catalogWork(ids:WorkIds,force=false):Promise<Work>{return onDemand("catalog-work-v4-territorial:"+workKey(ids),w=>w.status==="FINISHED"?7*day:6*3600000,()=>loadCatalogWork(ids),force);}
 const relationName:Record<string,string>={PREQUEL:"Precuela",SEQUEL:"Secuela",SIDE_STORY:"Historia paralela",PARENT_STORY:"Historia principal",SUMMARY:"Recopilación",ALTERNATIVE:"Versión alternativa",ALTERNATIVE_VERSION:"Versión alternativa",ALTERNATIVE_SETTING:"Universo alternativo",SPIN_OFF:"Derivada",OTHER:"Otra relación",CHARACTER:"Personaje compartido",ADAPTATION:"Adaptación",COMPILATION:"Recopilación",CONTAINS:"Contiene"};
 export const relationLabel=(s:string)=>relationName[s.toUpperCase().replace(/[\s-]+/g,"_")]??s;
 async function loadCatalogRelations(ids:WorkIds):Promise<WorkRelation[]>{

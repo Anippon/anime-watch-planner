@@ -3,12 +3,18 @@ import type { TerritorialLicenseEvidence, TerritorialLicenseExclusion, Territory
 export const TERRITORY_SCOPES = ["CHILE", "LATAM", "SOUTH_AMERICA", "AMERICAS", "GLOBAL"] as const;
 const validScopes = new Set<string>(TERRITORY_SCOPES);
 const validClaims = new Set(["licensed", "not_licensed", "unknown"]);
-const LATAM_LICENSE_SERVICES = ["crunchyroll", "hidive", "netflix", "disney+", "prime video", "amazon prime video"] as const;
+const LATAM_LICENSE_SERVICES = ["crunchyroll", "netflix", "disney+", "prime video", "amazon prime video", "hbomax", "max"] as const;
 
 function scope(value: unknown): TerritoryScope | null {
   if (typeof value !== "string") return null;
   const normalized = value.trim().toUpperCase().replace(/[\s-]+/g, "_");
   return validScopes.has(normalized) ? (normalized as TerritoryScope) : null;
+}
+
+function countryCode(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const normalized = value.trim().toUpperCase();
+  return /^[A-Z]{2}$/.test(normalized) ? normalized : null;
 }
 
 function sourceUrl(value: unknown): string | null {
@@ -62,12 +68,13 @@ export function normalizeTerritorialLicenses(value: unknown): TerritorialLicense
     if (!service || service.length > 120) continue;
     const variant = typeof item["variant"] === "string" && item["variant"].trim().length <= 160 ? item["variant"].trim() || null : null;
     const territory = scope(item["territory"]);
+    const exactCountry = countryCode(item["countryCode"]);
     const evidenceUrl = sourceUrl(item["sourceUrl"]);
     const date = checkedDate(item["checkedAt"]);
     const requestedClaim = typeof item["claim"] === "string" && validClaims.has(item["claim"])
       ? (item["claim"] as TerritorialLicenseEvidence["claim"]) : "unknown";
-    const claim = territory && evidenceUrl && date ? requestedClaim : "unknown";
-    const record: TerritorialLicenseEvidence = { service, variant, territory, exclusions: exclusions(item["exclusions"]), claim, sourceUrl: evidenceUrl, checkedAt: date };
+    const claim = (territory || exactCountry) && evidenceUrl && date ? requestedClaim : "unknown";
+    const record: TerritorialLicenseEvidence = { service, variant, ...(exactCountry ? { countryCode: exactCountry } : {}), territory, exclusions: exclusions(item["exclusions"]), claim, sourceUrl: evidenceUrl, checkedAt: date };
     const key = JSON.stringify(record);
     if (!seen.has(key)) { normalized.push(record); seen.add(key); }
   }
@@ -79,7 +86,47 @@ function isNamedStreamingService(service: string): boolean {
   return LATAM_LICENSE_SERVICES.some((name) => normalized === name.replace(/[^a-z0-9+]/g, ""));
 }
 
-function includesChile(scopeValue: TerritoryScope | null, excluded: TerritorialLicenseExclusion[]): boolean {
+const canonicalLatamService = (service: string): string | null => {
+  const key = service.toLowerCase().replace(/[^a-z0-9+]/g, "");
+  const names: Record<string, string> = {
+    crunchyroll: "Crunchyroll", netflix: "Netflix", disney: "Disney+", disneyplus: "Disney+",
+    primevideo: "Amazon Prime Video", amazonprimevideo: "Amazon Prime Video",
+    hbomax: "HBO Max", max: "HBO Max",
+  };
+  return names[key] ?? null;
+};
+const LATAM_SERVICE_ORDER = ["Crunchyroll", "Netflix", "Amazon Prime Video", "HBO Max", "Disney+"];
+
+export function localStreamingServices(
+  evidence: TerritorialLicenseEvidence[] | null | undefined,
+  displayedPlatform?: string | null,
+): string[] {
+  const candidates = [...(evidence ?? []).filter(item => item.claim === "licensed" && includesChile(item.territory, item.exclusions ?? [], item.countryCode)).map(item => item.service), displayedPlatform ?? ""];
+  if (displayedPlatform?.trim().toLowerCase() === "multi") candidates.push("Crunchyroll", "Netflix", "Disney+");
+  const unique = [...new Set(candidates.map(canonicalLatamService).filter((name): name is string => !!name))];
+  return unique.sort((a, b) => LATAM_SERVICE_ORDER.indexOf(a) - LATAM_SERVICE_ORDER.indexOf(b));
+}
+
+export type OtherTerritoryService = { service: string; countryCode: string };
+export function licensedOtherTerritoryServices(
+  evidence: TerritorialLicenseEvidence[] | null | undefined,
+  displayedPlatform?: string | null,
+): OtherTerritoryService[] {
+  if (localStreamingServices(evidence, displayedPlatform).length) return [];
+  const unique = new Map<string, OtherTerritoryService>();
+  for (const item of evidence ?? []) {
+    const code = item.countryCode?.toUpperCase();
+    const service = item.service.trim();
+    if (item.claim !== "licensed" || !code || code === "CL" || !/^[A-Z]{2}$/.test(code) || !service) continue;
+    const key = canonicalLatamService(service) ?? service;
+    if (!unique.has(key)) unique.set(key, { service: key, countryCode: code });
+    if (unique.size >= 2) break;
+  }
+  return [...unique.values()];
+}
+
+function includesChile(scopeValue: TerritoryScope | null, excluded: TerritorialLicenseExclusion[], exactCountry?: string | null): boolean {
+  if (exactCountry) return exactCountry === "CL" && !excluded.some(item => item.kind === "country" && item.value === "CL");
   if (!scopeValue) return false;
   const chileIsCovered = ["CHILE", "LATAM", "SOUTH_AMERICA", "AMERICAS", "GLOBAL"].includes(scopeValue);
   if (!chileIsCovered) return false;
@@ -100,7 +147,7 @@ export function hasNamedLatamStreamingLicense(
   const evidenceConfirmsLicense = (evidence ?? []).some((item) =>
     item.claim === "licensed"
     && isNamedStreamingService(item.service)
-    && includesChile(item.territory, item.exclusions ?? []),
+    && includesChile(item.territory, item.exclusions ?? [], item.countryCode),
   );
   if (evidenceConfirmsLicense) return true;
 
