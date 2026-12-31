@@ -87,9 +87,10 @@ export default function WorkScreen(){
   const songs=savedTracks(musicInfo);
   const liveWork=work?.anilistId?ctx.live[work.anilistId]:undefined;
   const existing=state&&work?findCatalogWork(state,work):undefined;
+  const existingLocalSites=existing && "territorialLicenseEvidence" in existing?localStreamingServices(existing.territorialLicenseEvidence,existing.platform):[];
   const rawStreamingSites=work?[...new Set([...(work.streamingSites??[]),...(liveWork?.links??[]).map(link=>link.site)])]:[];
-  const workForAdd=work?{...work,streamingSites:existing?localStreamingServices(existing.territorialLicenseEvidence,existing.platform):(isHidiveOnlyForLatam(rawStreamingSites)?["HIDIVE"]:[])}:undefined;
-  const streamingSites=existing?localStreamingServices(existing.territorialLicenseEvidence,existing.platform):[];
+  const workForAdd=work?{...work,streamingSites:existingLocalSites.length?existingLocalSites:(isHidiveOnlyForLatam(rawStreamingSites)?["HIDIVE"]:[])}:undefined;
+  const streamingSites=existingLocalSites;
   const smallStreamingSites=streamingSites.filter(site=>!!serviceBrand(site,"").logo);
   if(!work||!series)return <View className="flex-1 justify-center gap-stack bg-background p-margin">
     <Text className="font-bold">{params.title??"Ficha de anime"}</Text>

@@ -207,6 +207,19 @@ export async function fetchAniWork(ids:WorkIds):Promise<Work>{
 export function cachedAiringWork(ids:WorkIds,force=false):Promise<Work>{
   return onDemand("catalog-airing:"+workKey(ids),()=>15*60000,()=>fetchAniWork(ids),force);
 }
+export async function fetchMalWork(id:number):Promise<Work>{
+  const official=await officialAnime(id);
+  if(official)return malWork(malShape(official));
+  const r=await publicJson<{data:MalAnime}>(TENRAI+"/anime/"+id);
+  if(r.data?.mal_id!==id)throw new Error("MAL no coincide");
+  return malWork(r.data);
+}
+async function loadCatalogWork(ids:WorkIds):Promise<Work>{
+  try{return await fetchAniWork(ids);}catch(e){
+    if(!ids.malId)throw e;
+    return {...await fetchMalWork(ids.malId),anilistId:ids.anilistId};
+  }
+}
 export function catalogWork(ids:WorkIds,force=false):Promise<Work>{return onDemand("catalog-work-v4-territorial:"+workKey(ids),w=>w.status==="FINISHED"?7*day:6*3600000,()=>loadCatalogWork(ids),force);}
 const relationName:Record<string,string>={PREQUEL:"Precuela",SEQUEL:"Secuela",SIDE_STORY:"Historia paralela",PARENT_STORY:"Historia principal",SUMMARY:"Recopilación",ALTERNATIVE:"Versión alternativa",ALTERNATIVE_VERSION:"Versión alternativa",ALTERNATIVE_SETTING:"Universo alternativo",SPIN_OFF:"Derivada",OTHER:"Otra relación",CHARACTER:"Personaje compartido",ADAPTATION:"Adaptación",COMPILATION:"Recopilación",CONTAINS:"Contiene"};
 export const relationLabel=(s:string)=>relationName[s.toUpperCase().replace(/[\s-]+/g,"_")]??s;

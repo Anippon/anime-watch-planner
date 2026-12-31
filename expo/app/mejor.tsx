@@ -205,7 +205,7 @@ export default function BestScreen() {
               <Text className="font-bold">{w.romaji??w.title} ›</Text>
               <Text className="text-primary font-bold">{w.score!=null?"Nota MAL: "+w.score+"/10":"Sin nota MAL"}{w.votes?" · "+w.votes.toLocaleString("es-CL")+" votos":""}</Text>
               <Text className="text-[12px] text-muted-foreground">{savedStatus}</Text>
-              <StreamingMarks sites={existing ? localStreamingServices(existing.territorialLicenseEvidence,existing.platform) : []}/>
+              <StreamingMarks sites={existing && "territorialLicenseEvidence" in existing ? localStreamingServices(existing.territorialLicenseEvidence,existing.platform) : []}/>
               <StudioBadge malId={w.malId??live?.malId??existing?.malId} name={w.studios?.[0]??live?.studio??existing?.studio}/>
               <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4)??w.year,seasonLabels[seasonOf(w)]??seasonOf(w)].filter(Boolean).join(" · ")}</Text>
             </View>
