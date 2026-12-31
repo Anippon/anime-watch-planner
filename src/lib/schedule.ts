@@ -383,6 +383,10 @@ export function streamLinks(s: Series, live: LiveInfo | undefined, _extraSites: 
   const entries = [...local.map(site => ({ site })), ...other.map(item => ({ site: item.service, territoryCode: item.countryCode }))];
   const q = encodeURIComponent(s.title.replace(/\s*(Season \d+|Part \d+|S\d+)\b.*$/i, "").trim() || s.title);
   const out: StreamLink[] = [];
+  if (!entries.length && s.streamUrl) {
+    const manualUrl = safeHttpsStreamUrl(s.streamUrl);
+    if (manualUrl) return [{ site: s.platform, url: manualUrl.href, direct: false, manual: true }];
+  }
   entries.forEach(({ site, territoryCode }, i) => {
     const savedUrl = i === 0 && s.streamUrl ? safeHttpsStreamUrl(s.streamUrl) : null;
     const direct = savedUrl && isOfficialStreamPage(site, savedUrl.href) ? savedUrl.href : null;

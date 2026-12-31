@@ -3,18 +3,18 @@ import { readFileSync } from "node:fs";
 import { blankSeries } from "../lib/season";
 import { streamLinks } from "../lib/schedule";
 
-test("Dragon Ball Super: Beerus includes all four official providers in the regional license evidence", () => {
+test("Dragon Ball Super: Beerus shows only its four Chile services in preference order", () => {
   const series = blankSeries("Dragon Ball Super: Beerus", "simulcast");
   series.id = "dragon-ball-super-beerus";
   series.platform = "Crunchyroll";
   series.territorialLicenseEvidence = [
-    { service: "Crunchyroll", variant: null, territory: "GLOBAL", exclusions: [], claim: "licensed", sourceUrl: "https://dragonball-super.com/en/index.html", checkedAt: "2026-12-29" },
-    { service: "Netflix", variant: null, territory: "GLOBAL", exclusions: [], claim: "licensed", sourceUrl: "https://dragonball-super.com/en/index.html", checkedAt: "2026-12-29" },
-    { service: "Disney+", variant: "LATAM", territory: "LATAM", exclusions: [], claim: "licensed", sourceUrl: "https://dragonball-super.com/en/index.html", checkedAt: "2026-12-29" },
-    { service: "HBO Max", variant: "LATAM", territory: "LATAM", exclusions: [], claim: "licensed", sourceUrl: "https://dragonball-super.com/en/index.html", checkedAt: "2026-12-29" },
+    { service: "Crunchyroll", variant: "CL", countryCode: "CL", territory: null, exclusions: [], claim: "licensed", sourceUrl: "https://www.crunchyroll.com/series/G8DHV7W21/dragon-ball-super", checkedAt: "2026-12-31" },
+    { service: "Netflix", variant: "CL", countryCode: "CL", territory: null, exclusions: [], claim: "licensed", sourceUrl: "https://www.netflix.com/title/80156769", checkedAt: "2026-12-31" },
+    { service: "Amazon Prime Video", variant: "CL", countryCode: "CL", territory: null, exclusions: [], claim: "licensed", sourceUrl: "https://www.primevideo.com/", checkedAt: "2026-12-31" },
+    { service: "HBO Max", variant: "CL", countryCode: "CL", territory: null, exclusions: [], claim: "licensed", sourceUrl: "https://www.max.com/", checkedAt: "2026-12-31" },
   ];
   const providers = streamLinks(series, undefined).map(link => link.site);
-  expect(providers).toEqual(expect.arrayContaining(["Crunchyroll", "Netflix", "Disney+", "HBO Max"]));
+  expect(providers).toEqual(["Crunchyroll", "Netflix", "Amazon Prime Video", "HBO Max"]);
 });
 
 test("the Android service button keeps the known logo-only and alternative mark rules", () => {

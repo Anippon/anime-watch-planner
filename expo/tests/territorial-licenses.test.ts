@@ -66,10 +66,10 @@ test("importar un respaldo sin referencia source-backed reduce el claim a descon
 });
 
 
-test("la disponibilidad LATAM de Beerus excluye HBO Max en Chile", () => {
+test("Beerus conserva solo sus cuatro servicios confirmados en Chile", () => {
   const beerus = applyKnownTerritorialLicenses({
     ...series("Dragon Ball Super: Beerus", []),
     id: "dragon-ball-super-beerus",
   });
-  expect(licensedLatamServices(beerus.territorialLicenseEvidence)).toEqual(["Crunchyroll", "Netflix", "Disney+"]);
+  expect(licensedLatamServices(beerus.territorialLicenseEvidence)).toEqual(["Crunchyroll", "Netflix", "Amazon Prime Video", "HBO Max"]);
 });
