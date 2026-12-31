@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2026.12.31.1",
+    "date": "31/12/2026",
+    "changes": [
+      "Las fichas de episodios muestran títulos en filas compactas con etiquetas de idioma, evitan duplicados y conservan el japonés nativo en pequeño con copia.",
+      "Las canciones agrupan nombre y artista romanizados; los botones TV y Full abren solo enlaces directos disponibles, sin búsquedas genéricas."
+    ]
+  },
+  {
     "version": "OTA 2026.12.30.22",
     "date": "30/12/2026",
     "changes": [

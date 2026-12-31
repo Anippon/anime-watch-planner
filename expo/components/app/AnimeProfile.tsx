@@ -102,6 +102,28 @@ function Crew({ rows }: { rows: Credit[] }) {
   ))}</Stack>;
 }
 
+function EpisodeNames({episode}:{episode?:Episode}) {
+  if(!episode)return null;
+  const clean=(value?:string|null)=>value?.trim()||"";
+  const title=clean(episode.title),romanji=clean(episode.title_romanji),spanish=clean(episode.title_spanish),native=clean(episode.title_japanese);
+  const key=(value:string)=>value.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
+  const same=(a:string,b:string)=>!!a&&!!b&&key(a)===key(b);
+  const rows:{lang:string;value:string}[]=[];
+  const hasJapanese=(value:string)=>/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value);
+  if(title&&!same(title,romanji))rows.push({lang:hasJapanese(title)?"jpn":"eng",value:title});
+  if(romanji&&!rows.some(row=>same(row.value,romanji)))rows.push({lang:"jpn",value:romanji});
+  else if(!title&&romanji)rows.push({lang:"jpn",value:romanji});
+  if(spanish&&!rows.some(row=>same(row.value,spanish)))rows.push({lang:"esp",value:spanish});
+  return <Stack>
+    {rows.map(row=><Pressable key={row.lang} accessibilityRole="button" accessibilityLabel={`Copiar título [${row.lang}]: ${row.value}`} onPress={()=>void copyText(row.value)} className="min-h-[34px] flex-row items-center gap-stack">
+      <Text className="flex-1 text-[14px] leading-5"><Text className="text-muted-foreground">[{row.lang}] </Text>{row.value}</Text><Text className="text-[12px] font-semibold text-primary">Copiar</Text>
+    </Pressable>)}
+    {native&&!rows.some(row=>same(row.value,native))?<Pressable accessibilityRole="button" accessibilityLabel={"Copiar título japonés: "+native} onPress={()=>void copyText(native)} className="min-h-[30px] flex-row items-center gap-stack">
+      <Text className="flex-1 text-[12px] leading-4 text-muted-foreground">[日本語] {native}</Text><Text className="text-[12px] font-semibold text-primary">Copiar</Text>
+    </Pressable>:null}
+  </Stack>;
+}
+
 function Aired({ id, staff, more, done, workId, ratings, onRate }: { done:boolean; id:number; staff:Credit[]; more?:()=>void; workId?:string; ratings?:UserState["ratings"]; onRate?:(episode:number,score:number)=>void }) {
   const [page, setPage] = useState(1);
   const [grid, setGrid] = useState<"mal"|"mine">("mal");
@@ -132,8 +154,7 @@ function Aired({ id, staff, more, done, workId, ratings, onRate }: { done:boolea
     {error ? <Card><Copy>{error}</Copy><Pill label="Reintentar" tap={()=>retry(n=>n+1)} /></Card> : null}
     {ep ? <>
       <Title>Episodio {ep}</Title>
-      <NameVariant label="Título de episodio · fuente MAL/Jikan" value={detail?.title??list?.items.find(x=>x.mal_id===ep)?.title}/>
-      <NameVariant label="Título original · fuente MAL/Jikan" value={detail?.title_japanese??list?.items.find(x=>x.mal_id===ep)?.title_japanese}/>
+      <EpisodeNames episode={detail??list?.items.find(x=>x.mal_id===ep)}/> 
       {workId && onRate ? <View className="gap-inline">
         <Label>Mi nota</Label>
         <View className="flex-row items-center gap-stack">
@@ -187,9 +208,8 @@ function Aired({ id, staff, more, done, workId, ratings, onRate }: { done:boolea
       </Card> : null}
       {list.items.map(e=><Card key={e.mal_id} style={{ borderLeftWidth: ratings?.[workId ? episodeRatingKey(workId, e.mal_id) : ""]?.score ? 4 : 0, borderLeftColor: scoreColor(ratings?.[workId ? episodeRatingKey(workId, e.mal_id) : ""]?.score) }}>
         <Label>{[e.aired?.slice(0,10) || "Fecha sin confirmar", e.score && "MAL " + e.score, e.filler && "Relleno", e.recap && "Resumen"].filter(Boolean).join(" · ")}</Label>
-        <Title>{e.mal_id} · {e.title || e.title_japanese || "Sin título"}</Title>
-        <NameVariant label="Título de episodio · fuente MAL/Jikan" value={e.title}/>
-        <NameVariant label="Título original · fuente MAL/Jikan" value={e.title_japanese}/>
+        <Title>Episodio {e.mal_id}</Title>
+        <EpisodeNames episode={e}/>
         {workId && onRate ? <View className="flex-row items-center gap-stack">
           <Text className="text-[13px]">Mi nota</Text>
           <RatingInput value={ratings?.[episodeRatingKey(workId, e.mal_id)]?.score ?? 0} max={10} half accessibilityLabel={"Nota del episodio " + e.mal_id} onChange={(score) => onRate(e.mal_id, score)} size={18} gap={2} />

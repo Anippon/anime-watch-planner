@@ -1,3 +1,9 @@
+## Ajuste de títulos y enlaces de canciones — 2026-12-31
+- [Episodios] Se compactaron títulos por idioma y se usa el rōmaji de Tenrai cuando MAL/Jikan lo entrega; el título japonés nativo queda como referencia pequeña y copiable. No se muestra dos veces un título equivalente.
+- [Español] La vista admite un título [esp] solo si una fuente lo entrega como dato identificado; no se presenta una traducción automática como título oficial de Crunchyroll.
+- [Canciones] Título y artista romanizados se presentan juntos. El título japonés y el nombre original del artista quedan en una referencia compacta copiable. TV/Full abren la URL directa que aporta la fuente y se ocultan cuando no existe.
+- [Publicación] OTA 2026.12.31.1 preparada en main; pendiente de la publicación y verificación de GitHub Actions.
+
 ## Fase 4 — auditoría y ajuste de distintivos — 2026-12-30
 - [Código] Se verificó que la ficha ya separa enlaces de versión TV y Full, distingue «Abrir» de «Buscar» y permite editar el enlace alternativo por obra mostrando el host en una tarjeta.
 - [Marca] El Jolly Roger ya usa un asset dedicado. Se reemplazó el wordmark Prime Video dibujado a mano por el icono local oficial proveniente del listado de App Store.

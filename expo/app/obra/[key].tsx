@@ -22,7 +22,7 @@ import { AnimeProfile } from "@/components/app/AnimeProfile";
 import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
 import { savedTracks } from "@/lib/sources";
-import { youtubeSearch } from "@/lib/schedule";
+import { copyText } from "@/lib/clipboard";
 import { isHidiveOnlyForLatam } from "@/lib/territorial-licenses";
 
 export default function WorkScreen(){
@@ -160,13 +160,21 @@ export default function WorkScreen(){
       <Button variant="tinted" onPress={()=>void music()}>{musicBusy?"Consultando…":musicInfo?"Actualizar canciones":"Consultar canciones"}</Button>
       {musicError||musicInfo?.failed?.length?<Text>Una fuente no respondió. Se muestran los datos disponibles; puedes reintentar.</Text>:null}
       {!musicBusy&&musicInfo&&!songs.length?<Text>Sin canciones registradas en las fuentes consultadas.</Text>:null}
-      {songs.map((t,i)=><View key={i} className="rounded-control bg-card p-item gap-inline">
-        <Text className="font-bold">{t.kind} · {t.title}</Text><Text>{t.artist}</Text>
-        <View className="flex-row gap-stack">
-          <Pressable onPress={()=>void Linking.openURL(t.tvUrl??youtubeSearch(work.title+" "+t.title+" "+t.artist+" TV size official")).catch(()=>{})}><Text className="text-primary">{t.tvUrl?"TV":"Buscar TV"}</Text></Pressable>
-          <Pressable onPress={()=>void Linking.openURL(t.fullUrl??youtubeSearch(t.title+" "+t.artist+" full official")).catch(()=>{})}><Text className="text-primary">{t.fullUrl?"Full":"Buscar Full"}</Text></Pressable>
-        </View>
-      </View>)}
+      {songs.map((t,i)=>{
+        const original=t.original?.trim(),artistOriginal=t.artistOriginal?.trim();
+        const distinct=(a?:string|null,b?:string|null)=>!!a&&!!b&&a.normalize("NFKC").toLocaleLowerCase()!==b.normalize("NFKC").toLocaleLowerCase();
+        const direct=(label:"TV"|"Full",url?:string|null)=>url&&/^https:\/\//i.test(url)?<Pressable key={label} accessibilityRole="link" accessibilityLabel={"Abrir "+label+": "+t.title} onPress={()=>void Linking.openURL(url).catch(()=>toast.show({message:"No se pudo abrir el enlace directo."}))} className="rounded-full bg-secondary px-3 py-2"><Text className="text-[12px] font-bold text-primary">{label}</Text></Pressable>:null;
+        return <View key={i} className="rounded-control bg-card p-item gap-inline">
+          <View className="flex-row flex-wrap items-center gap-inline">
+            <Text className="font-bold">{t.kind} · {t.title}{t.artist?" — "+t.artist:""}</Text>
+            {direct("TV",t.tvUrl)}{direct("Full",t.fullUrl)}
+          </View>
+          {(distinct(original,t.title)||distinct(artistOriginal,t.artist))?<Pressable accessibilityRole="button" accessibilityLabel={"Copiar referencia japonesa de "+t.title} onPress={()=>void copyText([original&&distinct(original,t.title)?original:null,artistOriginal&&distinct(artistOriginal,t.artist)?artistOriginal:null].filter(Boolean).join(" — "))} className="min-h-[30px] flex-row items-center gap-stack">
+            <Text className="flex-1 text-[12px] leading-4 text-muted-foreground">[jpn] {[original&&distinct(original,t.title)?original:null,artistOriginal&&distinct(artistOriginal,t.artist)?artistOriginal:null].filter(Boolean).join(" — ")}</Text>
+            <Text className="text-[12px] font-semibold text-primary">Copiar</Text>
+          </Pressable>:null}
+        </View>;
+      })}
     </View>
   </ScrollView>;
 }

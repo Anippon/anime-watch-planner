@@ -196,11 +196,11 @@ export function details(s: Series, m?: Media) {
   ].filter(row=>row[1]) as [string,string,string?][];
 }
 
-export type Episode = { mal_id:number; title:string; title_japanese?:string; aired:string; score?:number; filler?:boolean; recap?:boolean; synopsis?:string; duration?:number };
+export type Episode = { mal_id:number; title:string; title_romanji?:string; title_japanese?:string; title_spanish?:string; aired:string; score?:number; filler?:boolean; recap?:boolean; synopsis?:string; duration?:number };
 const base = "https://api.tenrai.org/v1/anime/";
 type Page = { items:Episode[]; page:number; last:number };
 export function episodes(id:number, page=1, done=false, onOld?:(v:Page)=>void) {
-  return cached<Page>("aired2:"+id+":"+page,
+  return cached<Page>("aired3:"+id+":"+page,
     (p,age)=> (done && p.items.length>0 && p.items.every(e=>!!e.title) && age<7*DAY) || age<6*3600000,
     async()=>{
       const res = await request<{data:Episode[]; pagination:{last_visible_page:number}}>(base+id+"/episodes?page="+page);

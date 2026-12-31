@@ -237,7 +237,7 @@ async function taizenTracks(mal: number | null, ani: number | null): Promise<The
       ...splitOriginal({ title: theme.title.trim(), artist: artists }),
       season: null,
       tvUrl: group.includes("tv") ? link : null,
-      fullUrl: group.includes("full") ? link : null,
+      fullUrl: group.includes("full") || !group ? link : null,
       sourceUrl: link,
       sources: { Taizen: at },
     }];
