@@ -5,7 +5,7 @@ import { names } from "./names";
 import { aniQuery, TENRAI, publicJson, positiveId } from "./public-api";
 import { crossIds, formatMal, statusMal, type MalAnime } from "./catalog";
 import { malShape, officialAnime } from "./mal-source";
-import { available, mergeMedia } from "./profile-merge";
+import { resolveProfileSources } from "./profile-merge";
 
 type Person = { id: number; name: { full: string; native?: string; alternative?: string[] }; image?: { medium?: string; large?: string }; siteUrl?: string; description?: string };
 type Staff = { role: string; node: Person };
