@@ -1,5 +1,11 @@
-import { expect, test } from "bun:test";
-import { mergeMedia, type Media } from "../lib/profile";
+import { expect, mock, test } from "bun:test";
+const emptyApi={aniQuery:async()=>({}),publicJson:async()=>({}),TENRAI:"https://api.tenrai.org/v1",positiveId:(n:unknown):n is number=>typeof n==="number"&&Number.isSafeInteger(n)&&n>0};
+mock.module("../lib/public-api",()=>emptyApi);
+mock.module("../lib/catalog",()=>({crossIds:async()=>({}),formatMal:(s?:string|null)=>s?.toUpperCase()??null,statusMal:()=>""}));
+mock.module("../lib/mal-source",()=>({officialAnime:async()=>null,malShape:(item:unknown)=>item}));
+mock.module("../lib/profile-cache",()=>({readDisk:async()=>undefined,writeDisk:()=>undefined}));
+const { mergeMedia, type Media } = await import("../lib/profile");
+
 
 const media=(over:Partial<Media>):Media=>({
   id:52991,provider:"AniList",title:{native:"葬送のフリーレン",romaji:"Sousou no Frieren",english:"Frieren: Beyond Journey's End"},...over,
@@ -39,3 +45,4 @@ test("rellena episodios realmente ausentes y no pisa metadatos completos",()=>{
   expect(result.genres).toEqual(["Drama"]);
   expect(result.externalLinks).toEqual([{site:"Official Site",url:"https://example.com"}]);
 });
+
