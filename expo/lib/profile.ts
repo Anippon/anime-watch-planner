@@ -196,21 +196,57 @@ export function details(s: Series, m?: Media) {
   ].filter(row=>row[1]) as [string,string,string?][];
 }
 
-export type Episode = { mal_id:number; title:string; title_romanji?:string; title_japanese?:string; title_spanish?:string; aired:string; score?:number; filler?:boolean; recap?:boolean; synopsis?:string; duration?:number; images?:{jpg?:{image_url?:string|null}} };
+export type Episode = { mal_id:number; title:string; title_english?:string; title_romanji?:string; title_japanese?:string; title_native?:string; title_spanish?:string; aired:string; score?:number; filler?:boolean; recap?:boolean; synopsis?:string; duration?:number; images?:{jpg?:{image_url?:string|null}}; taizenChecked?:boolean };
 const base = "https://api.tenrai.org/v1/anime/";
 type Page = { items:Episode[]; page:number; last:number };
+type TaizenEpisode = { number:number; title?:{english?:string|null;romaji?:string|null;native?:string|null}|null; overview?:string|null; image?:string|null };
+async function taizenEpisodePage(mal:number,page:number):Promise<TaizenEpisode[]> {
+  return cached<TaizenEpisode[]>("taizen-episode-page:"+mal+":"+page,(_,age)=>age<6*3600000,async()=>{
+    const query=`query($mal:Int!,$page:Int!){Media(idMal:$mal,type:ANIME){idMal episodeList(page:$page,perPage:100){number title{english romaji native} overview image}}}`;
+    const result=await request<{data?:{Media?:{idMal?:number;episodeList?:TaizenEpisode[]}|null};errors?:{message:string}[]}>("https://taizen.moe/api/graphql",{
+      method:"POST",headers:{"Content-Type":"application/json",Accept:"application/json"},
+      body:JSON.stringify({query,variables:{mal,page}}),
+    },12000);
+    const media=result.data?.Media;
+    if(media?.idMal!==mal)throw new Error("Taizen: identificador de anime no coincide");
+    return media.episodeList??[];
+  });
+}
+function mergeTaizenEpisode(item:Episode,extra?:TaizenEpisode,checked=false):Episode {
+  if(!extra)return {...item,taizenChecked:checked};
+  const image=extra.image?.startsWith("https://")?extra.image:null;
+  return {...item,title_english:extra.title?.english?.trim()||undefined,title_native:extra.title?.native?.trim()||undefined,
+    synopsis:item.synopsis?.trim()||extra.overview?.trim()||undefined,taizenChecked:checked,
+    images:item.images?.jpg?.image_url?item.images:image?{jpg:{image_url:image}}:item.images};
+}
+async function enrichFromTaizen(mal:number,items:Episode[]):Promise<Episode[]> {
+  const pages=[...new Set(items.map(item=>Math.floor((item.mal_id-1)/100)+1))];
+  if(!pages.length)return items;
+  const results=await Promise.allSettled(pages.map(page=>taizenEpisodePage(mal,page)));
+  const byNumber=new Map<number,TaizenEpisode>();
+  for(const result of results)if(result.status==="fulfilled")for(const item of result.value)byNumber.set(item.number,item);
+  const checked=results.some(result=>result.status==="fulfilled");
+  return items.map(item=>mergeTaizenEpisode(item,byNumber.get(item.mal_id),checked));
+}
 export function episodes(id:number, page=1, done=false, onOld?:(v:Page)=>void) {
   return cached<Page>("aired4:"+id+":"+page,
-    (p,age)=> (done && p.items.length>0 && p.items.every(e=>!!e.title) && age<7*DAY) || age<6*3600000,
+    (p,age)=>p.items.every(e=>e.taizenChecked) && ((done && p.items.length>0 && p.items.every(e=>!!e.title) && age<7*DAY) || age<6*3600000),
     async()=>{
       const res = await request<{data:Episode[]; pagination:{last_visible_page:number}}>(base+id+"/episodes?page="+page);
-      return { items:res.data.filter(e=>e.aired ? Date.parse(e.aired)<=Date.now() : done).reverse(),page,last:res.pagination.last_visible_page||1 };
+      const items=res.data.filter(e=>e.aired ? Date.parse(e.aired)<=Date.now() : done).reverse();
+      return { items:await enrichFromTaizen(id,items),page,last:res.pagination.last_visible_page||1 };
     },onOld);
 }
 export function episodeDetail(id:number,ep:number) {
-  return cached<Episode>("ep2:"+id+":"+ep,(e,age)=>age<(e.synopsis?7*DAY:DAY),async()=>{
-    const r = await request<{data:Episode}>(base+id+"/episodes/"+ep);
-    return r.data;
+  return cached<Episode>("ep2:"+id+":"+ep,(e,age)=>!!e.taizenChecked&&age<(e.synopsis?7*DAY:DAY),async()=>{
+    const [response,taizen]=await Promise.allSettled([
+      request<{data:Episode}>(base+id+"/episodes/"+ep),
+      taizenEpisodePage(id,Math.floor((ep-1)/100)+1),
+    ]);
+    if(response.status==="rejected")throw response.reason;
+    const raw=response.value.data;
+    const extra=taizen.status==="fulfilled"?taizen.value.find(item=>item.number===ep):undefined;
+    return mergeTaizenEpisode(raw,extra,taizen.status==="fulfilled");
   });
 }
 

@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2026.12.31.3",
+    "date": "31/12/2026",
+    "changes": [
+      "Las fichas de episodio combinan MAL/Tenrai con Data from Taizen usando el número e identificador exactos cuando Taizen tiene cobertura.",
+      "Se muestran los títulos ingleses disponibles y el título japonés en escritura original; Taizen aporta sinopsis e imágenes alternativas sin sustituir datos de MAL cuando no tiene cobertura."
+    ]
+  },
+  {
     "version": "OTA 2026.12.31.2",
     "date": "31/12/2026",
     "changes": [

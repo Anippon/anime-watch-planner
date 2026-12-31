@@ -105,18 +105,19 @@ function Crew({ rows }: { rows: Credit[] }) {
 function EpisodeNames({episode}:{episode?:Episode}) {
   if(!episode)return null;
   const clean=(value?:string|null)=>value?.trim()||"";
-  const title=clean(episode.title),romanji=clean(episode.title_romanji),spanish=clean(episode.title_spanish),native=clean(episode.title_japanese);
   const key=(value:string)=>value.normalize("NFKC").toLocaleLowerCase().replace(/[^\p{L}\p{N}]/gu,"");
-  const same=(a:string,b:string)=>!!a&&!!b&&key(a)===key(b);
-  const hasJapanese=(value:string)=>/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(value);
+  const sameText=(a:string,b:string)=>!!a&&!!b&&key(a)===key(b);
+  const sourceTitle=clean(episode.title),romanji=clean(episode.title_romanji);
+  const title=clean(episode.title_english)||(sourceTitle&&!sameText(sourceTitle,romanji)?sourceTitle:"");
+  const spanish=clean(episode.title_spanish),native=clean(episode.title_native)||clean(episode.title_japanese);
   const rows:{lang:string;value:string}[]=[];
-  if(title)rows.push({lang:hasJapanese(title)||same(title,romanji)?"jpn":"eng",value:title});
-  if(spanish&&!rows.some(row=>same(row.value,spanish)))rows.push({lang:"esp",value:spanish});
+  if(title)rows.push({lang:"eng",value:title});
+  if(spanish&&!rows.some(row=>sameText(row.value,spanish)))rows.push({lang:"esp",value:spanish});
   return <Stack>
     {rows.map(row=><Pressable key={row.lang} accessibilityRole="button" accessibilityLabel={`Copiar título [${row.lang}]: ${row.value}`} onPress={()=>void copyText(row.value)} className="min-h-[34px] flex-row items-center gap-stack">
       <Text className="flex-1 text-[14px] leading-5"><Text className="text-muted-foreground">{`[${row.lang}] `}</Text>{row.value}</Text><Text className="text-[12px] font-semibold text-primary">Copiar</Text>
     </Pressable>)}
-    {native&&!rows.some(row=>same(row.value,native))?<Pressable accessibilityRole="button" accessibilityLabel={"Copiar título japonés: "+native} onPress={()=>void copyText(native)} className="min-h-[30px] flex-row items-center gap-stack">
+    {native&&!rows.some(row=>sameText(row.value,native))?<Pressable accessibilityRole="button" accessibilityLabel={"Copiar título japonés: "+native} onPress={()=>void copyText(native)} className="min-h-[30px] flex-row items-center gap-stack">
       <Text className="flex-1 text-[12px] leading-4 text-muted-foreground">[jpn] {native}</Text><Text className="text-[12px] font-semibold text-primary">Copiar</Text>
     </Pressable>:null}
   </Stack>;
@@ -152,6 +153,7 @@ function Aired({ id, staff, more, done, workId, ratings, onRate }: { done:boolea
   },[id,page,ep,attempt,done]);
   const credits = ep ? episodeStaff(staff,ep) : [];
   return <Stack>
+    <Label>Fuentes de episodios: MyAnimeList / Tenrai · Data from Taizen cuando hay coincidencia.</Label>
     {ep ? <Pill label="‹ Volver a episodios" tap={()=>select(undefined)} /> : null}
     {error ? <Card><Copy>{error}</Copy><Pill label="Reintentar" tap={()=>retry(n=>n+1)} /></Card> : null}
     {ep ? <>
