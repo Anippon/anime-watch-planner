@@ -4,17 +4,27 @@ import type { LiveCtx } from "./schedule";
 import type { Series, UserState } from "./types";
 import { isHidiveOnlyForLatam } from "./territorial-licenses";
 
-export function replacement(state: UserState, out: Series, ctx: LiveCtx, today: string, rating = false) {
-  if (out.status !== "plan" || out.kind !== "simulcast" || !out.days.length) return null;
+function nextSlot(out: Series, ctx: LiveCtx, today: string) {
   const start = effectivePremiere(out, liveOf(out, ctx));
   const from = start && start > today ? start : today;
-  const next = Math.min(...out.days.map(d => (d - weekday(from) + 7) % 7));
-  const slot = addDays(from, next);
+  return addDays(from, Math.min(...out.days.map(d => (d - weekday(from) + 7) % 7)));
+}
+
+function replacementChoice(s: Series, ctx: LiveCtx, slot: string, reason: string, manual: boolean) {
+  const premiere = effectivePremiere(s, liveOf(s, ctx));
+  return { series: s, reason, slot, premiere, waiting: !!premiere && premiere > slot, manual };
+}
+
+export function replacement(state: UserState, out: Series, ctx: LiveCtx, today: string, rating = false) {
+  if (out.status !== "plan" || out.kind !== "simulcast" || !out.days.length) return null;
+  const slot = nextSlot(out, ctx, today);
   const choices = state.series.flatMap(s => {
     if (s.status !== "banca" || s.id === out.id) return [];
-    const services = s.anilistId ? ctx.live[s.anilistId]?.links.map((link) => link.site) ?? [] : [];
+    const services = s.anilistId ? ctx.live[s.anilistId]?.links.map(link => link.site) ?? [] : [];
     if (isHidiveOnlyForLatam(services, s.platform, s.territorialLicenseEvidence)) return [];
     const live = liveOf(s, ctx);
+    const premiere = effectivePremiere(s, live);
+    if (!premiere || premiere > slot) return [];
     const mal = malOf(s, ctx);
     return [{ s, members: mal?.members ?? 0, score: mal?.score ?? 0, popularity: live?.popularity ?? s.hype }];
   });
@@ -24,7 +34,13 @@ export function replacement(state: UserState, out: Series, ctx: LiveCtx, today: 
   if (!best) return null;
   const reason = useScore ? best.score + "/10 MAL" : best.members ?
     best.members.toLocaleString("es-CL") + " seguidores MAL" : "popularidad de respaldo";
-  return { series: best.s, reason, slot };
+  return replacementChoice(best.s, ctx, slot, reason, false);
+}
+
+export function manualReplacement(state: UserState, out: Series, ctx: LiveCtx, today: string, id: string) {
+  if (out.status !== "plan" || out.kind !== "simulcast" || !out.days.length) return null;
+  const selected = state.series.find(s => s.id === id && s.status === "banca" && s.id !== out.id);
+  return selected ? replacementChoice(selected, ctx, nextSlot(out, ctx, today), "selección manual", true) : null;
 }
 
 export function changeSlot(out: Series, selected: ReturnType<typeof replacement>, patch: Partial<Series> | null) {

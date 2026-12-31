@@ -14,7 +14,7 @@ import { WorkTitle } from "@/components/app/WorkTitle";
 import { useWorkArtwork } from "@/components/app/useWorkArtwork";
 import { exactArtworkIds, exactSeasonArtwork, hasExactRootArtwork, hasMusic, seasonFor, seasonMedia, seasons } from "@/lib/artwork";
 import { AnimeProfile } from "@/components/app/AnimeProfile";
-import { replacement, changeSlot } from "@/lib/replacement";
+import { replacement, manualReplacement, changeSlot } from "@/lib/replacement";
 import { displayTracks } from "@/lib/credits";
 import { filterSeasonTracks } from "@/lib/season-music";
 import { useEffect, useMemo, useState } from "react";
@@ -90,6 +90,7 @@ export default function SeriesScreen() {
   const key = malId ?? -(ani ?? 0);
   const songs = ctx.mal[key];
   const [rating, setRating] = useState(false);
+  const [manualReplacementId, setManualReplacementId] = useState<string | null>(null);
   const [loadingKeys,setLoadingKeys]=useState<Record<number,boolean>>({});
   const [editingTrack,setEditingTrack]=useState<number|null>(null);
   const [songTvDraft,setSongTvDraft]=useState("");
@@ -184,8 +185,11 @@ export default function SeriesScreen() {
     setEditingTrack(null);
     toast.show({message:"Enlaces de canción guardados en este teléfono."});
   };
-  const pick = replacement(state, s, ctx, today, rating);
-  const preview = pick ? pick.series.title + " · " + pick.reason : "Sin candidatas disponibles para ese día";
+  const automaticPick = replacement(state, s, ctx, today, rating);
+  const manualPick = manualReplacementId ? manualReplacement(state, s, ctx, today, manualReplacementId) : null;
+  const pick = manualPick ?? automaticPick;
+  const bankOptions = state.series.filter(item => item.status === "banca" && item.id !== s.id);
+  const preview = pick ? pick.series.title + " · " + pick.reason : "Sin series estrenadas disponibles para ese cupo";
   const setStatus = (status: Status) => {
     const before = { status: s.status, days: s.days, block: s.block, premiere: s.premiere };
     const undo = { label: "Deshacer", onPress: () => patchSeries(s.id, before) };
@@ -368,7 +372,17 @@ export default function SeriesScreen() {
         {s.status === "plan" && s.kind === "simulcast" ? <View className="gap-stack rounded-control bg-card p-item">
           <Text className="font-bold">Si liberas este cupo</Text>
           <Text>{preview}</Text>
-          <Button variant="tinted" onPress={()=>setRating(v=>!v)}>{rating ? "Usar popularidad MAL" : "Preferir nota MAL"}</Button>
+          {pick?.waiting && pick.premiere ? <Text className="text-[13px] text-muted-foreground">Estrena el {shortDate(pick.premiere)}. El cupo esperará hasta esa fecha y no aparecerá antes en los episodios del día.</Text> : null}
+          <Button variant="tinted" onPress={()=>{setManualReplacementId(null);setRating(v=>!v);}}>{rating ? "Usar popularidad MAL" : "Preferir nota MAL"}</Button>
+          {bankOptions.length ? <View className="gap-inline">
+            <Text className="text-[13px] font-semibold">Elegir manualmente desde la banca</Text>
+            {bankOptions.map(item => {
+              const itemPick = manualReplacement(state, s, ctx, today, item.id);
+              return <Pressable key={item.id} accessibilityRole="button" accessibilityState={{ selected: manualReplacementId === item.id }} onPress={() => setManualReplacementId(manualReplacementId === item.id ? null : item.id)} className={manualReplacementId === item.id ? "rounded-control bg-primary px-3 py-2" : "rounded-control bg-secondary px-3 py-2"}>
+                <Text className={manualReplacementId === item.id ? "text-primary-foreground font-bold" : "font-semibold"}>{item.title}{itemPick?.waiting && itemPick.premiere ? " · Estrena el " + shortDate(itemPick.premiere) : ""}</Text>
+              </Pressable>;
+            })}
+          </View> : null}
         </View> : null}
         {s.status !== "plan" ? <Button onPress={() => setStatus("plan")}>Poner en el calendario</Button> : null}
         {s.status !== "banca" ? <Button variant="tinted" onPress={() => setStatus("banca")}>Mover a la banca</Button> : null}

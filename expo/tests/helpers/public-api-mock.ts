@@ -11,6 +11,7 @@ export function resetApi() {
 }
 export const publicApiMock = () => ({
   JIKAN: "https://api.jikan.moe/v4",
+  TENRAI: "https://api.tenrai.org/v1",
   FALLBACK_HOSTS: ["api.jikan.moe"],
   positiveId: (n: unknown) => typeof n === "number" && Number.isSafeInteger(n) && n > 0,
   loadProviderHealth: async () => undefined,
