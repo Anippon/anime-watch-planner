@@ -31,7 +31,7 @@ test("trata cero en episodios/duración como desconocido y rellena contenedores 
 
 test("rellena episodios realmente ausentes y no pisa metadatos completos",()=>{
   const primary=media({description:"Original",episodes:undefined,duration:0,genres:["Drama"],externalLinks:[{site:"Official Site",url:"https://example.com"}]});
-  const fallback=media({provider:"Kitsu",description:"  ",episodes:28,duration:undefined,genres:[],externalLinks:[]});
+  const fallback=media({provider:"Kitsu",description:"  ",episodes:28,duration:24,genres:[],externalLinks:[]});
   const result=mergeMedia(primary,[fallback]);
 
   expect(result.description).toBe("Original");
@@ -108,8 +108,9 @@ test("Seiyus y Equipo usan MAL si AniList devuelve listas vacías y conservan An
 });
 
 test("AniList zero en episodios y duración se reemplaza con valores conocidos del respaldo",async()=>{
+  const ani=completeInfo();ani.episodes=0;ani.duration=0;
   const result=await resolveProfileSources("info",{
-    ani:async()=>completeInfo(),
+    ani:async()=>ani,
     mal:async()=>media({provider:"MAL",episodes:24,duration:0}),
     kitsu:async()=>media({provider:"Kitsu",episodes:0,duration:23}),
   });
