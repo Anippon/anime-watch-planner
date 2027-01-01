@@ -10,7 +10,6 @@ const serviceLogos: Record<string, ImageSourcePropType> = {
   animethemes: require("../../assets/service-logos/animethemes.png"),
   applemusic: require("../../assets/service-logos/applemusic.png"),
   iqiyi: require("../../assets/service-logos/iqiyi.png"),
-  appletv: require("../../assets/service-logos/appletv.png"),
   crunchyroll: require("../../assets/service-logos/crunchyroll.png"),
   disneyplus: require("../../assets/service-logos/disneyplus.png"),
   hbomax: require("../../assets/service-logos/hbomax.png"),
@@ -57,7 +56,7 @@ export function ServiceLink({
   const appearance = logoAppearance(brand.logo);
   const tileSize = compact ? 26 : 30;
   const glyphSize = appearance?.original || appearance?.wide ? tileSize - 4 : tileSize - 10;
-  const logoOnly = ["crunchyroll", "netflix", "primevideo", "disneyplus", "hbomax", "youtube", "appletv", "hidive", "youtubemusic", "spotify", "applemusic"].includes(brand.logo ?? "");
+  const logoOnly = ["crunchyroll", "netflix", "primevideo", "disneyplus", "hbomax", "youtube", "hidive", "youtubemusic", "spotify", "applemusic"].includes(brand.logo ?? "");
   const showLabel = !iconOnly && (forceLabel || pirate || !logoOnly);
 
   return (
