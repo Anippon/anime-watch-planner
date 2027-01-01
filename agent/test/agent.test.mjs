@@ -191,7 +191,7 @@ test('exhausted provider is skipped even past first three models; only actual at
   let reserves=[],calls=0;
   const h=createHandler(async url=>String(url).includes('/models')?Response.json({data:[free]}):String(url).includes('anilist')?anilist():(calls++,good()));
   const e=env({FREE_CONFIRMED:'groq,gemini,cerebras',GEMINI_API_KEY:'fake',FREE_GEMINI_MODELS:'free-gemini',CEREBRAS_API_KEY:'fake',FREE_CEREBRAS_MODELS:'free-cerebras',QUOTA:{idFromName:x=>x,get:()=>({fetch:async(url,init)=>{
-    const {provider,policy}=JSON.parse(init.body);reserves.push(provider);assert.equal(policy.dailyLimit,130);
+    const {provider,policy}=JSON.parse(init.body);reserves.push(provider);assert.equal(policy.dailyLimit,610);
     return Response.json({allowed:provider==='cerebras',remaining:20,reason:'provider'});
   }})}});
   const req=request();req.headers.set('X-Agent-Quota-Protocol','2');
