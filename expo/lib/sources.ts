@@ -87,7 +87,7 @@ interface ItunesMovie {
 
 /** Películas live action (catálogo de iTunes). */
 export async function searchMovies(q: string): Promise<MovieHit[]> {
-  const res = await fetch(`https://itunes.apple.com/search?media=movie&limit=10&country=cl&lang=es_cl&term=${encodeURIComponent(q)}`);
+  const res = await fetch(`https://itunes.apple.com/search?media=movie&limit=10&country=cl&term=${encodeURIComponent(q)}`);
   if (!res.ok) throw new Error(`El catálogo de películas respondió ${res.status}`);
   const json = (await res.json()) as { results?: ItunesMovie[] };
   return (json.results ?? []).flatMap((m) =>
