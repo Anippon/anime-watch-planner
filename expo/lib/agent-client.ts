@@ -50,9 +50,17 @@ async function configRequest(access:Access){return validateAgentConfig(await req
 export async function readPair(owner:string|null):Promise<Access|undefined>{
   if(owner!==null){
     const access=account(owner);
-    const status=await request<{linked:boolean}>(access,"/v1/account");
-    if(typeof status.linked!=="boolean")throw new Error("Respuesta de vinculación inválida.");
-    return status.linked?access:undefined;
+    try{
+      const status=await request<{linked:boolean}>(access,"/v1/account");
+      if(typeof status.linked!=="boolean")throw new Error("Respuesta de vinculación inválida.");
+      if(status.linked)return access;
+    }catch(error){
+      const local=await guestPair();
+      if(local)return {kind:"guest",pair:local};
+      throw error;
+    }
+    const local=await guestPair();
+    return local?{kind:"guest",pair:local}:undefined;
   }
   const pair=await guestPair();return pair?{kind:"guest",pair}:undefined;
 }
@@ -62,6 +70,9 @@ export async function savePair(url:string,token:string,owner:string|null){
   if(owner!==null){
     const result=await request<{linked:boolean}>(access,"/v1/account/link",{code:pair.token});
     if(result.linked!==true)throw new Error("No se confirmó la vinculación de la cuenta.");
+    // Keep the already-authorized Worker code in Android's secure store too.
+    // Account identity outages must not disable inference on this phone.
+    await (await store()).setItemAsync(PAIR,JSON.stringify(pair));
   }else{
     const config=await configRequest(access);
     await (await store()).setItemAsync(PAIR,JSON.stringify(pair));
@@ -80,12 +91,12 @@ export async function disconnectAgent(owner:string|null){
   if(owner!==null){
     const result=await request<{linked:boolean}>(account(owner),"/v1/account/unlink",{});
     if(result.linked!==false)throw new Error("No se confirmó la desvinculación.");
+    await (await store()).deleteItemAsync(PAIR);
   }else await (await store()).deleteItemAsync(PAIR);
   await deleteCache(configKey(owner));
 }
 async function requireAccess(owner:string|null):Promise<Access>{
-  if(owner!==null)return account(owner);
-  const access=await readPair(null);if(!access)throw new Error("Vincula primero tu servicio en Cuenta → IA integrada.");
+  const access=await readPair(owner);if(!access)throw new Error("Vincula primero tu servicio en Cuenta → IA integrada.");
   return access;
 }
 export async function refreshAgentConfig(owner:string|null){const c=await configRequest(await requireAccess(owner));await putCacheVerified(configKey(owner),c);return c;}
