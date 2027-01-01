@@ -1,7 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import type { Series, Theme } from "../lib/types";
-import { seasonStartDate } from "../lib/schedule";
+import type { Series, Theme, UserState } from "../lib/types";
+import { dayPlan, FILM_LABEL, fridayType, manualPremiereWaitItems, seasonStartDate, type LiveCtx } from "../lib/schedule";
 import { filterSeasonTracks } from "../lib/season-music";
+import { changeSlot, manualReplacement, replacement } from "../lib/replacement";
 import { SEED_MOVIES } from "../../src/data/seed";
 
 const series = {
@@ -18,6 +19,15 @@ const tracks: Theme[] = [
   {kind:"Tema",title:"Niji to Kite",artist:"ohashiTrio",season:"-prelude-",tvUrl:null,fullUrl:null},
   {kind:"OP 1",title:"Current season fetched OP",artist:"Artist",season:null,tvUrl:null,fullUrl:null},
 ];
+const calendarCtx: LiveCtx = { live: {}, mal: {} };
+const calendarState = {
+  version: 1,
+  series: [series],
+  films: [],
+  watched: {},
+  settings: { weekdayTotal: 4, finishedPerDay: 1, weekendPerBlock: 4, liveActionPerDay: 0 },
+  lastSeasonCheck: null,
+} as UserState;
 
 describe("Fruits Basket viewing sequence", () => {
   test("starts each season after the previous weekday episodes", () => {
@@ -33,5 +43,30 @@ describe("Fruits Basket viewing sequence", () => {
     expect(filterSeasonTracks(tracks, 0).map(track => track.title)).toEqual(["Again","Lucky Ending","Current season fetched OP"]);
     expect(filterSeasonTracks(tracks, 1).map(track => track.title)).toEqual(["Prism","ad meliora","Current season fetched OP"]);
     expect(filterSeasonTracks(tracks, 2).map(track => track.title)).toEqual(["Pleasure","Haru Urara","Current season fetched OP"]);
+  });
+  test("does not show Fruits Basket before January 4 and places episode 5 on January 8", () => {
+    expect(dayPlan(calendarState, "2026-12-31", calendarCtx).groups.flatMap(group => group.items)).toHaveLength(0);
+    expect(dayPlan(calendarState, "2027-01-01", calendarCtx).groups.flatMap(group => group.items)).toHaveLength(0);
+    expect(dayPlan(calendarState, "2027-01-08", calendarCtx).groups.flatMap(group => group.items).map(item => item.info.ep)).toEqual([5]);
+  });
+  test("shows pre-premiere notes only for manually selected replacements", () => {
+    expect(manualPremiereWaitItems([series], "2026-12-31", calendarCtx)).toHaveLength(0);
+    const selected = { ...series, manualReplacementWait: true };
+    expect(manualPremiereWaitItems([selected], "2026-12-31", calendarCtx).map(item => item.premiere)).toEqual(["2027-01-04"]);
+    expect(manualPremiereWaitItems([selected], "2027-01-04", calendarCtx)).toHaveLength(0);
+  });
+  test("persists the wait note only for a future manual replacement", () => {
+    const out = { ...series, id: "current", kind: "simulcast", premiere: "2026-12-28", status: "plan" } as unknown as Series;
+    const bank = { ...series, id: "picked", premiere: "2027-02-07", status: "banca", days: [] } as unknown as Series;
+    const state = { ...calendarState, series: [out, bank] };
+    const manual = manualReplacement(state, out, calendarCtx, "2026-12-31", "picked");
+    const auto = replacement(state, out, calendarCtx, "2026-12-31");
+    expect(manual?.waiting).toBe(true);
+    expect(changeSlot(out, manual, null).apply(state).series.find(item => item.id === "picked")?.manualReplacementWait).toBe(true);
+    expect(changeSlot(out, auto, null).apply(state).series.find(item => item.id === "picked")?.manualReplacementWait).toBe(false);
+  });
+  test("rotates Friday slots between anime movie and OVA while keeping live labels available", () => {
+    expect(["2027-01-01", "2027-01-08", "2027-01-15", "2027-01-22"].map(fridayType)).toEqual(["ova", "anime", "ova", "anime"]);
+    expect(FILM_LABEL.live).toBe("Película live action");
   });
 });

@@ -143,6 +143,18 @@ export interface LiveCtx {
   mal: Record<number, MalInfo>;
 }
 
+export interface PremiereWaitItem { series: Series; premiere: string }
+
+/** Solo una serie escogida manualmente como reemplazo puede mostrar un aviso previo al estreno. */
+export function manualPremiereWaitItems(series: Series[], date: string, ctx: LiveCtx): PremiereWaitItem[] {
+  const day = weekday(date);
+  return series.flatMap((item) => {
+    if (item.status !== "plan" || !item.manualReplacementWait || !item.days.includes(day)) return [];
+    const premiere = effectivePremiere(item, liveOf(item, ctx));
+    return premiere && date < premiere ? [{ series: item, premiere }] : [];
+  });
+}
+
 export function liveOf(s: Series, ctx: LiveCtx): LiveInfo | undefined {
   return s.anilistId != null ? ctx.live[s.anilistId] : undefined;
 }
@@ -420,14 +432,14 @@ export function youtubeSearch(q: string): string {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
 }
 
-export const FILM_ORDER: FilmType[] = ["anime", "ova", "live", "ona", "special"];
+export const FILM_ORDER: FilmType[] = ["anime", "ova"];
 export const FILM_LABEL: Record<FilmType, string> = { anime: "Película anime", ova: "OVA", ona: "ONA", special: "Especial", live: "Película live action" };
 const FIRST_FRIDAY = "2027-01-08";
 
-/** Qué tipo toca cada viernes: película anime → OVA → película live action, y se repite. */
+/** Qué tipo toca cada viernes: película anime → OVA, y se repite. */
 export function fridayType(date: string): FilmType | null {
   if (weekday(date) !== 4) return null;
-  const i = ((Math.round(diffDays(date, FIRST_FRIDAY) / 7) % 3) + 3) % 3;
+  const i = ((Math.round(diffDays(date, FIRST_FRIDAY) / 7) % FILM_ORDER.length) + FILM_ORDER.length) % FILM_ORDER.length;
   return FILM_ORDER[i] ?? null;
 }
 

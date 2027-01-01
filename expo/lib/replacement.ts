@@ -49,7 +49,8 @@ export function changeSlot(out: Series, selected: ReturnType<typeof replacement>
     ...state, series: state.series.flatMap((s): Series[] => {
       if (s.id === out.id) return patch ? [{ ...s, ...patch }] : [];
       if (incoming && s.id === incoming.id && s.status === "banca")
-        return [{ ...s, status: "plan", days: [...out.days], block: out.block }];
+        return [{ ...s, status: "plan", days: [...out.days], block: out.block,
+          manualReplacementWait: !!(selected?.manual && selected.waiting) }];
       return [s];
     }),
   });
@@ -57,7 +58,8 @@ export function changeSlot(out: Series, selected: ReturnType<typeof replacement>
     const series = state.series.map(s => {
       if (s.id === out.id) return { ...s, status: out.status, days: out.days, block: out.block };
       if (incoming && s.id === incoming.id && s.status === "plan")
-        return { ...s, status: incoming.status, days: incoming.days, block: incoming.block };
+        return { ...s, status: incoming.status, days: incoming.days, block: incoming.block,
+          manualReplacementWait: incoming.manualReplacementWait };
       return s;
     });
     return { ...state, series: series.some(s => s.id === out.id) ? series : [...series, out] };

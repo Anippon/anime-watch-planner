@@ -37,6 +37,8 @@ it("manual selection can reserve a future series and exposes its premiere date",
   expect(selected?.series.id).toBe("3");
   expect(selected?.premiere).toBe("2027-02-07");
   expect(selected?.waiting).toBe(true);
+  const moved = changeSlot(original, selected, null).apply(state);
+  expect(moved.series.find(x => x.id === "3")?.manualReplacementWait).toBe(true);
   expect(replacement(state, original, ctx, "2026-12-25")?.series.id).not.toBe("3");
 });
 

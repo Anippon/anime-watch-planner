@@ -17,7 +17,7 @@ import { Text } from "@/components/ui/Text";
 import { useStore } from "@/lib/app-store";
 import { extraItems } from "@/lib/catchup";
 import {
-  addDays, dayPlan, effectivePremiere, DAY_NAMES, DAY_SHORT, EP_MINUTES, FILM_LABEL, fridaySlot, hypeOf, liveOf, longDate, openUrl, parseISO, pendingItems, shortDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekday, weekStart,
+  addDays, dayPlan, manualPremiereWaitItems, DAY_NAMES, DAY_SHORT, EP_MINUTES, FILM_LABEL, fridaySlot, hypeOf, longDate, openUrl, parseISO, pendingItems, shortDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekday, weekStart,
   type PendingItem, type PlanItem,
 } from "@/lib/schedule";
 import type { Film, FilmType, Series } from "@/lib/types";
@@ -76,11 +76,7 @@ export default function HomeScreen() {
     rows.push({ k: "group", id: `g-${g.key}`, label: g.label, right: `${g.items.length} ${g.items.length === 1 ? "episodio" : "episodios"}` });
     for (const item of g.items) rows.push({ k: "item", id: item.series.id, item });
   }
-  const waiting = state.series.flatMap(series => {
-    if (series.status !== "plan" || !series.days.includes(weekday(date))) return [];
-    const premiere = effectivePremiere(series, liveOf(series, ctx));
-    return premiere && date < premiere ? [{ series, premiere }] : [];
-  });
+  const waiting = manualPremiereWaitItems(state.series, date, ctx);
   for (const item of waiting) rows.push({ k: "wait", id: "wait-" + item.series.id, series: item.series, premiere: item.premiere });
   const extras = extraItems(state, date, today);
   if (extras.length) {
