@@ -65,7 +65,7 @@ test('default production fetch retains the global receiver and works even withou
   try{
     AbortSignal.timeout=undefined;
     globalThis.fetch=async function(url,init){
-      assert.equal(this,globalThis);assert.equal(init.redirect,String(url).includes('openrouter.ai')?'manual':'error');assert(init.signal instanceof AbortSignal);
+      assert.equal(this,globalThis);assert.equal(init.redirect,'manual');assert(init.signal instanceof AbortSignal);
       calls.push(String(url));
       if(String(url).includes('/models'))return Response.json({data:[free]});
       if(String(url).includes('anilist'))return anilist();
