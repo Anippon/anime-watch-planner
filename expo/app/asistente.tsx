@@ -2,7 +2,7 @@ import { useMemo,useState } from "react";
 import { ActivityIndicator,ScrollView,TextInput,View } from "react-native";
 import { useStore } from "@/lib/app-store";
 import { useLovableSession } from "@/lib/lovable-auth-phone";
-import { askLibraryAgent,hasGuestPair,type AgentProposal } from "@/lib/agent-client";
+import { askLibraryAgent,readPair,type AgentProposal } from "@/lib/agent-client";
 import { queueAllLibrarySynopsesWithGemini } from "@/lib/background-download";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
@@ -40,7 +40,7 @@ export default function AssistantScreen(){
   const [input,setInput]=useState("");const [messages,setMessages]=useState<Message[]>([{role:"assistant",text:"Puedo consultar lo que la app tiene cargado en calendario, banca, descartadas, colección y progreso. También puedes escribirme «traduce todas las sinopsis» para iniciar el lote con Gemini y guardarlo en el teléfono."}]);const [busy,setBusy]=useState(false);
   const send=async()=>{const question=input.trim();if(!question||busy||!state)return;setInput("");setMessages(old=>[...old,{role:"user",text:question}]);setBusy(true);
     try{
-      let linked=false;try{linked=await hasGuestPair();}catch{/* Secure storage unavailable. */}
+      let linked=false;try{linked=!!await readPair(owner);}catch{/* Secure storage unavailable. */}
       if(isBulkSynopsisCommand(question)){
         if(!linked){setMessages(old=>[...old,{role:"assistant",text:"Primero vincula la IA en Ajustes → Cuenta y ajustes. Después podré iniciar la traducción por lote."}]);return;}
         const result=await queueAllLibrarySynopsesWithGemini(state,ctx.live);
