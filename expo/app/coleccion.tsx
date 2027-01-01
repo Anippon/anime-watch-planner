@@ -57,7 +57,7 @@ export default function Collection(){
         {(["all",...FILM_FILTERS] as const).map(t=><Pressable key={t} accessibilityRole="button" accessibilityState={{selected:t===filter}} onPress={()=>setFilter(t)} className={t===filter?"rounded-control bg-primary p-item":"rounded-control bg-card p-item"}><Text className={t===filter?"text-primary-foreground":"text-foreground"}>{t==="all"?"Todas":FILM_LABEL[t]}</Text></Pressable>)}
       </View>
       <View className="flex-row flex-wrap gap-stack">
-        <Button onPress={()=>{setManualTitle("");setManualRelease("");setManualType("anime");setCinemarkIquique(false);setManualOpen(true);}}>Agregar película, OVA u obra manual</Button>
+        <Button onPress={()=>{setManualTitle("");setManualRelease("");setManualType("anime");setMovieQuery("");setMovieHits(null);setMovieError("");setCinemarkIquique(false);setManualOpen(true);}}>Agregar película, OVA u obra manual</Button>
         <Button variant="tinted" onPress={()=>router.navigate("/catalogo")}>Buscar obras para mi colección</Button>
         <Button variant="ghost" onPress={()=>router.push({pathname:"/catalogo",params:{searchMode:"characters"}})}>Buscar por personajes</Button>
       </View>
