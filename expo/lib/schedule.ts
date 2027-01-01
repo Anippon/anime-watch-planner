@@ -108,7 +108,7 @@ export function episodeFor(s: Series, date: string, live: LiveInfo | undefined):
   }
 
   const rawTotal = s.totalEpisodes ?? live?.episodes ?? null;
-  const hasLongRunEvidence = s.kind === "finalizado" || s.continuing || live?.status === "FINISHED" ||
+  const hasLongRunEvidence = s.continuing || live?.status === "FINISHED" ||
     s.parts.length > 1 || (live?.schedule ?? []).some((episode) => episode.episode > 13);
   const total = rawTotal != null && rawTotal > 13 && !hasLongRunEvidence ? null : rawTotal;
   const sched = live?.schedule ?? [];
