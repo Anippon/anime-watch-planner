@@ -106,7 +106,10 @@ export function episodeFor(s: Series, date: string, live: LiveInfo | undefined):
     return { ep: n, delayed: false, nextAir: null, estimated: false, partName: null, partEp: n, partTotal: s.totalEpisodes };
   }
 
-  const total = s.totalEpisodes ?? live?.episodes ?? null;
+  const rawTotal = s.totalEpisodes ?? live?.episodes ?? null;
+  const hasLongRunEvidence = s.kind === "finalizado" || s.continuing || live?.status === "FINISHED" ||
+    s.parts.length > 1 || (live?.schedule ?? []).some((episode) => episode.episode > 13);
+  const total = rawTotal != null && rawTotal > 13 && !hasLongRunEvidence ? null : rawTotal;
   const sched = live?.schedule ?? [];
   if (sched.length > 0) {
     const end = endOfDay(date);
