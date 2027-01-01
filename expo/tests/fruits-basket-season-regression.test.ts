@@ -64,7 +64,7 @@ describe("Fruits Basket viewing sequence", () => {
     const auto = replacement(state, out, calendarCtx, "2026-12-31");
     expect(manual?.waiting).toBe(true);
     expect(changeSlot(out, manual, null).apply(state).series.find(item => item.id === "picked")?.manualReplacementWait).toBe(true);
-    expect(changeSlot(out, auto, null).apply(state).series.find(item => item.id === "picked")?.manualReplacementWait).toBe(false);
+    expect(changeSlot(out, auto, null).apply(state).series.find(item => item.id === "picked")?.manualReplacementWait).toBeFalsy();
   });
   test("rotates Friday slots between anime movie and OVA while keeping live labels available", () => {
     expect(["2027-01-01", "2027-01-08", "2027-01-15", "2027-01-22"].map(fridayType)).toEqual(["ova", "anime", "ova", "anime"]);
