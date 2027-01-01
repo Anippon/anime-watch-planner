@@ -135,6 +135,12 @@ export async function forgetProposal(work:AgentWork,owner:string|null){
   }
   if(!await deleteCache(scoped(owner,key))&&owner===null)throw new Error("No se pudo borrar la propuesta guardada. Intenta nuevamente.");
 }
+// Stateless comparison request: model output is returned to the caller and is not saved as a proposal or translation.
+export async function translateCandidate(title:string,text:string,preferred:string,owner:string|null):Promise<AgentProposal>{
+  const access=await requireAccess(owner);
+  const raw=await request<AgentProposal>(access,"/v1/review",{title:title.trim().slice(0,250)||"Prueba de traducción",adaptation:"",ids:{},evidence:[],task:"translate",text:text.slice(0,5000),preferred});
+  return validateAgentProposal(raw);
+}
 export async function askAgent(work:AgentWork,task:AgentTask,text:string,preferred:string|undefined,owner:string|null){
   const access=await requireAccess(owner);
   const key=owner===null?agentWorkKey(work):keyForAccount(work);
