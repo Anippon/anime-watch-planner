@@ -3,7 +3,7 @@ import type { Series, UserState, FilmType } from "./types";
 import { blankSeries } from "./season";
 import { readDisk,writeDisk } from "./profile-cache";
 import { seasons } from "./artwork";
-import { isHidiveOnlyForLatam } from "./territorial-licenses";
+import { applyKnownTerritorialLicenses, isHidiveOnlyForLatam } from "./territorial-licenses";
 
 const cacheMemory=new Map<string,{at:number;value:unknown}>();
 const cachePending=new Map<string,Promise<unknown>>();
@@ -88,7 +88,7 @@ export function findCatalogWork(state:UserState,w:WorkIds) {
     state.films.find(f=>matchIds({malId:f.malId??null,anilistId:f.anilistId??null},w));
 }
 const movieType = (f:string|null):FilmType|null => f==="MOVIE"?"anime":f==="OVA"?"ova":f==="ONA"?"ona":f==="SPECIAL"||f==="TV_SPECIAL"?"special":null;
-export function addCatalogWork(state:UserState,w:Work):UserState {
+export function addCatalogWork(state:UserState,w:Work,options:{relatedTo?:string; startAt?:string; afterId?:string}={}):UserState {
   if (findCatalogWork(state,w) || !workKey(w) || !w.title) return state;
   const type=movieType(w.format);
   const common={id:workKey(w),title:w.romaji || w.title,anilistId:w.anilistId,malId:w.malId,cover:w.cover};
@@ -97,11 +97,11 @@ export function addCatalogWork(state:UserState,w:Work):UserState {
     const platform=w.streamingSites?.[0]??"Otra";
     const series:Series={...blankSeries(common.title,w.status==="FINISHED"?"finalizado":"simulcast"),...common,
       platform,status:hidiveOnly?"descartado":"banca",discardReason:hidiveOnly?"Solo HIDIVE; sin proveedor oficial LATAM":null,
-      totalEpisodes:w.episodes,premiere:w.status==="FINISHED"?null:w.startDate,custom:false};
-    return {...state,series:[...state.series,series]};
+      totalEpisodes:w.episodes,premiere:w.status==="FINISHED"?(options.startAt??null):w.startDate,relatedTo:options.relatedTo,custom:false};
+    return {...state,series:[...state.series,applyKnownTerritorialLicenses(series)]};
   }
   return {...state,films:[...state.films,{...common,type,studio:"",director:"",notes:"",platform:"Otra",
-    episodes:w.episodes,releaseDate:w.startDate,watched:false,date:null,url:null,afterId:null}]};
+    episodes:w.episodes,releaseDate:w.startDate,watched:false,date:null,url:null,afterId:options.afterId??null}]};
 }
 
 /** Qué consulta de la API oficial equivale a estos filtros; `null` si no hay equivalente exacto (se usa el catálogo local o el respaldo). */
