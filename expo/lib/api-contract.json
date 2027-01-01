@@ -706,7 +706,6 @@
         "type": "object",
         "properties": {
           "issues": {
-            "minItems": 1,
             "maxItems": 26,
             "type": "array",
             "items": {
@@ -852,13 +851,80 @@
               ]
             }
           },
+          "feedback": {
+            "type": "object",
+            "properties": {
+              "title": {
+                "type": "string",
+                "minLength": 4,
+                "maxLength": 120
+              },
+              "description": {
+                "type": "string",
+                "minLength": 8,
+                "maxLength": 4000
+              },
+              "screen": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "runtimeVersion": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "updateId": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "device": {
+                "type": "string",
+                "maxLength": 100
+              },
+              "images": {
+                "maxItems": 2,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "maxLength": 120
+                    },
+                    "contentType": {
+                      "type": "string",
+                      "enum": [
+                        "image/png",
+                        "image/jpeg",
+                        "image/webp"
+                      ]
+                    },
+                    "base64": {
+                      "type": "string",
+                      "maxLength": 1600000,
+                      "pattern": "^[A-Za-z0-9+/]+={0,2}$"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "contentType",
+                    "base64"
+                  ]
+                }
+              }
+            },
+            "required": [
+              "title",
+              "description",
+              "images"
+            ]
+          },
           "appVersion": {
             "type": "string",
             "maxLength": 24
           },
           "platform": {
             "type": "string",
-            "maxLength": 16
+            "maxLength": 64
           },
           "persistent": {
             "type": "boolean"
@@ -942,31 +1008,33 @@
   ],
   "sources": {
     "expo/lib/lovable-api-version.ts": "sha256:bbc28bb4d07a1e7199dd69f190bbfaac8cdd318c897aebaf1647153f5536ce16",
-    "src/data/seed.ts": "sha256:4fa0c2a18b1aab8eb4f60609d8339fecb7a9f215d206958e66a882dcb6a04c0b",
+    "src/data/seed.ts": "sha256:a53dd49c8fdc7ea5b15306fa0b30cfb82db493e2188317a8ab006f6530bf544e",
     "src/integrations/auth/setup.ts": "sha256:8c1ecff62a37f38631cc2e2a6e571e2d106c6408a867cb5b00f0759ae98fe3de",
+    "src/lib/account-preferences.ts": "sha256:cd4f42f534aef87bd1d3762452fb5cbb98d78e763efbc0379fda6c99e0813830",
     "src/lib/api-auth.server.ts": "sha256:d021271dc0a50f3a082f494753c2dd8256bb6a0cfd2b501dc6c5830a55d4ea14",
-    "src/lib/api-route.ts": "sha256:329612f84a59df70d8ffd91640bb35d99fb8adaab52d1a785ce5b2f804d4ad9c",
-    "src/lib/api-schemas/issue-report.ts": "sha256:1c50f2ffab54673d20e3caa3b2bf7d0726ef337a2ae4f81dabf4761067bdf9d7",
+    "src/lib/api-route.ts": "sha256:e8e8eea73af3b55482220fb98cd5dcce51ccb9901858a321f1148b26fa827b18",
+    "src/lib/api-schemas/issue-report.ts": "sha256:df0fba984eb522bbd59a43077f53455f8a2db47f2c233be7084e326eea2d64c2",
     "src/lib/api-schemas/mal.ts": "sha256:0117e84905d4fd27e314c6022de575f88b0270b64d9863bf14b3874df147774d",
-    "src/lib/artwork.ts": "sha256:0f86d3eabb79fd66e884f058d3cd3db19aae2fa1dc23534c3baa059343888be2",
-    "src/lib/catalog.ts": "sha256:bae675588896674a0dc6a8feccc6fde4b8feea215a6015c17731da8bf984d637",
+    "src/lib/artwork.ts": "sha256:f2076f99fd84621a83db69f09ab8b51f5e9ae9382faa31d15a7b282af37ec002",
+    "src/lib/catalog.ts": "sha256:06a0d9c07ba27f3aaae5e21d56226154bf87ae2d02b1d1c9c06062ef2f419c3f",
     "src/lib/catchup.ts": "sha256:ff93acbcbb23db79c0ae6778855e608251ec4292f268f7f9a4f9533354b27007",
-    "src/lib/credits.ts": "sha256:5b6c0f6aba40fcd232a186d9d110d0e18588bfb432e02d4597e353a95eae5bac",
+    "src/lib/credits.ts": "sha256:258994193f68545acca4179b53e80ebae5bf5d933cf3d5df6de6de7a7a6df240",
     "src/lib/franchise.ts": "sha256:6ada06cc3e8e9143f3a0b50bb4c2c06d21b00105a8724457f4c16f5ca960d25f",
-    "src/lib/initial.ts": "sha256:50a353cba76295eb8dce9771906bd42219b88016025726dc642a5d15a3165bc6",
+    "src/lib/initial.ts": "sha256:823c904d79400562c8091be546c900e3228bbcc502281e00df1bff5f43b1f97d",
     "src/lib/lovable-auth-api.server.ts": "sha256:bd521db00ca8bf8fa889a4535dd45f6009f5f748d2a21471807f9218712070f8",
     "src/lib/mal-official.server.ts": "sha256:492040e6e7db73c2dd490b2934d764ef7d3d50da034c802d6ea4ebfad81e2d82",
     "src/lib/profile-cache.ts": "sha256:6212ffb15e379dbdbf365ac01ca16bc4bc55dfc6b5a6bc4f2f9c36b78fde7f49",
-    "src/lib/public-api.ts": "sha256:8a4071795259b24c496b3f7576b97b237e60eddd78cba13ecd5fbf45870ede03",
-    "src/lib/schedule.ts": "sha256:fe06b83ff9eca8c7e6f2123d9ed44404b4af5cbf168efeb8f8be88f1541dc70f",
-    "src/lib/season.ts": "sha256:dbebc161f506f03a3e68fdb35adabf3276f615a08f7a96a90f6fdc2bcaea4d2a",
-    "src/lib/sources.ts": "sha256:336373f5fe170212c04ea1c2f421c5e4373ec2c0c55b3d9b32ffb6b72057b068",
-    "src/lib/types.ts": "sha256:c78eeabd6e9f0cdf850cdc80ca2657e523b21b9c9a0a243b931fdc213b66f18d",
+    "src/lib/public-api.ts": "sha256:e4ab7b0dc5c124b1a5a01dc2b62088158b93a14cc8f3dcb856803c1db6d8260b",
+    "src/lib/schedule.ts": "sha256:d5ccc2f0304ad163a493ad5e8357f36948f2d72edf4d69daca6d88eb56ec0c63",
+    "src/lib/season.ts": "sha256:78f6686b1dbd28296c42b978fe3a3b9054750df4b6a2479cbcef1c28024d195e",
+    "src/lib/sources.ts": "sha256:6e3702e830c35a9ddf43679180dc5fbb82a833b93c79527a97dee0544c12e3c3",
+    "src/lib/territorial-licenses.ts": "sha256:fb39f816a79000ac61115d64a03fe6711fac9842061d16f4abc6ddbd67b26bf5",
+    "src/lib/types.ts": "sha256:03913b1adc3972d35f650da3945dbc6c14d7234afaaf84a4d229c9ecb5651c30",
     "src/routes/api/public/mal-list.ts": "sha256:b8c90f170de6a59178a96fa12a3e3a98136b1ec6ca562779a2ed428ee98ec3e6",
     "src/routes/api/public/mal.ts": "sha256:393eb3a600c5d95c4c2d7869199faf63aad24c893c62db116227bdab426d59ab",
-    "src/routes/api/public/report-issues.ts": "sha256:7c43f6f1a111fd6b707ae78b66f04bdf36bf1d9f7c3afa38cc340842fc643641",
+    "src/routes/api/public/report-issues.ts": "sha256:0b9cbfde337ce6d15fcf84e12e73981a9e6ccc46b1da909915a0ad445a797424",
     "src/routes/api/public/starter.ts": "sha256:18f5517346a7f81d1e1fc1e30941c0b5bf18ad3fc587fce9e4f674f4936b34f3",
-    "src/routes/api/public/state.ts": "sha256:36d725c32a557b546b779a232c515ed18b620698afbfa4a5e1d24a0d808dca09",
+    "src/routes/api/public/state.ts": "sha256:c546ee4d9a601d14439f99d4a0c60682c421d6166b7b784ce5bf46d0716ce40e",
     "src/routes/api/public/version.ts": "sha256:a0e9680baf0700f6716d068920d21c470034b70aa4461ab38f1d02f25bf5c49b"
   }
 }

@@ -128,7 +128,6 @@ export function malList(input: MalListInput): Promise<MalListOutput> {
 
 export interface ReportIssuesInput {
   /**
-   * @minItems 1
    * @maxItems 26
    */
   issues: {
@@ -187,12 +186,24 @@ export interface ReportIssuesInput {
       result?: string;
     }[];
   }[];
+  feedback?: {
+    title: string;
+    description: string;
+    screen?: string;
+    runtimeVersion?: string;
+    updateId?: string;
+    device?: string;
+    /**
+     * @maxItems 2
+     */
+    images: {
+      name: string;
+      contentType: "image/png" | "image/jpeg" | "image/webp";
+      base64: string;
+    }[];
+  };
   appVersion: string;
   platform: string;
-  feedback?: {
-    title: string; description: string; screen?: string; runtimeVersion?: string; updateId?: string; device?: string;
-    images: { name: string; contentType: "image/png" | "image/jpeg" | "image/webp"; base64: string }[];
-  };
   persistent?: boolean;
 }
 export interface ReportIssuesOutput {
