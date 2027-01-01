@@ -1,5 +1,9 @@
 import { useStore } from "@/lib/app-store";
 import { useCallback, useEffect, useState } from "react";
+import { TextInput } from "react-native";
+import { useThemeColors } from "@/lib/theme";
+import { useLovableSession } from "@/lib/lovable-auth-phone";
+import { refreshAgentConfig, translateCandidate, type AgentConfig, type AgentProposal } from "@/lib/agent-client";
 import { ActivityIndicator, Linking, View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
@@ -15,9 +19,21 @@ import {
 const mb = (bytes: number) => (bytes / 1048576).toLocaleString("es-CL", { maximumFractionDigits: 1 }) + " MB";
 const STATE: Record<Models[ModelLang], string> = { installed: "Disponible sin conexión", missing: "Sin descargar", downloading: "Descargando…", failed: "La descarga falló", unavailable: "No disponible en esta instalación" };
 const Note = ({ children }: { children: string }) => <Text className="text-[13px] text-muted-foreground">{children}</Text>;
+const trialInputClass = "rounded-control bg-secondary px-3 py-3 min-h-[44px]";
 
 /** Ajustes → Idioma: traductor local, modelos, cola de la biblioteca, respaldo en línea y estado del guardado. */
 export function TranslationPanel() {
+  const session = useLovableSession();
+  const owner = session.status === "signedIn" ? session.user.id : null;
+  const colors = useThemeColors();
+  const [trialTitle, setTrialTitle] = useState("");
+  const [trialText, setTrialText] = useState("");
+  const [agentConfig, setAgentConfig] = useState<AgentConfig>();
+  const [selectedModels, setSelectedModels] = useState<string[]>([]);
+  const [trialResults, setTrialResults] = useState<Record<string, AgentProposal>>({});
+  const [trialStatus, setTrialStatus] = useState("");
+  const [trialBusy, setTrialBusy] = useState<"catalog"|"compare"|null>(null);
+
   const toast = useToast();
   const { update } = useStore();
   const [info, setInfo] = useState<TranslationOverview>();
@@ -100,6 +116,51 @@ export function TranslationPanel() {
 
       <Note>Las traducciones hechas en el teléfono son traducciones automáticas de Google (ML Kit) y pueden contener errores; el texto original siempre queda disponible.</Note>
       <Button variant="ghost" onPress={() => void Linking.openURL("https://translate.google.com")}>Acerca de Google Translate</Button>
+      <Text className="text-[15px] font-bold">Comparar traducciones con modelos gratuitos</Text>
+      <Note>Prueba el mismo texto japonés con hasta tres modelos del servicio de IA integrada. La comparación se ejecuta solo cuando la solicitas. No guarda el resultado, no modifica traducciones de la biblioteca y no cambia el traductor automático. Cada modelo consultado usa una cuota gratuita del servicio.</Note>
+      <TextInput className={trialInputClass} style={{color:colors.foreground}} accessibilityLabel="Título para identificar la prueba" placeholder="Título o serie (opcional)" placeholderTextColor="#888" value={trialTitle} onChangeText={setTrialTitle} maxLength={250}/>
+      <TextInput className={trialInputClass} style={{color:colors.foreground,minHeight:120,textAlignVertical:"top"}} accessibilityLabel="Texto original en japonés" placeholder="Pega aquí el texto original en japonés" placeholderTextColor="#888" value={trialText} onChangeText={setTrialText} multiline maxLength={5000}/>
+      <Button disabled={session.status==="loading"||trialBusy!==null} accessibilityState={{disabled:session.status==="loading"||trialBusy!==null,busy:trialBusy==="catalog"}} onPress={()=>void (async()=>{
+        setTrialBusy("catalog");setTrialStatus("");
+        try{const config=await refreshAgentConfig(owner);setAgentConfig(config);setSelectedModels(old=>old.filter(key=>config.models.some(m=>m.provider+"/"+m.id===key)));setTrialStatus(config.models.length?config.models.length+" modelos gratuitos disponibles. Elige hasta tres para compararlos.":"El servidor no tiene modelos gratuitos habilitados.");}
+        catch(e){setTrialStatus(e instanceof Error?e.message:"No se pudo cargar el catálogo de modelos.");}
+        finally{setTrialBusy(null);}
+      })()}>{trialBusy==="catalog"?"Cargando modelos…":"Cargar modelos gratuitos"}</Button>
+      {agentConfig?<View className="gap-inline">
+        <Note>{agentConfig.models.length+" modelos gratuitos habilitados en el servicio."}</Note>
+        {agentConfig.models.map(model=>{
+          const key=model.provider+"/"+model.id, active=selectedModels.includes(key);
+          return <Button key={key} variant={active?"tinted":"ghost"} disabled={trialBusy!==null||(!active&&selectedModels.length>=3)} onPress={()=>{
+            setSelectedModels(old=>active?old.filter(item=>item!==key):old.length<3?[...old,key]:old);
+            setTrialResults(old=>{const next={...old};delete next[key];return next;});
+          }}>{(active?"✓ ":"")+model.provider+" · "+model.label}</Button>;
+        })}
+      </View>:null}
+      <Button variant="tinted" disabled={trialBusy!==null||selectedModels.length===0||!trialText.trim()||session.status==="loading"} accessibilityState={{disabled:trialBusy!==null||selectedModels.length===0||!trialText.trim()||session.status==="loading",busy:trialBusy==="compare"}} onPress={()=>void (async()=>{
+        setTrialBusy("compare");setTrialStatus("");setTrialResults({});
+        const results:Record<string,AgentProposal>={},errors:string[]=[];
+        for(const key of selectedModels){
+          const model=agentConfig?.models.find(item=>item.provider+"/"+item.id===key);
+          if(!model)continue;
+          try{results[key]=await translateCandidate(trialTitle,trialText,key,owner);setTrialResults({...results});}
+          catch(e){errors.push(model.provider+" · "+model.label+": "+(e instanceof Error?e.message:"falló la consulta"));}
+        }
+        setTrialStatus(errors.length?errors.join(" · "):"Comparación terminada.");
+        setTrialBusy(null);
+      })()}>{trialBusy==="compare"?"Comparando modelos…":"Comparar traducciones"}</Button>
+      {trialBusy==="compare"?<View className="flex-row items-center gap-inline"><ActivityIndicator color={colors.foreground}/><Note>Consultando uno por uno; puede tardar y cada consulta consume cuota.</Note></View>:null}
+      {trialStatus?<Text accessibilityRole="alert" accessibilityLiveRegion="polite" className="text-[13px] text-muted-foreground">{trialStatus}</Text>:null}
+      {selectedModels.map(key=>{
+        const model=agentConfig?.models.find(item=>item.provider+"/"+item.id===key), result=trialResults[key];
+        if(!model||!result)return null;
+        return <View key={key} className="gap-inline rounded-control bg-secondary p-item">
+          <Text className="font-bold">{model.provider+" · "+model.label}</Text>
+          <Text>{result.reply}</Text>
+          {result.uncertainty?<Note>{"Incertidumbre indicada por el modelo: "+result.uncertainty}</Note>:null}
+          <Note>{result.remaining+" intentos diarios restantes según el servidor."}</Note>
+        </View>;
+      })}
+
     </View>
   );
 }
