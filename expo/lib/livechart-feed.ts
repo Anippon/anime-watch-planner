@@ -1,0 +1,111 @@
+import { getCache, putCache } from "./cache-db";
+import { requireNetwork } from "./network-policy";
+
+export type LiveChartFeedKind = "episodes" | "headlines";
+export type LiveChartFeedItem = {
+  id: string;
+  title: string;
+  link: string;
+  publishedAt: string | null;
+  summary: string;
+  image: string | null;
+};
+export type LiveChartFeedResult = {
+  items: LiveChartFeedItem[];
+  checkedAt: number;
+  stale: boolean;
+};
+type CachedFeed = {
+  items: LiveChartFeedItem[];
+  fetchedAt: number;
+  etag?: string;
+  lastModified?: string;
+};
+
+const BASE = "https://www.livechart.me/feeds/";
+const TTL = 4 * 60 * 60 * 1000;
+const MAX_ITEMS = 40;
+const MAX_XML_CHARS = 1_000_000;
+const keyFor = (kind: LiveChartFeedKind) => `livechart:rss:v1:${kind}`;
+
+function decodeEntities(value: string): string {
+  return value.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (whole, entity: string) => {
+    const named: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+    if (entity[0] !== "#") return named[entity.toLowerCase()] ?? whole;
+    const n = entity[1]?.toLowerCase() === "x" ? Number.parseInt(entity.slice(2), 16) : Number.parseInt(entity.slice(1), 10);
+    return Number.isFinite(n) && n >= 0 && n <= 0x10ffff ? String.fromCodePoint(n) : whole;
+  });
+}
+
+function tagText(block: string, tag: string): string {
+  const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = new RegExp(`<${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/${escaped}\\s*>`, "i").exec(block);
+  if (!match) return "";
+  return decodeEntities(match[1].replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, "$1").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim());
+}
+
+function tagAttribute(block: string, tag: string, attribute: string): string {
+  const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = new RegExp(`<${escaped}\\b[^>]*\\b${attribute}=["']([^"']+)["'][^>]*\\/?\\s*>`, "i").exec(block);
+  return match ? decodeEntities(match[1]) : "";
+}
+
+function secureUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && ["livechart.me", "www.livechart.me", "static.livechart.me"].includes(url.hostname) ? url.toString() : null;
+  } catch { return null; }
+}
+
+export function parseLiveChartRss(xml: string): LiveChartFeedItem[] {
+  if (xml.length > MAX_XML_CHARS) throw new Error("El feed de LiveChart supera el tamaño esperado.");
+  const blocks = [...xml.matchAll(/<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1\s*>/gi)].map(match => match[2]);
+  const items: LiveChartFeedItem[] = [];
+  for (const block of blocks.slice(0, MAX_ITEMS)) {
+    const title = tagText(block, "title");
+    const link = secureUrl(tagText(block, "link") || tagAttribute(block, "link", "href"));
+    if (!title || !link) continue;
+    const publishedRaw = tagText(block, "pubDate") || tagText(block, "published") || tagText(block, "updated");
+    const published = publishedRaw ? new Date(publishedRaw) : null;
+    const imageRaw = tagAttribute(block, "media:thumbnail", "url") || tagAttribute(block, "media:content", "url") || tagAttribute(block, "enclosure", "url");
+    const image = imageRaw ? secureUrl(imageRaw) : null;
+    const summary = tagText(block, "description") || tagText(block, "summary") || tagText(block, "content");
+    const id = tagText(block, "guid") || tagText(block, "id") || link;
+    items.push({ title, link, id, publishedAt: published && Number.isFinite(published.getTime()) ? published.toISOString() : null, summary: summary.slice(0, 900), image });
+  }
+  return items;
+}
+
+export async function loadLiveChartFeed(kind: LiveChartFeedKind, force = false): Promise<LiveChartFeedResult> {
+  const cacheKey = keyFor(kind);
+  const cached = await getCache<CachedFeed>(cacheKey);
+  const validCache = cached && Array.isArray(cached.items) && Number.isFinite(cached.fetchedAt) ? cached : undefined;
+  if (validCache && !force && Date.now() - validCache.fetchedAt < TTL) return { items: validCache.items, checkedAt: validCache.fetchedAt, stale: false };
+  try {
+    await requireNetwork();
+    const headers: Record<string, string> = { Accept: "application/rss+xml, application/atom+xml, application/xml, text/xml" };
+    if (validCache?.etag) headers["If-None-Match"] = validCache.etag;
+    if (validCache?.lastModified) headers["If-Modified-Since"] = validCache.lastModified;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
+    let response: Response;
+    try { response = await fetch(BASE + kind, { headers, signal: controller.signal }); }
+    finally { clearTimeout(timeout); }
+    const checkedAt = Date.now();
+    if (response.status === 304 && validCache) {
+      const renewed = { ...validCache, fetchedAt: checkedAt };
+      await putCache(cacheKey, renewed);
+      return { items: renewed.items, checkedAt, stale: false };
+    }
+    if (!response.ok) throw new Error(`LiveChart respondió ${response.status}.`);
+    const xml = await response.text();
+    const items = parseLiveChartRss(xml);
+    if (!items.length) throw new Error("LiveChart no entregó elementos reconocibles en el feed.");
+    const next: CachedFeed = { items, fetchedAt: checkedAt, etag: response.headers.get("etag") ?? undefined, lastModified: response.headers.get("last-modified") ?? undefined };
+    await putCache(cacheKey, next);
+    return { items, checkedAt, stale: false };
+  } catch (error) {
+    if (validCache) return { items: validCache.items, checkedAt: validCache.fetchedAt, stale: true };
+    throw error;
+  }
+}
