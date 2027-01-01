@@ -2,7 +2,7 @@
 import { seasons } from "./artwork";
 import { fetchByIds, fetchByMalIds, fetchSeason, searchMany } from "./anilist";
 import type { LiveCtx } from "./schedule";
-import { addSeason, pickMatch, targetSeason } from "./season";
+import { addSeason, pickMatch, seasonCheckKey, seasonTargets } from "./season";
 import { refreshRanking } from "./sources";
 import { isHidiveOnlyForLatam } from "./territorial-licenses";
 import type { LiveInfo, MalInfo, Series, UserState } from "./types";
@@ -96,18 +96,22 @@ export async function syncLive(
     opts.onPatch?.(providerPatches);
   }
 
-  const target = targetSeason(today);
+  const targets = seasonTargets(today);
+  const checkKey = seasonCheckKey(today);
   let added: Series[] = [];
   let season: string | null = null;
-  if (opts.season || state.lastSeasonCheck !== target.label) {
+  if (opts.season || state.lastSeasonCheck !== checkKey) {
     try {
-    const medias = await fetchSeason(target.season, target.year);
-    if(!medias.length)throw new Error("Temporada sin datos");
-    const out = addSeason(linked, medias, today, { live, mal: ctx.mal });
-    added = out.state.series.slice(linked.series.length);
-    for (const m of medias) if (added.some((s) => s.anilistId === m.anilistId)) live[m.anilistId] = m;
-    season = target.label;
-    }catch{warnings.push("La temporada no pudo actualizarse.");}
+      const seasonalMedia = await Promise.all(targets.map((target) => fetchSeason(target.season, target.year)));
+      const medias = seasonalMedia.flat();
+      if (!medias.length) throw new Error("Temporadas sin datos");
+      const out = addSeason(linked, medias, today, { live, mal: ctx.mal });
+      added = out.state.series.slice(linked.series.length);
+      for (const m of medias) if (added.some((s) => s.anilistId === m.anilistId)) live[m.anilistId] = m;
+      season = checkKey;
+    } catch {
+      warnings.push("Las temporadas actuales y próximas no pudieron actualizarse.");
+    }
   }
   return { patches, added, season, live, warnings };
 }

@@ -56,3 +56,8 @@ El lote cubre metadatos como sinopsis, formato, episodios, estudio, géneros y e
 
 El feed de noticias móvil suma Crunchyroll News y Anime Corner a LiveChart y Anime News Network. Crunchyroll mantiene un feed RSS oficial; Anime Corner publica noticias de anime y Japón y expone su feed del sitio. Las cuatro fuentes quedan cacheadas en el teléfono por cuatro horas, con filtros individuales y fallos aislados.
 
+
+
+## Consulta anticipada de temporadas y navegación
+
+El calendario sincroniza la temporada actual y la siguiente desde AniList, así los estrenos futuros pueden quedar preparados antes de su fecha sin esperar a que se acerque el estreno. Los episodios estimados sin emisión real siguen limitados a 13; una cifra superior se conserva cuando la obra ya terminó, es una continuación o la programación real contiene episodios por encima de ese límite. En el calendario móvil, «Ir a una fecha» abre el selector nativo de Android para saltar directamente a cualquier mes y año.

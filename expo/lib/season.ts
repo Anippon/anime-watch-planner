@@ -16,6 +16,24 @@ export function targetSeason(today: string) {
   return seasonOf(addDays(today, 21));
 }
 
+/** Incluye la temporada próxima para que los estrenos confirmados aparezcan con antelación. */
+export function seasonTargets(today: string) {
+  const first = targetSeason(today);
+  const order = ["WINTER", "SPRING", "SUMMER", "FALL"] as const;
+  const labels = ["Invierno", "Primavera", "Verano", "Otoño"] as const;
+  const index = order.indexOf(first.season);
+  const nextIndex = (index + 1) % order.length;
+  const nextYear = first.year + (nextIndex === 0 ? 1 : 0);
+  return [
+    first,
+    { season: order[nextIndex], year: nextYear, label: `${labels[nextIndex]} ${nextYear}` },
+  ];
+}
+
+export function seasonCheckKey(today: string) {
+  return seasonTargets(today).map((season) => `${season.season}-${season.year}`).join("|");
+}
+
 /** Elige entre los resultados de búsqueda el que corresponde a la serie; null si ninguno es seguro. */
 export function pickMatch(s: Series, results: LiveInfo[]): LiveInfo | null {
   const key = (title: string) => norm(title.normalize("NFD").replace(/[\u0300-\u036f]/g, "")

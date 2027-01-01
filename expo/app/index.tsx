@@ -14,11 +14,12 @@ import { StudioBadge } from "@/components/app/StudioBadge";
 import { CinemarkMark } from "@/components/app/CinemarkMark";
 import { Welcome } from "@/components/app/Welcome";
 import { Button } from "@/components/ui/Button";
+import { DateField } from "@/components/native";
 import { Text } from "@/components/ui/Text";
 import { useStore } from "@/lib/app-store";
 import { extraItems } from "@/lib/catchup";
 import {
-  addDays, dayPlan, manualPremiereWaitItems, DAY_NAMES, DAY_SHORT, EP_MINUTES, FILM_LABEL, fridaySlot, hypeOf, liveOf, longDate, openUrl, parseISO, pendingItems, shortDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekday, weekStart,
+  addDays, dayPlan, manualPremiereWaitItems, DAY_NAMES, DAY_SHORT, EP_MINUTES, FILM_LABEL, fridaySlot, hypeOf, liveOf, longDate, openUrl, parseISO, pendingItems, shortDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, toISO, weekday, weekStart,
   type PendingItem, type PlanItem,
 } from "@/lib/schedule";
 import type { Film, FilmType, Series } from "@/lib/types";
@@ -153,6 +154,10 @@ export default function HomeScreen() {
         <Pressable accessibilityRole="button" onPress={() => setDate(today)} className="h-[44px] items-center justify-center rounded-control bg-card px-4 active:opacity-70">
           <Text className="text-[15px] font-bold">Hoy</Text>
         </Pressable>
+      </View>
+
+      <View className="items-end">
+        <DateField label="Ir a una fecha" value={parseISO(date)} onChange={(next) => setDate(toISO(next))} />
       </View>
 
       <View className="flex-row gap-inline">

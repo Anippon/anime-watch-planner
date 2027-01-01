@@ -18,7 +18,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { getStarter, getState, saveState } from "./api.gen";
 import { useLovableSession } from "./lovable-auth-phone";
 import { toggleEpisode, toISO, type LiveCtx } from "./schedule";
-import { targetSeason } from "./season";
+import { seasonCheckKey } from "./season";
 import { applySync, needsLink, syncLive, syncMal } from "./sync";
 import { DEFAULT_NOTIFICATION_SETTINGS, DEFAULT_SETTINGS, type Film, type LiveInfo, type MalInfo, type Series, type UserState } from "./types";
 import { removeRating, writeRating, type RatingCategory, type RatingTarget } from "./ratings";
@@ -302,7 +302,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (mode === "account"){lastBackground=Date.now();void startBackgroundDownload(doc.local,cached.data);}
         if (backup) void flush(true);
         const next = doc.local;
-        needsRefresh = next.films.some(f=>f.anilistId && !cached.data[f.anilistId]) || next.series.some(s => needsLink(s) || seasons(s).some(p=>p.anilistId && !cached.data[p.anilistId]?.cover)) || next.lastSeasonCheck !== targetSeason(today).label;
+        needsRefresh = next.films.some(f=>f.anilistId && !cached.data[f.anilistId]) || next.series.some(s => needsLink(s) || seasons(s).some(p=>p.anilistId && !cached.data[p.anilistId]?.cover)) || next.lastSeasonCheck !== seasonCheckKey(today);
         startup=setTimeout(resume,2000);
       } catch {
         if (tag === generation.current) setFailed(true);
