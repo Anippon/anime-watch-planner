@@ -65,6 +65,6 @@ export default function AssistantScreen(){
     </ScrollView>
     <TextInput className="min-h-[52px] max-h-[120px] rounded-control bg-secondary px-3 py-3" style={{color:colors.foreground,backgroundColor:colors.card,fontSize:16}} accessibilityLabel="Consulta o instrucción para la IA" placeholder="Pregunta o escribe una instrucción…" placeholderTextColor="#888" value={input} onChangeText={setInput} multiline maxLength={1000} editable={!busy} onSubmitEditing={()=>void send()}/>
     <Button disabled={!canSend} onPress={()=>void send()}>Enviar</Button>
-    <Text className="text-[12px] text-muted-foreground">La traducción masiva ocupa una solicitud por sinopsis; Gemini puede detenerse al llegar al límite diario y la cola queda guardada.</Text>
-  </View>;
+    <Text className="text-[12px] text-muted-foreground">La traducción masiva consume una solicitud por tramo de texto; Gemini puede detenerse al llegar al límite diario y la cola queda guardada.</Text>
+  </View></KeyboardAvoidingView>;
 }
