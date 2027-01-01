@@ -1,7 +1,7 @@
 import { getCache, putCache } from "./cache-db";
 import { requireNetwork } from "./network-policy";
 
-export type AnimeFeedKind = "episodes" | "headlines" | "ann";
+export type AnimeFeedKind = "headlines" | "ann";
 export type LiveChartFeedItem = {
   id: string;
   source: "LiveChart" | "Anime News Network";
@@ -25,7 +25,6 @@ type CachedFeed = {
 };
 
 const FEEDS: Record<AnimeFeedKind, { url: string; source: LiveChartFeedItem["source"] }> = {
-  episodes: { url: "https://www.livechart.me/feeds/episodes", source: "LiveChart" },
   headlines: { url: "https://www.livechart.me/feeds/headlines", source: "LiveChart" },
   ann: { url: "https://www.animenewsnetwork.com/news/rss.xml?ann-edition=w", source: "Anime News Network" },
 };

@@ -6,9 +6,11 @@ import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { WorkArtworkCover } from "@/components/app/WorkArtworkCover";
 import { WorkTitle } from "@/components/app/WorkTitle";
 import { StudioBadge } from "@/components/app/StudioBadge";
+import { ServiceLink } from "@/components/app/ServiceLink";
 import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
-import { GENRES,workKey,type CatalogFormat,type CatalogStatus,type Provider,type Work } from "@/lib/catalog";
+import { GENRES,findCatalogWork,workKey,type CatalogFormat,type CatalogStatus,type Provider,type Work } from "@/lib/catalog";
+import { localStreamingServices } from "@/lib/territorial-licenses";
 import { downloadInfo,freshPage,libraryPage,libraryWorks,onlinePage,storedPage,type DownloadInfo,type Query,type StoredPage } from "@/lib/local-catalog";
 import { downloadOfflineCatalog,OFFLINE_SOURCE,type Progress } from "@/lib/offline-download";
 import { getNetworkMode, networkReady, subscribeNetworkMode } from "@/lib/network-policy";
@@ -153,6 +155,7 @@ export default function CatalogScreen(){
       {searchMode==="title"?<Button onPress={()=>submit()}>Buscar en el catálogo</Button>:null}
       {searchMode==="title"?<View className="flex-row gap-stack"><Button variant="tinted" onPress={()=>setShowFilters(v=>!v)}>{showFilters?"Ocultar filtros":"Filtros · "+([yearFilter,GENRES.find(g=>g.key===genreFilter)?.label,studioFilter.trim(),platformFilter?rows.flatMap(w=>w.streamingSites??[]).find(p=>p.trim().toLocaleLowerCase()===platformFilter):""].filter(Boolean).join(" · ")||"Sin filtros")}</Button><Button variant="ghost" onPress={()=>router.push("/mejor")}>Lo mejor</Button></View>:null}
       {searchMode==="title"?<Button variant="tinted" onPress={()=>router.push("/livechart")}>Noticias de anime</Button>:null}
+      {searchMode==="title"?<Button variant="ghost" onPress={()=>router.push("/coleccion")}>Mi colección de películas y especiales</Button>:null}
       {searchMode==="title"&&showFilters?<View className="gap-stack">
       <View className="flex-row flex-wrap gap-stack">
         {filters.map(f=><Pressable key={f.value} accessibilityRole="button" accessibilityState={{selected:f.value===format}} onPress={()=>reset(query,f.value)} className={f.value===format?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}>
@@ -248,12 +251,15 @@ export default function CatalogScreen(){
         const live=w.anilistId?ctx.live[w.anilistId]:undefined;
         const ids={anilistId:w.anilistId??null,malId:w.malId??live?.malId??null};
         const images=[w.cover,live?.cover,...(live?.previousCovers??[])].map(url=>artworkCandidate(url,ids)).filter((image):image is ArtworkCandidate=>!!image);
+        const saved=state?findCatalogWork(state,w):undefined;
+        const savedSites=saved?("territorialLicenseEvidence" in saved?localStreamingServices(saved.territorialLicenseEvidence,saved.platform):saved.platform!=="Otra"?[saved.platform]:[]):[];
         return <Pressable accessibilityRole="button" className="flex-row gap-stack rounded-card bg-card p-item" onPress={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(w),title:w.title}})}>
           <WorkArtworkCover ids={ids} candidates={images} fallbackUrl={w.cover} title={w.title} className="h-[96px] w-[64px]"/>
           <View className="flex-1 justify-center gap-inline">
             <WorkTitle romaji={w.romaji} english={w.english??(w.source==="AniList"?w.title:null)} fallback={`${w.title} ›`} primaryClassName="font-bold text-[16px]" secondaryClassName="text-[12px] text-muted-foreground"/>
             <StudioBadge malId={ids.malId} name={w.studios?.[0]??live?.studio}/>
             <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4)??w.year,w.episodes&&w.episodes+" ep.",w.score!=null&&"★ "+w.score+" ("+w.source+")",w.votes!=null&&w.votes.toLocaleString("es-CL")+" votos",!(w.score&&w.score>0)&&w.popularity!=null&&"Hype inicial: "+w.popularity.toLocaleString("es-CL")+" seguidores"].filter(Boolean).join(" · ")}</Text>
+            {savedSites.length?<View className="flex-row flex-wrap items-center gap-1">{savedSites.slice(0,5).map(site=><ServiceLink key={site} service={site} url="" label={site} accessibilityLabel={site} compact iconOnly disabled/>)}</View>:null}
             {w.nextAiring?<AiringCountdown {...w.nextAiring} compact/>:null}
           </View>
         </Pressable>;

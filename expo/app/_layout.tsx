@@ -108,8 +108,8 @@ export default function RootLayout() {
                         <Stack.Screen name="mejor" options={{ headerShown: true, title: "Lo mejor" }} />
                         <Stack.Screen name="ponerse-al-dia" options={{ headerShown: true, title: "Ponerme al día" }} />
                         <Stack.Screen name="banca" options={{ headerShown:true,title:"Banca",headerBackVisible:false }} />
-                        <Stack.Screen name="pendientes" options={{ headerShown:true,title:"Pendientes",headerBackVisible:false }} />
-                        <Stack.Screen name="coleccion" options={{ headerShown:true,title:"Colección",headerBackVisible:false }} />
+                        <Stack.Screen name="pendientes" options={{ headerShown:true,title:"Pendientes",headerBackVisible:true }} />
+                        <Stack.Screen name="coleccion" options={{ headerShown:true,title:"Películas y especiales",headerBackVisible:true }} />
                         <Stack.Screen name="vincular" options={{ headerShown: true, title: "Elegir ficha" }} />
                         <Stack.Screen name="obra/[key]" options={{ headerShown: true, title: "Ficha de anime" }} />
                         <Stack.Screen name="cuenta" options={{ headerShown: true, title: "Cuenta y ajustes", headerBackTitle: "Calendario",headerBackVisible:false }} />

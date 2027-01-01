@@ -33,7 +33,8 @@ type Row =
   | { k: "film"; id: string; type: FilmType; film: Film | null }
   | { k: "note"; id: string; text: string }
   | { k: "wait"; id: string; series: Series; premiere: string }
-  | { k: "pending"; id: string; it: PendingItem };
+  | { k: "pending"; id: string; it: PendingItem }
+  | { k: "action"; id: string; label: string };
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
@@ -93,6 +94,7 @@ export default function HomeScreen() {
   if (pending.length) {
     rows.push({ k: "group", id: "g-pend", label: "Pendientes", right: `${pending.length} sin ver` });
     for (const it of pending.slice(0, 30)) rows.push({ k: "pending", id: `p-${it.series.id}-${it.info.ep}`, it });
+    rows.push({ k: "action", id: "all-pending", label: `Ver lista completa · ${pending.length}` });
   }
 
   const header = (
@@ -190,6 +192,7 @@ export default function HomeScreen() {
         </View>
       );
     }
+    if (row.k === "action") return <Button variant="tinted" onPress={() => router.push("/pendientes")}>{row.label}</Button>;
     if (row.k === "note") return <Text className="rounded-card bg-card p-inset text-[15px] text-muted-foreground">{row.text}</Text>;
     if (row.k === "wait") return <Pressable accessibilityRole="button" accessibilityLabel={"Cupo en espera para " + row.series.title + "; estrena el " + shortDate(row.premiere)} onPress={() => router.push("/serie/" + row.series.id)} className="gap-inline rounded-card bg-card p-inset"><Text className="font-bold">{row.series.title}</Text><Text className="text-[13px] text-muted-foreground">Cupo en espera · estrena el {shortDate(row.premiere)}</Text></Pressable>;
     if (row.k === "pending") {
@@ -285,9 +288,9 @@ export default function HomeScreen() {
             <Check checked={row.item.watched} disabled={info.ep == null || future} label={`Visto: ${s.title}`} onToggle={() => info.ep != null && store.toggleWatched(s.id, info.ep)} />
           </View>
         </View>
-        {links.length?<View className="flex-row flex-wrap gap-inline">{links.map(link=>
+        {links.length?<View className="flex-row flex-wrap items-center gap-1">{links.map(link=>
           <ServiceLink key={link.site} service={link.manual?"Manual":link.site} url={link.url}
-            label={streamLinkLabel(link)} accessibilityLabel={streamLinkAccessibilityLabel(link,s.title)} />)}</View>:null}
+            label={streamLinkLabel(link)} accessibilityLabel={streamLinkAccessibilityLabel(link,s.title)} compact={!link.manual} iconOnly={!link.manual} />)}</View>:null}
       </View>
     );
   };

@@ -2,6 +2,7 @@ import { useEffect,useMemo,useState } from "react";
 import { FlatList,Modal,Pressable,TextInput,View } from "react-native";
 import { useLocalSearchParams,useRouter } from "expo-router";
 import { Button } from "@/components/ui/Button";
+import { ServiceLink } from "@/components/app/ServiceLink";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { CinemarkMark } from "@/components/app/CinemarkMark";
@@ -64,7 +65,7 @@ export default function Collection(){
           <WorkArtworkCover ids={ids} candidates={images} fallbackUrl={f.cover} title={f.title} className="w-[60px] h-[88px]"/>
           <View className="flex-1 justify-center gap-inline">
             <Pressable accessibilityRole="button" onPress={()=>router.push({pathname:"/serie/[id]",params:{id:f.id}})}><WorkTitle romaji={live?.titleRomaji} english={live?.titleEnglish} fallback={f.title+" ›"} primaryClassName="font-bold" secondaryClassName="text-[12px] text-muted-foreground"/></Pressable>
-            {f.cinemarkIquique?<CinemarkMark compact/>:null}<StudioBadge malId={ids.malId} name={live?.studio??f.studio}/><Text>{FILM_LABEL[f.type]} · {f.watched?"Visto":"Pendiente"}</Text>{dates.has(f.id)?<Text className="text-primary">Previsto: {shortDate(dates.get(f.id)!)}</Text>:f.date?<Text className="text-muted-foreground">{shortDate(f.date)}</Text>:null}
+            {f.cinemarkIquique?<CinemarkMark compact/>:null}<StudioBadge malId={ids.malId} name={live?.studio??f.studio}/><Text>{FILM_LABEL[f.type]} · {f.watched?"Visto":"Pendiente"}</Text>{dates.has(f.id)?<Text className="text-primary">Previsto: {shortDate(dates.get(f.id)!)}</Text>:f.date?<Text className="text-muted-foreground">{shortDate(f.date)}</Text>:null}{f.platform&&f.platform!=="Otra"?<View className="self-start"><ServiceLink service={f.platform} url="" label={f.platform} accessibilityLabel={f.platform} compact iconOnly disabled/></View>:null}
             <Pressable accessibilityRole="button" accessibilityLabel={"Eliminar "+f.title+" de la colección"} onPress={()=>removeFilm(f)} className="self-start rounded-control px-2 py-1"><Text className="text-[13px] font-semibold text-destructive">Eliminar de la colección</Text></Pressable>
           </View>
         </View>;

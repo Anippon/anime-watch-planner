@@ -11,8 +11,7 @@ import { useThemeColors } from "@/lib/theme";
 const tabs=[
   {path:"/",label:"Calendario",icon:"calendar"},
   {path:"/banca",label:"Banca",icon:"tray"},
-  {path:"/pendientes",label:"Pendientes",icon:"clock"},
-  {path:"/coleccion",label:"Colección",icon:"books.vertical"},
+  {path:"/livechart",label:"Noticias",icon:"newspaper"},
   {path:"/catalogo",label:"Catálogo",icon:"magnifyingglass"},
   {path:"/cuenta",label:"Ajustes",icon:"gearshape"},
 ] as const;

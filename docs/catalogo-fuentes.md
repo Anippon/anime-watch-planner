@@ -36,3 +36,10 @@ La app integra sus feeds RSS públicos de titulares y episodios recientes como u
 ## Feed de noticias
 
 La vista Noticias combina titulares públicos de LiveChart y el feed de noticias de Anime News Network (https://www.animenewsnetwork.com/news/rss.xml?ann-edition=w). El feed de episodios recientes de LiveChart permanece separado. Cada fuente se cachea por cuatro horas en SQLite; si una fuente no responde, la vista conserva y muestra las que sí cargaron. Las fichas canónicas y los enlaces de anuncios originales se mantienen separados, las imágenes RSS se muestran cuando la fuente las entrega, y los titulares con coincidencia por nombre con obras guardadas permiten abrir la ficha local. El contenido se presenta en el idioma publicado por cada fuente; las noticias internacionales no confirman licencias ni disponibilidad en Chile.
+
+
+## Navegación móvil y fuentes de noticias
+
+Noticias ocupa una pestaña principal. El feed de episodios recientes se retiró porque no agrega una vista útil al calendario. La colección se abre desde Catálogo; la lista ampliada de episodios pendientes se abre desde el bloque Pendientes del Calendario. Los logos de streaming se mantienen compactos y solo se muestran cuando existe un dato local explícito de plataforma para Chile. Los botones manuales conservan su tratamiento.
+
+Las fichas históricas pueden completarse incrementalmente: SQLite guarda los datos por ID estable y fecha/versión, la descarga se reanuda por tandas y se consulta solo lo que falta o venció. La caché de imágenes evita repetir descargas cuando portada y hash permanecen iguales. Esa carga histórica por lotes queda como fase siguiente; en este cambio no se inicia una descarga masiva.
