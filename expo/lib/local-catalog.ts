@@ -1,5 +1,5 @@
 import { cacheDatabase, getCache } from "./cache-db";
-import { catalogPage, fromWorkKey, workKey, type CatalogFormat, type CatalogStatus, type Provider, type Work, type CatalogFilters } from "./catalog";
+import { catalogPage, catalogWork, fromWorkKey, workKey, type CatalogFormat, type CatalogStatus, type Provider, type Work, type CatalogFilters } from "./catalog";
 import { normalizeTitle, searchable } from "./catalog-record";
 import { localCatalogQuery } from "./catalog-query";
 import { readDisk, writeDisk } from "./disk";
@@ -11,6 +11,10 @@ export const OFFLINE_KEY="catalog-offline-active-v1";
 export async function downloadInfo(){return getCache<DownloadInfo>(OFFLINE_KEY);}
 export type StoredPage={rows:Work[];page:number;more:boolean;provider?:Provider;origin:"offline"|"saved"|"online"|"library";at:number};
 export type Query={q:string;page:number;format:CatalogFormat;status:CatalogStatus;provider?:Provider;online?:boolean}&CatalogFilters;
+export type DetailBatchProgress={total:number;processed:number;remaining:number;updated:number;skipped:number;error?:string};
+type DetailBatchState={queue:string[];cursor:number;checked:Record<string,number>};
+const DETAIL_BATCH_KEY="catalog-library-detail-batch-v1";
+const DETAIL_CHECK_TTL=30*86400000;
 const SIZE=20;
 const mem=new Map<string,StoredPage>();
 const workMemory=new Map<string,Work>();
@@ -58,6 +62,45 @@ export async function rememberWorks(rows:Work[]){
     }
   }catch{/* Exact page cache remains available. */}
 }
+/** Fills the local detail cache for saved library titles in small, resumable batches. */
+export async function enrichLibraryDetails(works:Work[],onProgress?:(value:DetailBatchProgress)=>void,batchSize=6):Promise<DetailBatchProgress>{
+  const now=Date.now(),limit=Math.max(1,Math.min(12,Math.floor(batchSize)||6));
+  const saved=await getCache<DetailBatchState>(DETAIL_BATCH_KEY);
+  const state:DetailBatchState={queue:Array.isArray(saved?.queue)?saved.queue.filter(k=>!!fromWorkKey(k)):[],cursor:Math.max(0,Math.min(saved?.cursor??0,saved?.queue?.length??0)),checked:saved?.checked&&typeof saved.checked==="object"?saved.checked:{}};
+  const byKey=new Map<string,Work>(works.flatMap(w=>{const key=workKey(w);return key?[[key,w] as const]:[]}));
+  for(const [key] of byKey){
+    if((state.checked[key]??0)>now-DETAIL_CHECK_TTL||state.queue.includes(key))continue;
+    // A rich local record needs no network request. Missing summaries/studios are queued.
+    const cached=await savedWork(key);
+    if(cached?.synopsis?.trim()&&(cached.studios?.length||cached.genres?.length||cached.streamingSites?.length)){
+      state.checked[key]=now;
+      continue;
+    }
+    state.queue.push(key);
+  }
+  const persist=async()=>{if(!await putCache(DETAIL_BATCH_KEY,state))throw new Error("No se pudo guardar el avance local del lote.");};
+  await persist();
+  const total=state.queue.length-state.cursor;
+  let processed=0,updated=0,skipped=0,error:string|undefined;
+  const report=()=>onProgress?.({total,processed,remaining:Math.max(0,state.queue.length-state.cursor),updated,skipped,...(error?{error}:{})});
+  while(state.cursor<state.queue.length&&processed<limit){
+    const key=state.queue[state.cursor]!;
+    const ids=fromWorkKey(key);
+    if(!ids||!byKey.has(key)){state.cursor++;processed++;skipped++;await persist();report();continue;}
+    try{
+      const detail=await catalogWork(ids,true);
+      await rememberWorks([detail]);
+      state.checked[key]=Date.now();state.cursor++;processed++;updated++;
+      await persist();report();
+    }catch(e){error=e instanceof Error?e.message:"No se pudo actualizar esta ficha.";report();break;}
+  }
+  const remaining=Math.max(0,state.queue.length-state.cursor);
+  if(!remaining){state.queue=[];state.cursor=0;await persist();}
+  const result={total,processed,remaining,updated,skipped,...(error?{error}:{})};
+  report();
+  return result;
+}
+
 export function onlinePage(q:Query):Promise<StoredPage>{
   const k=key(q);
   let job=active.get(k);

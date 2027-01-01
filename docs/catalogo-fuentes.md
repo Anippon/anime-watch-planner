@@ -43,3 +43,10 @@ La vista Noticias combina titulares públicos de LiveChart y el feed de noticias
 Noticias ocupa una pestaña principal. El feed de episodios recientes se retiró porque no agrega una vista útil al calendario. La colección se abre desde Catálogo; la lista ampliada de episodios pendientes se abre desde el bloque Pendientes del Calendario. Los logos de streaming se mantienen compactos y solo se muestran cuando existe un dato local explícito de plataforma para Chile. Los botones manuales conservan su tratamiento.
 
 Las fichas históricas pueden completarse incrementalmente: SQLite guarda los datos por ID estable y fecha/versión, la descarga se reanuda por tandas y se consulta solo lo que falta o venció. La caché de imágenes evita repetir descargas cuando portada y hash permanecen iguales. Esa carga histórica por lotes queda como fase siguiente; en este cambio no se inicia una descarga masiva.
+
+
+## Completar fichas anime guardadas por tandas
+
+Desde Catálogo se pueden enriquecer los metadatos de las obras anime ya guardadas en calendario, banca, descartadas y colección. Cada ejecución consulta como máximo seis obras por sus IDs exactos MAL/AniList y escribe el resultado a la caché local; el cursor queda en SQLite después de cada título. Al volver a ejecutar, retoma las pendientes, evita reconsultar obras completas o revisadas en los últimos 30 días y deja en cola las fallidas. Funciona con red y no bloquea las fichas locales existentes.
+
+El lote cubre metadatos como sinopsis, formato, episodios, estudio, géneros y enlaces de streaming que entrega cada fuente. No es una descarga de todas las imágenes internas ni de metadatos live action: la portada visible se reutiliza con la caché local de imágenes y las otras fuentes requieren otro proveedor. No se guardan credenciales de streaming ni se infiere disponibilidad chilena de enlaces globales.

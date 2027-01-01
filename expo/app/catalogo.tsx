@@ -11,7 +11,7 @@ import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
 import { GENRES,findCatalogWork,workKey,type CatalogFormat,type CatalogStatus,type Provider,type Work } from "@/lib/catalog";
 import { localStreamingServices } from "@/lib/territorial-licenses";
-import { downloadInfo,freshPage,libraryPage,libraryWorks,onlinePage,storedPage,type DownloadInfo,type Query,type StoredPage } from "@/lib/local-catalog";
+import { downloadInfo,enrichLibraryDetails,freshPage,libraryPage,libraryWorks,onlinePage,storedPage,type DetailBatchProgress,type DownloadInfo,type Query,type StoredPage } from "@/lib/local-catalog";
 import { downloadOfflineCatalog,OFFLINE_SOURCE,type Progress } from "@/lib/offline-download";
 import { getNetworkMode, networkReady, subscribeNetworkMode } from "@/lib/network-policy";
 import { cacheDatabase } from "@/lib/cache-db";
@@ -32,6 +32,7 @@ export default function CatalogScreen(){
   const [yearFilter,setYearFilter]=useState(""),[seasonFilter,setSeasonFilter]=useState("all"),[scoreFilter,setScoreFilter]=useState(""),[votesFilter,setVotesFilter]=useState(""),[genreFilter,setGenreFilter]=useState(""),[studioFilter,setStudioFilter]=useState(""),[unscored,setUnscored]=useState(false),[libraryFilter,setLibraryFilter]=useState<""|"in"|"out">(""),[platformFilter,setPlatformFilter]=useState(""),[sort,setSort]=useState<"popularity"|"followers"|"score"|"date"|"alpha">("popularity");
   const [status,setStatus]=useState<CatalogStatus>("all"),[format,setFormat]=useState<CatalogFormat>("ALL");
   const [online,setOnline]=useState(false),[download,setDownload]=useState<DownloadInfo>(),[progress,setProgress]=useState<Progress>(),[downloadError,setDownloadError]=useState("");
+  const [detailsBusy,setDetailsBusy]=useState(false),[detailsProgress,setDetailsProgress]=useState<DetailBatchProgress>(),[detailsError,setDetailsError]=useState("");
   const [policy,setPolicy]=useState(getNetworkMode);
   useEffect(()=>{void networkReady().then(()=>{setPolicy(getNetworkMode());if(getNetworkMode()==="online")setOnline(true);});return subscribeNetworkMode(()=>{setPolicy(getNetworkMode());setOnline(getNetworkMode()==="online");setPage(1);});},[]);
   const [sqlite,setSqlite]=useState<boolean>();
@@ -118,6 +119,13 @@ export default function CatalogScreen(){
     catch(e){setDownloadError(e instanceof Error?e.message:"No se pudo descargar el catálogo.");}
     finally{importingRef.current=false;setProgress(undefined);}
   };
+  const completeLibraryDetails=async()=>{
+    if(detailsBusy||!library.length)return;
+    setDetailsBusy(true);setDetailsError("");
+    try{setDetailsProgress(await enrichLibraryDetails(library,setDetailsProgress,6));}
+    catch(e){setDetailsError(e instanceof Error?e.message:"No se pudieron completar las fichas guardadas.");}
+    finally{setDetailsBusy(false);}
+  };
   // Un identificador o enlace de MAL/AniList abre la ficha exacta sin buscar por texto.
   const submit=()=>{
     const text=input.trim();
@@ -156,6 +164,10 @@ export default function CatalogScreen(){
       {searchMode==="title"?<View className="flex-row gap-stack"><Button variant="tinted" onPress={()=>setShowFilters(v=>!v)}>{showFilters?"Ocultar filtros":"Filtros · "+([yearFilter,GENRES.find(g=>g.key===genreFilter)?.label,studioFilter.trim(),platformFilter?rows.flatMap(w=>w.streamingSites??[]).find(p=>p.trim().toLocaleLowerCase()===platformFilter):""].filter(Boolean).join(" · ")||"Sin filtros")}</Button><Button variant="ghost" onPress={()=>router.push("/mejor")}>Lo mejor</Button></View>:null}
       {searchMode==="title"?<Button variant="tinted" onPress={()=>router.push("/livechart")}>Noticias de anime</Button>:null}
       {searchMode==="title"?<Button variant="ghost" onPress={()=>router.push("/coleccion")}>Mi colección de películas y especiales</Button>:null}
+      {searchMode==="title"?<Button variant="tinted" disabled={detailsBusy||policy==="offline"||!library.length} onPress={()=>void completeLibraryDetails()}>{detailsBusy?"Completando fichas…":`Completar fichas anime guardadas · ${library.length}`}</Button>:null}
+      {searchMode==="title"&&detailsProgress?<Text accessibilityLiveRegion="polite" className="text-muted-foreground text-xs">{detailsProgress.total===0?"Las fichas guardadas ya tienen sus datos locales.":`Lote: ${detailsProgress.processed}/${detailsProgress.total} · actualizadas ${detailsProgress.updated} · quedan ${detailsProgress.remaining}`}</Text>:null}
+      {searchMode==="title"&&detailsError?<Text accessibilityRole="alert" className="text-destructive text-xs">{detailsError}</Text>:null}
+      {searchMode==="title"&&detailsProgress?.error?<Text accessibilityRole="alert" className="text-destructive text-xs">No se pudo completar el lote; puedes reintentar y seguirá desde esa ficha.</Text>:null}
       {searchMode==="title"&&showFilters?<View className="gap-stack">
       <View className="flex-row flex-wrap gap-stack">
         {filters.map(f=><Pressable key={f.value} accessibilityRole="button" accessibilityState={{selected:f.value===format}} onPress={()=>reset(query,f.value)} className={f.value===format?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}>
