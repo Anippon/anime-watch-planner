@@ -156,6 +156,15 @@ export function licensedLatamServices(evidence: TerritorialLicenseEvidence[] | n
 }
 
 const KNOWN_TITLE_LICENSES: Readonly<Record<string, TerritorialLicenseEvidence[]>> = {
+  "al-186497": [
+    { service: "Netflix", variant: "CL", countryCode: "CL", territory: null, exclusions: [], claim: "licensed", sourceUrl: "https://www.justwatch.com/cl/serie/rompiendo-el-hielo", checkedAt: "2026-12-31" },
+  ],
+  "mal-60852": [
+    { service: "Netflix", variant: "CL", countryCode: "CL", territory: null, exclusions: [], claim: "licensed", sourceUrl: "https://www.justwatch.com/cl/serie/rompiendo-el-hielo", checkedAt: "2026-12-31" },
+  ],
+  "al-213805": [
+    { service: "Netflix", variant: "CL", countryCode: "CL", territory: null, exclusions: [], claim: "licensed", sourceUrl: "https://www.justwatch.com/cl/serie/rompiendo-el-hielo", checkedAt: "2026-12-31" },
+  ],
   "dragon-ball-super-beerus": [
     { service: "Crunchyroll", variant: "CL", countryCode: "CL", territory: null, exclusions: [], claim: "licensed", sourceUrl: "https://www.crunchyroll.com/series/G8DHV7W21/dragon-ball-super", checkedAt: "2026-12-31" },
     { service: "Netflix", variant: "CL", countryCode: "CL", territory: null, exclusions: [], claim: "licensed", sourceUrl: "https://www.netflix.com/title/80156769", checkedAt: "2026-12-31" },
@@ -167,7 +176,7 @@ const KNOWN_TITLE_LICENSES: Readonly<Record<string, TerritorialLicenseEvidence[]
 
 /** Adds verified provider evidence to existing local records without replacing user data. */
 export function applyKnownTerritorialLicenses(series: Series): Series {
-  const known = KNOWN_TITLE_LICENSES[series.id];
+  const known = KNOWN_TITLE_LICENSES[series.id] ?? (series.anilistId ? KNOWN_TITLE_LICENSES[`al-${series.anilistId}`] : undefined);
   if (!known) return series;
   const existing = series.id === "dragon-ball-super-beerus" ? [] : (series.territorialLicenseEvidence ?? []);
   return { ...series, territorialLicenseEvidence: normalizeTerritorialLicenses([...existing, ...known]) };
