@@ -1,5 +1,5 @@
 import { useMemo,useState } from "react";
-import { ActivityIndicator,ScrollView,TextInput,View } from "react-native";
+import { ActivityIndicator,KeyboardAvoidingView,Platform,ScrollView,TextInput,View } from "react-native";
 import { useStore } from "@/lib/app-store";
 import { useLovableSession } from "@/lib/lovable-auth-phone";
 import { askLibraryAgent,readPair,type AgentProposal } from "@/lib/agent-client";
@@ -55,7 +55,7 @@ export default function AssistantScreen(){
     finally{setBusy(false);}
   };
   const canSend=!!input.trim()&&!busy&&!!state;
-  return <View className="flex-1 bg-background px-inset py-item gap-item">
+  return <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="android"?"height":"padding"} keyboardVerticalOffset={0}><View className="flex-1 bg-background px-inset py-item gap-item">
     <Text className="text-[14px] text-muted-foreground">Consulta en español los datos que ya guarda la app. La IA responde con evidencia local; las respuestas pueden contener errores. Las acciones de biblioteca se confirman con un mensaje y se guardan en el teléfono.</Text>
     <ScrollView className="flex-1" contentContainerStyle={{gap:12,paddingBottom:12}} keyboardShouldPersistTaps="handled">
       {messages.map((m,i)=><View key={i} className={`max-w-[94%] rounded-card p-inset gap-inline ${m.role==="user"?"self-end bg-secondary":"self-start bg-card"}`}>
@@ -63,7 +63,7 @@ export default function AssistantScreen(){
       </View>)}
       {busy?<View className="self-start flex-row items-center gap-inline rounded-card bg-card p-item"><ActivityIndicator color={colors.primary}/><Text className="text-[13px] text-muted-foreground">Revisando la biblioteca…</Text></View>:null}
     </ScrollView>
-    <TextInput className="min-h-[52px] max-h-[120px] rounded-control bg-secondary px-3 py-3 text-foreground" style={{color:colors.foreground}} accessibilityLabel="Consulta o instrucción para la IA" placeholder="Pregunta o escribe una instrucción…" placeholderTextColor="#888" value={input} onChangeText={setInput} multiline maxLength={1000} editable={!busy} onSubmitEditing={()=>void send()}/>
+    <TextInput className="min-h-[52px] max-h-[120px] rounded-control bg-secondary px-3 py-3" style={{color:colors.foreground,backgroundColor:colors.card,fontSize:16}} accessibilityLabel="Consulta o instrucción para la IA" placeholder="Pregunta o escribe una instrucción…" placeholderTextColor="#888" value={input} onChangeText={setInput} multiline maxLength={1000} editable={!busy} onSubmitEditing={()=>void send()}/>
     <Button disabled={!canSend} onPress={()=>void send()}>Enviar</Button>
     <Text className="text-[12px] text-muted-foreground">La traducción masiva ocupa una solicitud por sinopsis; Gemini puede detenerse al llegar al límite diario y la cola queda guardada.</Text>
   </View>;
