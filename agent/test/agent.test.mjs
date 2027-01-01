@@ -195,7 +195,7 @@ test('exhausted provider is skipped even past first three models; only actual at
     return Response.json({allowed:provider==='cerebras',remaining:0,reason:'provider'});
   }})}});
   const req=request();req.headers.set('X-Agent-Quota-Protocol','2');
-  const r=await h(req,e);assert.equal(r.status,200,await r.clone().text());assert.equal((await r.json()).model.provider,'cerebras');
+  const r=await h(req,e);assert.equal(r.status,200,JSON.stringify({response:await r.clone().text(),lastPolicy}));assert.equal((await r.json()).model.provider,'cerebras');
   assert.deepEqual(reserves,['openrouter','gemini','groq','cerebras']);assert.equal(lastPolicy.byProvider.find(row=>row.provider==='gemini')?.daily,500,JSON.stringify(lastPolicy));assert.equal(calls,1);
 });
 test('new client still limits each question to three real model attempts',async()=>{
