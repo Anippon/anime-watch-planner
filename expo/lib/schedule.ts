@@ -319,7 +319,6 @@ const SEARCH: Record<string, (q: string) => string> = {
   "Disney+": (q) => `https://www.disneyplus.com/search?q=${q}`,
   "HBO Max": (q) => `https://play.hbomax.com/search?q=${q}`,
   "Paramount+": (q) => `https://www.paramountplus.com/search/?q=${q}`,
-  "Apple TV+": (q) => `https://tv.apple.com/search?term=${q}`,
   "Universal+": (q) => `https://www.universalplus.com/search?q=${q}`,
   HIDIVE: (q) => `https://www.hidive.com/search?q=${q}`,
   YouTube: (q) => `https://www.youtube.com/results?search_query=${q}`,
@@ -335,8 +334,6 @@ const SERVICE_BY_KEY: Record<string, string> = {
   max: "HBO Max",
   paramount: "Paramount+",
   paramountplus: "Paramount+",
-  appletv: "Apple TV+",
-  appletvplus: "Apple TV+",
   universal: "Universal+",
   universalplus: "Universal+",
   hidive: "HIDIVE",
@@ -349,7 +346,6 @@ const OFFICIAL_STREAM_HOSTS: Record<string, string[]> = {
   "Disney+": ["disneyplus.com"],
   "HBO Max": ["max.com", "hbomax.com"],
   "Paramount+": ["paramountplus.com"],
-  "Apple TV+": ["tv.apple.com"],
   "Universal+": ["universalplus.com"],
   HIDIVE: ["hidive.com"],
   YouTube: ["youtube.com", "youtu.be"],
@@ -383,7 +379,7 @@ function isOfficialStreamPage(site: string, rawUrl: string): boolean {
   if (!path.split("/").some(Boolean) || /(?:^|\/)(?:search|find|browse)(?:\/|$)/.test(path)) return false;
   return ![...url.searchParams.keys()].some((key) => /^(?:q|query|term|phrase|search)$/i.test(key));
 }
-export const PLATFORMS = ["Crunchyroll", "Netflix", "Amazon Prime Video", "Disney+", "HBO Max", "Paramount+", "Apple TV+", "Universal+", "HIDIVE", "Multi", "Otra"];
+export const PLATFORMS = ["Crunchyroll", "Netflix", "Amazon Prime Video", "Disney+", "HBO Max", "Paramount+", "Universal+", "HIDIVE", "Multi", "Otra"];
 
 export interface StreamLink {
   site: string;
