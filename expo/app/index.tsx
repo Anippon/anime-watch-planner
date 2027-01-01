@@ -216,7 +216,12 @@ export default function HomeScreen() {
     }
     if (row.k === "film") {
       const f = row.film;
-      if (!f) return <Text className="rounded-card bg-card p-inset text-[15px] text-muted-foreground">No hay nada en la cola de {FILM_LABEL[row.type].toLowerCase()}. Agrégala desde Catálogo.</Text>;
+      if (!f) return (
+        <View className="gap-stack rounded-card bg-card p-inset">
+          <Text className="text-[15px] text-muted-foreground">No hay nada en la cola de {FILM_LABEL[row.type].toLowerCase()}.</Text>
+          <Button variant="tinted" onPress={()=>router.push({pathname:"/coleccion",params:{addManual:"1",filmType:row.type}})}>Agregar película u OVA</Button>
+        </View>
+      );
       const live = f.anilistId ? ctx.live[f.anilistId] : undefined;
       const ids = { anilistId:f.anilistId ?? null, malId:f.malId ?? live?.malId ?? null };
       const images = [live?.cover,...(live?.previousCovers ?? [])].map((url) => artworkCandidate(url,ids)).filter((image): image is ArtworkCandidate => !!image);
