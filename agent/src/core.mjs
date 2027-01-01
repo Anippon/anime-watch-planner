@@ -84,7 +84,10 @@ export function limit(value, fallback, ceiling) {const n=Number(value); return N
 const FREE_BUDGETS=Object.freeze({
   openrouter:{daily:50,minute:4,ceiling:50},
   cloudflare:{daily:40,minute:4,ceiling:40},
-  // Gemini 3.1 Flash-Lite Free tier currently exposes 500 RPD and 15 RPM.\n  // Keep this app-side budget at Google's published limits; availability and\n  // project-specific quotas remain enforced by Google as well.\n  gemini:{daily:500,minute:15,ceiling:500,minuteCeiling:15},
+  // Gemini 3.1 Flash-Lite Free tier currently exposes 500 RPD and 15 RPM.
+  // Keep this app-side budget at Google's published limits; availability and
+  // project-specific quotas remain enforced by Google as well.
+  gemini:{daily:500,minute:15,ceiling:500,minuteCeiling:15},
   groq:{daily:40,minute:4,ceiling:10000},
   cerebras:{daily:20,minute:3,ceiling:10000},
   nvidia:{daily:20,minute:3,ceiling:10000},
