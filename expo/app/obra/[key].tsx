@@ -1,6 +1,6 @@
 import { AgentWorkPanel } from "@/components/app/AgentPanel";
 import { useEffect,useMemo,useState } from "react";
-import { Linking,Pressable,ScrollView,View } from "react-native";
+import { Linking,Modal,Pressable,ScrollView,TextInput,View } from "react-native";
 import { TranslatedText } from "@/components/app/TranslatedText";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { ArtworkGallery } from "@/components/app/ArtworkGallery";
@@ -16,7 +16,7 @@ import { savedWork,rememberWorks } from "@/lib/local-catalog";
 import { officialAnime } from "@/lib/mal-source";
 import { blankSeries, place } from "@/lib/season";
 import { useToast } from "@/components/ui/Toast";
-import { DAY_NAMES, openUrl } from "@/lib/schedule";
+import { addDays, DAY_NAMES, openUrl, weekday } from "@/lib/schedule";
 import { uniqueServiceSites, serviceBrand } from "@/lib/service-brand";
 import { useStore } from "@/lib/app-store";
 import { Cover } from "@/components/app/parts";
@@ -26,7 +26,29 @@ import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
 import { savedTracks } from "@/lib/sources";
 import { copyText } from "@/lib/clipboard";
-import { isHidiveOnlyForLatam, localStreamingServices } from "@/lib/territorial-licenses";
+import { applyKnownTerritorialLicenses, isHidiveOnlyForLatam, localStreamingServices } from "@/lib/territorial-licenses";
+import type { Series } from "@/lib/types";
+
+function validCalendarDate(value:string){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+  const [year,month,day]=value.split("-").map(Number);
+  const date=new Date(Date.UTC(year!,month!-1,day!));
+  return date.getUTCFullYear()===year&&date.getUTCMonth()===month!-1&&date.getUTCDate()===day;
+}
+function finishedWatchEnd(series:Series):string|null{
+  if(!series.premiere||!series.totalEpisodes||!series.days.length)return null;
+  let date=series.premiere,episodes=0;
+  while(episodes<series.totalEpisodes&&episodes<3000){
+    if(series.days.includes(weekday(date)))episodes++;
+    if(episodes<series.totalEpisodes)date=addDays(date,1);
+  }
+  return episodes===series.totalEpisodes?date:null;
+}
+function nextWeekday(date:string){
+  let next=addDays(date,1);
+  while(weekday(next)>4)next=addDays(next,1);
+  return next;
+}
 
 export default function WorkScreen(){
   const params=useLocalSearchParams<{key:string;title?:string;relation?:string;from?:string}>(),router=useRouter(),insets=useSafeAreaInsets();
@@ -36,6 +58,7 @@ export default function WorkScreen(){
   const [relations,setRelations]=useState<WorkRelation[]>([]),[relState,setRelState]=useState<"idle"|"loading"|"ready"|"error">("idle");
   const [musicBusy,setMusicBusy]=useState(false),[musicError,setMusicError]=useState(false);
   const [lastAiringCheck,setLastAiringCheck]=useState<number>();
+  const [startDateDraft,setStartDateDraft]=useState(today),[dateDialog,setDateDialog]=useState(false),[adding,setAdding]=useState(false);
   // Imágenes de la ficha oficial de MyAnimeList (portadas y key visuals de esa misma obra y temporada).
   const [pictures,setPictures]=useState<{id:number;urls:string[]}|null>(null);
   const malForPictures=work?.malId;
@@ -87,7 +110,8 @@ export default function WorkScreen(){
   const songs=savedTracks(musicInfo);
   const liveWork=work?.anilistId?ctx.live[work.anilistId]:undefined;
   const existing=state&&work?findCatalogWork(state,work):undefined;
-  const existingLocalSites=existing && "territorialLicenseEvidence" in existing?localStreamingServices(existing.territorialLicenseEvidence,existing.platform):[];
+  const previewLicenses=series?applyKnownTerritorialLicenses(series):undefined;
+  const existingLocalSites=existing && "territorialLicenseEvidence" in existing?localStreamingServices(existing.territorialLicenseEvidence,existing.platform):localStreamingServices(previewLicenses?.territorialLicenseEvidence,previewLicenses?.platform);
   const rawStreamingSites=work?[...new Set([...(work.streamingSites??[]),...(liveWork?.links??[]).map(link=>link.site)])]:[];
   const workForAdd=work?{...work,streamingSites:existingLocalSites.length?existingLocalSites:(isHidiveOnlyForLatam(rawStreamingSites)?["HIDIVE"]:[])}:undefined;
   const streamingSites=existingLocalSites;
@@ -100,16 +124,66 @@ export default function WorkScreen(){
   const isFilm=["MOVIE","OVA","ONA","SPECIAL","TV_SPECIAL"].includes(work.format??"");
   const hidiveOnly=!isFilm&&isHidiveOnlyForLatam(rawStreamingSites);
   // Agrega la obra y le busca días según los cupos; si no hay cupo libre queda en la banca. Siempre se puede deshacer.
-  const addToCalendar=()=>{
+  const addToCalendar=async(startAt=today)=>{
     if(!state||!workForAdd)return;
-    const added=addCatalogWork(state,workForAdd);
+    setAdding(true);
+    let next=addCatalogWork(state,workForAdd,{startAt});
     const id=workKey(work);
-    const mine=added.series.find(x=>x.id===id);
-    if(!mine)return;
-    if(mine.status==="descartado"){update(st=>addCatalogWork(st,workForAdd));toast.show({message:"Guardada en descartadas: solo HIDIVE, sin proveedor oficial LATAM."});return;}
-    const placed=place(added,mine,today,ctx);
-    update(st=>{const next=addCatalogWork(st,workForAdd);return {...next,series:next.series.map(x=>x.id===id?place(next,x,today,ctx):x)};});
-    toast.show({message:placed.status==="plan"?`En calendario: ${placed.days.map(d=>DAY_NAMES[d]).join(", ")}`:"No hay cupo libre: quedó en la banca",action:{label:"Deshacer",onPress:()=>update(st=>({...st,series:st.series.filter(x=>x.id!==id)}))}});
+    const mine=next.series.find(x=>x.id===id);
+    if(!mine){setAdding(false);return;}
+    if(mine.status==="descartado"){update(()=>next);setAdding(false);toast.show({message:"Guardada en descartadas: solo HIDIVE, sin proveedor oficial LATAM."});return;}
+    const placed=place(next,{...mine,premiere:mine.kind==="finalizado"?startAt:mine.premiere},today,ctx);
+    next={...next,series:next.series.map(x=>x.id===id?placed:x)};
+    let autoAdded=0,relationsFailed=false;
+    const addedIds=[id];
+    // Follow exact AniList sequel edges. Side-story video works attach to the latest season
+    // and use their own release date in the Friday rotation.
+    const visited=new Set([id]);
+    const queue:[Work,string][]=[[work,id]];
+    while(queue.length&&visited.size<24){
+      const [parent,parentId]=queue.shift()!;
+      let edges:WorkRelation[];
+      try{edges=await catalogRelations(parent);}catch{relationsFailed=true;break;}
+      for(const edge of edges){
+        const relation=edge.relation.toUpperCase(),candidateId=workKey(edge.work);
+        const film=["MOVIE","OVA","ONA","SPECIAL","TV_SPECIAL"].includes(edge.work.format??"");
+        const sequel=relation==="SEQUEL"&&!film;
+        const attachedVideo=["SEQUEL","SIDE_STORY"].includes(relation)&&film&&!!edge.work.startDate;
+        if(!candidateId||visited.has(candidateId)||(!sequel&&!attachedVideo))continue;
+        visited.add(candidateId);
+        const parentSeries=next.series.find(x=>x.id===parentId);
+        const parentEnd=parentSeries?.kind==="finalizado"?finishedWatchEnd(parentSeries):null;
+        const childStart=parentEnd?nextWeekday(parentEnd):undefined;
+        const alreadySaved=findCatalogWork(next,edge.work);
+        if(alreadySaved){
+          if(film){
+            next={...next,films:next.films.map(item=>item.id===alreadySaved.id&&item.afterId==null?{...item,afterId:parentId}:item)};
+          }else if("kind" in alreadySaved){
+            let linked={...alreadySaved,relatedTo:alreadySaved.relatedTo??parentId,premiere:alreadySaved.kind==="finalizado"&&!alreadySaved.premiere?childStart??alreadySaved.premiere:alreadySaved.premiere};
+            if(linked.premiere)linked=place(next,linked,today,ctx);
+            next={...next,series:next.series.map(item=>item.id===linked.id?linked:item)};
+            if(sequel)queue.push([edge.work,alreadySaved.id]);
+          }
+          continue;
+        }
+        const beforeCount=next.series.length+next.films.length;
+        next=addCatalogWork(next,edge.work,film?{afterId:parentId}:{relatedTo:parentId,startAt:childStart});
+        if(next.series.length+next.films.length===beforeCount)continue;
+        autoAdded++;
+        addedIds.push(candidateId);
+        if(sequel){
+          const child=next.series.find(x=>x.id===candidateId);
+          if(child){
+            if(child.premiere){const childPlaced=place(next,child,today,ctx);next={...next,series:next.series.map(x=>x.id===candidateId?childPlaced:x)};}
+            queue.push([edge.work,candidateId]);
+          }
+        }
+      }
+    }
+    update(()=>next);
+    setAdding(false);
+    const tail=relationsFailed?" No se pudieron consultar todas las relaciones; puedes reintentar desde Obras relacionadas.":autoAdded?` Se vincularon ${autoAdded} obras relacionadas.`:"";
+    toast.show({message:(placed.status==="plan"?`En calendario desde ${startAt}: ${placed.days.map(d=>DAY_NAMES[d]).join(", ")}`:"No hay cupo libre: quedó en la banca")+tail,action:{label:"Deshacer",onPress:()=>update(st=>({...st,series:st.series.filter(x=>!addedIds.includes(x.id)),films:st.films.filter(x=>!addedIds.includes(x.id))}))}});
   };
   // A downloaded snapshot is not proof of an upcoming movie's exact release day.
   const needsRelease=isFilm&&work.status!=="FINISHED"&&!work.startDate;
@@ -147,7 +221,7 @@ export default function WorkScreen(){
         <Text className="font-semibold">Solo aparece en HIDIVE; no se agregará al calendario ni a la banca porque no hay un proveedor oficial LATAM identificado.</Text>
         <Button variant="tinted" onPress={()=>workForAdd&&update(st=>addCatalogWork(st,workForAdd))}>Guardar en descartadas</Button>
       </View>:<View className="gap-stack">
-        {!isFilm?<Button onPress={addToCalendar}>Añadir al calendario</Button>:null}
+        {!isFilm?<Button disabled={adding} onPress={()=>{if(work.status==="FINISHED"){setStartDateDraft(today);setDateDialog(true);}else void addToCalendar(today);}}>{adding?"Añadiendo…":"Añadir al calendario"}</Button>:null}
         <Button variant={isFilm?"default":"tinted"} onPress={()=>workForAdd&&update(st=>addCatalogWork(st,workForAdd))}>{isFilm?"Añadir a la rotación de viernes":"Añadir a la banca"}</Button>
       </View>:null}
     {state ? <RatingPanel state={state} target="series" id={workKey(work)} onRate={(category, score) => rate("series", workKey(work), score, category)} /> : null}
@@ -155,6 +229,24 @@ export default function WorkScreen(){
       <Text className="font-bold">Sinopsis</Text>
       <TranslatedText text={work.synopsis} spanish={editorialSynopsis(work.malId)} source={work.source} names={[work.title, work.romaji ?? "", ...(work.aliases ?? [])]} />
     </View>:null}
+    <Modal visible={dateDialog} transparent animationType="fade" onRequestClose={()=>setDateDialog(false)}>
+      <View className="flex-1 justify-center bg-black/60 p-margin">
+        <View className="gap-stack rounded-control bg-card p-item">
+          <Text className="text-[18px] font-bold">¿Cuándo quieres empezar?</Text>
+          <Text className="text-muted-foreground">La serie finalizada comenzará en esta fecha y seguirá los días que queden disponibles de lunes a viernes.</Text>
+          <TextInput accessibilityLabel="Fecha de inicio" value={startDateDraft} onChangeText={setStartDateDraft} placeholder="AAAA-MM-DD" keyboardType="numbers-and-punctuation" className="rounded-control bg-secondary px-4 py-3 text-foreground"/>
+          <View className="flex-row gap-inline">
+            <Button variant="tinted" onPress={()=>setStartDateDraft(today)}>Hoy</Button>
+            <Button variant="tinted" onPress={()=>setStartDateDraft(addDays(today,(7-weekday(today))%7||7))}>Próximo lunes</Button>
+          </View>
+          {!validCalendarDate(startDateDraft)?<Text className="text-[13px] text-destructive">Escribe una fecha válida como 2027-01-04.</Text>:null}
+          <View className="flex-row gap-inline">
+            <Button variant="tinted" onPress={()=>setDateDialog(false)}>Cancelar</Button>
+            <View className="flex-1"><Button disabled={!validCalendarDate(startDateDraft)||adding} onPress={()=>{setDateDialog(false);void addToCalendar(startDateDraft);}}>Agregar desde esa fecha</Button></View>
+          </View>
+        </View>
+      </View>
+    </Modal>
     <View className="gap-stack rounded-control bg-card p-item">
       <Text className="font-bold">Obras relacionadas</Text>
       <Button variant="tinted" onPress={()=>void rel()}>{relState==="loading"?"Consultando…":relState==="error"?"Reintentar":"Consultar relaciones"}</Button>
