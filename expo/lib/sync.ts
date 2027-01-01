@@ -1,8 +1,8 @@
 // Copia de src/lib/sync.ts: edita ese archivo y vuelve a copiarlo aquí.
 import { seasons } from "./artwork";
 import { fetchByIds, fetchByMalIds, fetchSeason, fetchUpcoming, searchMany } from "./anilist";
-import type { LiveCtx } from "./schedule";
-import { addSeason, pickMatch, seasonCheckKey, seasonTargets } from "./season";
+import { weekday, type LiveCtx } from "./schedule";
+import { addSeason, blankSeries, norm, pickMatch, place, seasonCheckKey, seasonTargets } from "./season";
 import { refreshRanking } from "./sources";
 import { malOfficialReady, officialList, type MalItem } from "./mal-source";
 import { isHidiveOnlyForLatam } from "./territorial-licenses";
@@ -79,6 +79,43 @@ function mergeMalCandidate(item: LiveInfo, mal: MalItem): LiveInfo {
   };
 }
 
+function addMalOnly(state: UserState, items: MalItem[], today: string, ctx: LiveCtx): { state: UserState; added: Series[] } {
+  const knownIds = new Set([...state.series.map((item) => item.malId), ...state.films.map((item) => item.malId)].filter((id): id is number => id != null));
+  const knownTitles = new Set([...state.series.map((item) => item.title), ...state.films.map((item) => item.title)].map(norm));
+  const months = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const seasonNames: Record<string, string> = { winter: "Invierno", spring: "Primavera", summer: "Verano", fall: "Otoño" };
+  let next = state;
+  const added: Series[] = [];
+  for (const item of items) {
+    if (knownIds.has(item.id) || knownTitles.has(norm(item.title)) || (item.status && ["finished_airing", "cancelled"].includes(item.status))) continue;
+    const exactDate = item.startDate && /^\d{4}-\d{2}-\d{2}$/.test(item.startDate) ? item.startDate : null;
+    const monthMatch = item.startDate?.match(/^(\d{4})-(\d{2})$/);
+    const monthNote = monthMatch ? `Estreno previsto: ${months[Number(monthMatch[2]) - 1]} de ${monthMatch[1]} · día por confirmar` : null;
+    const seasonNote = item.year && item.season ? `Estreno previsto: ${seasonNames[item.season] ?? item.season} ${item.year} · día por confirmar` : item.year ? `Estreno previsto en ${item.year} · fecha por confirmar` : null;
+    const candidate: Series = {
+      ...blankSeries(item.title, "simulcast"),
+      id: `mal-${item.id}`,
+      category: "Estreno nuevo",
+      premiere: exactDate,
+      premiereNote: exactDate ? null : monthNote ?? seasonNote,
+      continuing: item.status === "currently_airing" && !!exactDate && exactDate < today,
+      airDay: exactDate ? weekday(exactDate) : null,
+      studio: item.studios[0] ?? "",
+      hype: item.members ?? 0,
+      totalEpisodes: item.episodes,
+      malId: item.id,
+      cover: item.picture,
+      custom: false,
+    };
+    const placed = exactDate ? place(next, candidate, today, ctx) : candidate;
+    next = { ...next, series: [...next.series, placed] };
+    added.push(placed);
+    knownIds.add(item.id);
+    knownTitles.add(norm(item.title));
+  }
+  return { state: next, added };
+}
+
 /** Enlaza las series con AniList, trae la emisión real y suma los estrenos de la temporada que toca. */
 export async function syncLive(
   state: UserState,
@@ -153,6 +190,7 @@ export async function syncLive(
   if (opts.season || state.lastSeasonCheck !== checkKey) {
     let sourceSucceeded = false;
     const candidates = new Map<number, LiveInfo>();
+    const malOnly = new Map<number, MalItem>();
     try {
       const [seasonalMedia, futureMedia] = await Promise.all([
         Promise.all(targets.map((target) => fetchSeason(target.season, target.year))),
@@ -169,6 +207,7 @@ export async function syncLive(
       if (scan.unavailable) warnings.push("MAL no pudo completar la consulta de temporadas futuras.");
       if (scan.truncated) warnings.push("MAL devolvió más títulos de los que se alcanzaron a revisar en alguna temporada.");
       const malItems = scan.items;
+      for (const item of malItems) malOnly.set(item.id, item);
       for (let i = 0; i < malItems.length; i += 30) {
         const chunk = malItems.slice(i, i + 30);
         const linkedMal = await fetchByMalIds(chunk.map((item) => item.id));
@@ -176,6 +215,7 @@ export async function syncLive(
         for (const item of linkedMal) {
           const mal = item.malId ? byMal.get(item.malId) : undefined;
           candidates.set(item.anilistId, mal ? mergeMalCandidate(item, mal) : item);
+          if (mal) malOnly.delete(mal.id);
         }
       }
       if (!scan.unavailable) sourceSucceeded = true;
@@ -184,13 +224,20 @@ export async function syncLive(
     }
 
     const medias = [...candidates.values()];
+    let mergedState = linked;
     if (medias.length) {
-      const out = addSeason(linked, medias, today, { live, mal: ctx.mal });
-      added = out.state.series.slice(linked.series.length);
+      const out = addSeason(mergedState, medias, today, { live, mal: ctx.mal });
+      mergedState = out.state;
+      added.push(...mergedState.series.slice(linked.series.length));
       for (const m of medias) if (added.some((s) => s.anilistId === m.anilistId)) live[m.anilistId] = m;
-    } else if (!sourceSucceeded) {
-      warnings.push("No se pudo consultar ninguna fuente de temporadas.");
     }
+    if (malOnly.size) {
+      const out = addMalOnly(mergedState, [...malOnly.values()], today, { ...ctx, live });
+      mergedState = out.state;
+      added.push(...out.added);
+      sourceSucceeded = true;
+    }
+    if (!sourceSucceeded) warnings.push("No se pudo consultar ninguna fuente de temporadas.");
     if (sourceSucceeded) season = checkKey;
   }
   return { patches, added, season, live, warnings };
