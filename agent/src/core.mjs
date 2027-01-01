@@ -34,13 +34,16 @@ export function buildCatalog(env, remote = []) {
 export function chooseModels(catalog, preferred, task, max=3) {
   const chosen = preferred ? catalog.find(m=>`${m.provider}/${m.id}`===preferred) : undefined;
   if(preferred && !chosen) throw new Error("MODEL_NOT_AVAILABLE");
+  // Gemini 3.1 Flash-Lite is the owner's selected primary assistant model.
+  // Keep other enabled providers in rotation as fallbacks if it is unavailable.
+  const primary=catalog.find(m=>m.provider==="gemini"&&m.id==="gemini-3.1-flash-lite");
   // Prioritize models suited to the task within the native Cloudflare fallback group.
   // External free providers keep their explicit order; prefer another provider on failure.
   const priority=task==="audit"?[CLOUDFLARE_MODELS[1],CLOUDFLARE_MODELS[3],CLOUDFLARE_MODELS[2],CLOUDFLARE_MODELS[0]]:task==="question"?[CLOUDFLARE_MODELS[0],CLOUDFLARE_MODELS[3],CLOUDFLARE_MODELS[1],CLOUDFLARE_MODELS[2]]:CLOUDFLARE_MODELS;
   const native=catalog.filter(m=>m.provider==="cloudflare").sort((a,b)=>priority.indexOf(a.id)-priority.indexOf(b.id));
   let nativeIndex=0;
   const ranked=catalog.map(m=>m.provider==="cloudflare"?native[nativeIndex++]:m);
-  const ordered=chosen ? [chosen,...ranked.filter(m=>m!==chosen)] : ranked;
+  const ordered=chosen ? [chosen,...ranked.filter(m=>m!==chosen)] : primary ? [primary,...ranked.filter(m=>m!==primary)] : ranked;
   // On failure try a different provider before another model of the same provider.
   const providers=new Set(); const first=[], rest=[];
   for(const m of ordered) {if(providers.has(m.provider)) rest.push(m); else {providers.add(m.provider);first.push(m);}}
