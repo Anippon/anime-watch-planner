@@ -136,6 +136,12 @@ test('quota is summed per enabled provider rather than per model, old app retain
   assert(validQuotaPolicy(cfg));
   assert(!validQuotaPolicy({...cfg,dailyLimit:131}));
 });
+test('Gemini free tier budget is 500 requests per day and 15 per minute',()=>{
+  const policy=quotaPolicy({},[{provider:'gemini',id:'free-gemini'}],true);
+  assert.deepEqual(policy.byProvider,[{provider:'gemini',daily:500,minute:15}]);
+  assert.equal(policy.dailyLimit,500);
+  assert.equal(policy.minuteLimit,15);
+});
 test('provider-specific daily and minute budgets are shared across clients and independent of other providers',()=>{
   const policy={byProvider:[{provider:'cloudflare',daily:2,minute:1},{provider:'openrouter',daily:3,minute:2}],dailyLimit:5,minuteLimit:3};
   const a=quotaNextForProvider(null,0,policy,'cloudflare');
@@ -196,7 +202,7 @@ test('exhausted provider is skipped even past first three models; only actual at
   }})}});
   const req=request();req.headers.set('X-Agent-Quota-Protocol','2');
   const r=await h(req,e);assert.equal(r.status,200,JSON.stringify({response:await r.clone().text(),lastPolicy}));assert.equal((await r.json()).model.provider,'cerebras');
-  assert.deepEqual(reserves,['openrouter','gemini','groq','cerebras']);assert.equal(lastPolicy.byProvider.find(row=>row.provider==='gemini')?.daily,500,JSON.stringify(lastPolicy));assert.equal(calls,1);
+  assert.deepEqual(reserves,['openrouter','gemini','groq','cerebras']);assert.equal(calls,1);
 });
 test('new client still limits each question to three real model attempts',async()=>{
   let calls=0;
