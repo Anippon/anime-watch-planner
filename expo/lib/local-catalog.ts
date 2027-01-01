@@ -1,4 +1,4 @@
-import { cacheDatabase, getCache } from "./cache-db";
+import { cacheDatabase, getCache, putCache } from "./cache-db";
 import { catalogPage, catalogWork, fromWorkKey, workKey, type CatalogFormat, type CatalogStatus, type Provider, type Work, type CatalogFilters } from "./catalog";
 import { normalizeTitle, searchable } from "./catalog-record";
 import { localCatalogQuery } from "./catalog-query";
