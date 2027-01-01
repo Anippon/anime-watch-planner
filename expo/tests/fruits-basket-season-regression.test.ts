@@ -6,7 +6,8 @@ import { changeSlot, manualReplacement, replacement } from "../lib/replacement";
 import { SEED_MOVIES } from "../../src/data/seed";
 
 const series = {
-  id: "fruits-basket", title: "Fruits Basket", kind: "finalizado", premiere: "2027-01-04", days: [0,1,2,3,4],
+  id: "fruits-basket", title: "Fruits Basket", kind: "finalizado", status: "plan", premiere: "2027-01-04", days: [0,1,2,3,4],
+  anilistId: null, malId: null, platform: "Crunchyroll", hype: 0, totalEpisodes: 63,
   parts: [{name:"T1",episodes:25,score:8.2},{name:"T2",episodes:25,score:8.52},{name:"Final",episodes:13,score:8.93}],
 } as unknown as Series;
 const tracks: Theme[] = [
