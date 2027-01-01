@@ -395,7 +395,7 @@ export function streamLinkAccessibilityLabel(link: StreamLink, title: string): s
 export function streamLinks(s: Series, live: LiveInfo | undefined, _extraSites: readonly string[] = []): StreamLink[] {
   const local = localStreamingServices(s.territorialLicenseEvidence, s.platform);
   const other = local.length ? [] : licensedOtherTerritoryServices(s.territorialLicenseEvidence, s.platform);
-  const entries: Array<{ site: string; territoryCode?: string }> = [...local.map(site => ({ site, territoryCode: undefined })), ...other.map(item => ({ site: item.service, territoryCode: item.countryCode }))];
+  const entries: Array<{ site: string; territoryCode?: string }> = [...local.map(site => ({ site })), ...other.map(item => ({ site: item.service, territoryCode: item.countryCode }))];
   const q = encodeURIComponent(s.title.replace(/\s*(Season \d+|Part \d+|S\d+)\b.*$/i, "").trim() || s.title);
   const out: StreamLink[] = [];
   if (!entries.length && s.streamUrl) {

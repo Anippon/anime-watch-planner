@@ -135,6 +135,21 @@ function includesChile(scopeValue: TerritoryScope | null, excluded: TerritorialL
     : ["CHILE", "LATAM", "SOUTH_AMERICA", "AMERICAS"].includes(item.value));
 }
 
+/** HIDIVE por sí solo no cuenta como disponibilidad oficial en los cinco servicios LATAM del plan. */
+export function isHidiveOnlyForLatam(
+  services: readonly string[],
+  displayedPlatform?: string | null,
+  evidence?: TerritorialLicenseEvidence[] | null,
+): boolean {
+  const names = [...services, displayedPlatform ?? ""].map((name) => name.trim()).filter(Boolean);
+  const hasHidive = names.some((name) => name.toLowerCase().replace(/[^a-z0-9]/g, "") === "hidive");
+  const hasNamedService = names.some(isNamedStreamingService);
+  const hasDatedLicense = (evidence ?? []).some((item) =>
+    item.claim === "licensed" && isNamedStreamingService(item.service) && includesChile(item.territory, item.exclusions ?? [], item.countryCode),
+  );
+  return hasHidive && !hasNamedService && !hasDatedLicense;
+}
+
 /**
  * True only when there is explicit, dated source-backed evidence that one of
  * the five requested services licenses this title in a territory covering Chile.

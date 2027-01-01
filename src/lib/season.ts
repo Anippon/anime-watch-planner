@@ -24,7 +24,7 @@ export function seasonTargets(today: string) {
   const nextYear = first.year + (nextIndex === 0 ? 1 : 0);
   return [
     first,
-    { season: order[nextIndex], year: nextYear, label: `${labels[nextIndex]} ${nextYear}` },
+    { season: order[nextIndex]!, year: nextYear, label: `${labels[nextIndex]} ${nextYear}` },
   ];
 }
 

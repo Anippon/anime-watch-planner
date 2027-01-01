@@ -55,7 +55,7 @@ export function changeSlot(out: Series, selected: ReturnType<typeof replacement>
       if (s.id === out.id) return { ...s, status: out.status, days: out.days, block: out.block };
       if (incoming && s.id === incoming.id && s.status === "plan")
         return { ...s, status: incoming.status, days: incoming.days, block: incoming.block,
-          manualReplacementWait: incoming.manualReplacementWait };
+          manualReplacementWait: incoming.manualReplacementWait } as Series;
       return s;
     });
     return { ...state, series: series.some(s => s.id === out.id) ? series : [...series, out] };
