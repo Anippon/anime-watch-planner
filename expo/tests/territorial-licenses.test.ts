@@ -66,10 +66,10 @@ test("importar un respaldo sin referencia source-backed reduce el claim a descon
 });
 
 
-test("Beerus conserva solo sus cuatro servicios confirmados en Chile", () => {
+test("Beerus conserva sus cinco servicios confirmados en Chile", () => {
   const beerus = applyKnownTerritorialLicenses({
     ...series("Dragon Ball Super: Beerus", []),
     id: "dragon-ball-super-beerus",
   });
-  expect(licensedLatamServices(beerus.territorialLicenseEvidence)).toEqual(["Crunchyroll", "Netflix", "Amazon Prime Video", "HBO Max"]);
+  expect(licensedLatamServices(beerus.territorialLicenseEvidence)).toEqual(["Crunchyroll", "Netflix", "Amazon Prime Video", "HBO Max", "Disney+"]);
 });

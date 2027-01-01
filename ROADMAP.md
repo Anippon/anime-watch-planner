@@ -1181,3 +1181,10 @@ Porcentajes sin cambios. Nada validado en Android.
 - Para Dragon Ball Super: Beerus, el orden local es Crunchyroll, Netflix, Prime Video y HBO Max. Se retiraron Disney+, ADN, U-NEXT, Hulu, Wacha, Catchplay y Timvision de la ficha.
 - El botón manual de Luffy permanece intacto.
 - La exploración de catálogos de streaming desde cuentas personales no está implementada. Para datos de capítulos e imágenes, evaluar una fuente pública de metadatos; para disponibilidad regional, usar una fuente con país explícito.
+
+
+## Ajuste de disponibilidad Disney+ para Beerus (2026-12-31)
+
+- Disney+ vuelve a figurar para Chile junto con Crunchyroll, Netflix, Prime Video y HBO Max. Se agregó la ficha oficial regional de Disney+ como fuente.
+- Orden de la ficha: Crunchyroll, Netflix, Prime Video, HBO Max y Disney+.
+- Fuentes alternativas: JustWatch ofrece API de disponibilidad por país para partners mediante contrato; Watchmode ofrece plan Developer gratuito no comercial con atribución y cobertura de hasta tres países. No se requiere conectar credenciales personales de streaming para consultar esos catálogos.

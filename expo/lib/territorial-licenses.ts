@@ -161,6 +161,7 @@ const KNOWN_TITLE_LICENSES: Readonly<Record<string, TerritorialLicenseEvidence[]
     { service: "Netflix", variant: "CL", countryCode: "CL", territory: null, exclusions: [], claim: "licensed", sourceUrl: "https://www.netflix.com/title/80156769", checkedAt: "2026-12-31" },
     { service: "Amazon Prime Video", variant: "CL", countryCode: "CL", territory: null, exclusions: [], claim: "licensed", sourceUrl: "https://www.primevideo.com/", checkedAt: "2026-12-31" },
     { service: "HBO Max", variant: "CL", countryCode: "CL", territory: null, exclusions: [], claim: "licensed", sourceUrl: "https://www.max.com/", checkedAt: "2026-12-31" },
+    { service: "Disney+", variant: "CL", countryCode: "CL", territory: null, exclusions: [], claim: "licensed", sourceUrl: "https://www.disneyplus.com/es-cl/browse/entity/cbfdd45c-2b4c-43e9-821f-92928c4b2af1", checkedAt: "2026-12-31" },
   ],
 };
 
