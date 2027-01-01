@@ -7,3 +7,7 @@
 - «Deshacer» retira la serie y las obras nuevas que se agregaron en esa cadena; las obras que ya estaban guardadas se conservan.
 - Netflix Chile aparece en la ficha de «Rompiendo el hielo» / *Koori no Jouheki* y su segunda temporada, con evidencia regional de JustWatch, aun antes de agregarla a la biblioteca.
 - Pendiente: CI, publicación OTA y revisión en el teléfono físico. No usar emulador.
+
+- Al sacar una serie finalizada del calendario, se limpian sus días asignados. Al volver a ponerla, pregunta la fecha de inicio.
+- La ficha conocida de Koori no Jouheki migra su plataforma guardada a Netflix Chile y deja de mostrar el enlace alternativo.
+- Colección incluye un alta manual limitada a película anime, especial, OVA, ONA y película live action. El filtro cubre esos cinco tipos. La marca oficial de Cinemark se muestra cuando se marca «Cinemark Mallplaza Iquique».
