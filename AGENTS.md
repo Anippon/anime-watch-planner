@@ -43,3 +43,10 @@ use the editor.
 - Translations are cached by a hash of the canonical source text (`expo/lib/translate-core.ts`) and never expire; screens translate only through `translateText`, bulk work only through `enqueueTranslation`. Why: no re-translation of unchanged text, one queue.
 - Translation providers are an ordered list in `expo/lib/translate.ts` (on-device first, online fallback); selection, durable storage and the queue stay pure in `translate-core.ts`/`translate-queue.ts` with injected storage. Why: bun tests cannot load native modules.
 - Phone tests that mock `public-api` use `expo/tests/helpers/public-api-mock.ts`. Why: bun shares module mocks across test files.
+
+## Preservar alcance y comportamiento existente
+- Antes de cambiar código, identifica los archivos, componentes, assets y comportamientos que el pedido sí afecta. Mantén intactos los demás, aunque compartan pantalla o módulo.
+- Los logos, archivos de marca, orden y reglas de streaming (incluidos Prime Video, HIDIVE, Crunchyroll, Netflix, Disney+ y HBO Max), así como controles manuales que Lorenzo haya pedido conservar, son superficies protegidas. No los redibujes, reemplaces, reordenes ni cambies su lógica si la solicitud no lo pide.
+- Antes de editar módulos compartidos, revisa todos sus consumidores y el diff contra el estado actual de `main`. Evita refactors o limpiezas ajenas al objetivo.
+- Al terminar, revisa cada archivo y asset modificado contra el alcance pedido. Si una superficie protegida cambió de forma incidental, revierte esa parte antes de publicar. No declares una OTA lista hasta que CI confirme regresión, tipos, firma y manifiesto.
+- Si un cambio pedido requiere alterar una superficie protegida, explica el vínculo concreto y pregunta antes de ampliarlo. No sustituyas la intención del usuario por una decisión de diseño propia.
