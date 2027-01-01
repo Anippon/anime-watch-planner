@@ -5,7 +5,7 @@ pinned commit `bdb4f106a53f2468024038146b41b590200caa87` and rendered locally to
 64×64 transparent PNGs. The Simple Icons repository declares `CC0-1.0`:
 https://github.com/simple-icons/simple-icons
 
-Included vectors: Apple Music, Apple TV, Crunchyroll, HBO Max, Instagram,
+Included vectors: Apple Music, Crunchyroll, HBO Max, Instagram,
 MyAnimeList, Netflix, Paramount+, Spotify, TikTok, X, YouTube, and YouTube
 Music. The SVG originals are retained in `source/`.
 
