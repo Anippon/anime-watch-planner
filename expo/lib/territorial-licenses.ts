@@ -179,7 +179,10 @@ export function applyKnownTerritorialLicenses(series: Series): Series {
   const known = KNOWN_TITLE_LICENSES[series.id] ?? (series.anilistId ? KNOWN_TITLE_LICENSES[`al-${series.anilistId}`] : undefined);
   if (!known) return series;
   const existing = series.id === "dragon-ball-super-beerus" ? [] : (series.territorialLicenseEvidence ?? []);
-  return { ...series, territorialLicenseEvidence: normalizeTerritorialLicenses([...existing, ...known]) };
+  const evidence=normalizeTerritorialLicenses([...existing,...known]);
+  const local=localStreamingServices(evidence,series.platform);
+  const platform=isNamedStreamingService(series.platform)?series.platform:local[0]??series.platform;
+  return { ...series, platform, territorialLicenseEvidence:evidence };
 }
 
 /**
