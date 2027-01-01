@@ -2,6 +2,7 @@ import { AgentWorkPanel } from "@/components/app/AgentPanel";
 import { TranslatedText } from "@/components/app/TranslatedText";
 import { ServiceLink } from "@/components/app/ServiceLink";
 import { StudioBadge } from "@/components/app/StudioBadge";
+import { CinemarkMark } from "@/components/app/CinemarkMark";
 import { copyText } from "@/lib/clipboard";
 import { OnePieceMark } from "@/components/app/OnePieceMark";
 import { AiringCountdown } from "@/components/app/AiringCountdown";
@@ -20,7 +21,7 @@ import { displayTracks } from "@/lib/credits";
 import { filterSeasonTracks } from "@/lib/season-music";
 import { useEffect, useMemo, useState } from "react";
 import { useLocalSearchParams } from "expo-router";
-import { Linking, Pressable, ScrollView, TextInput, View } from "react-native";
+import { Linking, Modal, Pressable, ScrollView, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Chip, Cover, fmt } from "@/components/app/parts";
@@ -29,7 +30,7 @@ import { RatingInput } from "@/components/ui/RatingInput";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { useStore } from "@/lib/app-store";
-import { BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, shortDate, seasonStartDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekStart, youtubeSearch } from "@/lib/schedule";
+import { addDays, BLOCK_LABEL, DAY_NAMES, DAY_SHORT, episodeFor, hypeOf, liveOf, malOf, shortDate, seasonStartDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekday, weekStart, youtubeSearch } from "@/lib/schedule";
 import { place } from "@/lib/season";
 import { savedTracks, songRatingIds } from "@/lib/sources";
 import type { Status } from "@/lib/types";
@@ -45,6 +46,12 @@ function Fact({ label, value }: { label: string; value: string }) {
       <Text className="text-[15px] font-semibold">{value}</Text>
     </View>
   );
+}
+function validStartDate(value:string){
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(value))return false;
+  const [year,month,day]=value.split("-").map(Number);
+  const date=new Date(Date.UTC(year!,month!-1,day!));
+  return date.getUTCFullYear()===year&&date.getUTCMonth()===month!-1&&date.getUTCDate()===day;
 }
 
 export default function SeriesScreen() {
@@ -94,6 +101,7 @@ export default function SeriesScreen() {
   const [manualReplacementId, setManualReplacementId] = useState<string | null>(null);
   const [loadingKeys,setLoadingKeys]=useState<Record<number,boolean>>({});
   const [editingTrack,setEditingTrack]=useState<number|null>(null);
+  const [startDateDraft,setStartDateDraft]=useState(today),[startDateDialog,setStartDateDialog]=useState(false);
   const [songTvDraft,setSongTvDraft]=useState("");
   const [songFullDraft,setSongFullDraft]=useState("");
   const retrying=!!loadingKeys[key];
@@ -192,14 +200,15 @@ export default function SeriesScreen() {
   const bankOptions = state.series.filter(item => item.status === "banca" && item.id !== s.id);
   const preview = pick ? pick.series.title + " · " + pick.reason : "Sin series estrenadas disponibles para ese cupo";
   const setStatus = (status: Status) => {
-    const before = { status: s.status, days: s.days, block: s.block, premiere: s.premiere };
+    const before = { status: s.status, days: s.days, block: s.block, premiere: s.premiere, manualReplacementWait:s.manualReplacementWait };
     const undo = { label: "Deshacer", onPress: () => patchSeries(s.id, before) };
     if (status === "plan") {
+      if(s.kind==="finalizado") { setStartDateDraft(today);setStartDateDialog(true);return; }
       const p = place(state, s, today, ctx);
-      patchSeries(s.id, { status: p.status, days: p.days, block: p.block, premiere: p.premiere });
+      patchSeries(s.id, { status: p.status, days: p.days, block: p.block, premiere: p.premiere, manualReplacementWait:false });
       toast.show({ message: p.status === "plan" ? `En calendario: ${p.days.map((d) => DAY_NAMES[d]).join(", ")}` : "No hay cupo libre: quedó en la banca", action: undo });
     } else {
-      const move = changeSlot(s, pick, { status, ...(status === "descartado" ? { days: [], discardReason: "Descartada manualmente" } : {}) });
+      const move = changeSlot(s, pick, { status, ...(status === "descartado" ? { days: [], discardReason: "Descartada manualmente" } : status === "banca" ? { days: [], manualReplacementWait:false } : {}) });
       update(move.apply);
       const note = status === "banca" ? "Movida a la banca" : "Descartada";
       toast.show({ message: s.status === "plan" && s.kind === "simulcast" ? move.message : note,
@@ -226,6 +235,7 @@ export default function SeriesScreen() {
           <ServiceLink key={l.site} service={l.manual?"Manual":l.site} url={l.url} label={streamLinkLabel(l)} accessibilityLabel={streamLinkAccessibilityLabel(l,s.title)} />
         ))}
       </View>
+      {film?.cinemarkIquique?<CinemarkMark/>:null}
       {regionalAltEligible ? (
         <View className="gap-item rounded-xl border border-amber-500/40 p-3">
           <Text className="font-bold">Enlace alternativo de streaming</Text>
@@ -390,6 +400,29 @@ export default function SeriesScreen() {
         {s.status !== "descartado" ? <Button variant="ghost" onPress={() => setStatus("descartado")}>Descartar</Button> : null}
       </View>}
       {themes.some(theme=>theme.sources?.Taizen) ? <Pressable accessibilityRole="link" onPress={()=>void Linking.openURL("https://taizen.moe").catch(()=>undefined)} className="items-center py-item"><Text className="text-[12px] text-muted-foreground">Data from Taizen</Text></Pressable> : null}
+      <Modal visible={startDateDialog} transparent animationType="fade" onRequestClose={()=>setStartDateDialog(false)}>
+        <View className="flex-1 justify-center bg-black/60 p-margin">
+          <View className="gap-stack rounded-control bg-card p-item">
+            <Text className="text-[18px] font-bold">¿Desde qué día la empiezas?</Text>
+            <Text className="text-muted-foreground">La fecha define el primer episodio al volver a poner esta serie finalizada en el calendario.</Text>
+            <TextInput accessibilityLabel="Fecha de inicio de visionado" value={startDateDraft} onChangeText={setStartDateDraft} placeholder="AAAA-MM-DD" keyboardType="numbers-and-punctuation" className="rounded-control bg-secondary px-4 py-3 text-foreground"/>
+            <View className="flex-row gap-inline">
+              <Button variant="tinted" onPress={()=>setStartDateDraft(today)}>Hoy</Button>
+              <Button variant="tinted" onPress={()=>setStartDateDraft(addDays(today,(7-weekday(today))%7||7))}>Próximo lunes</Button>
+            </View>
+            {!validStartDate(startDateDraft)?<Text className="text-[13px] text-destructive">Escribe una fecha válida como 2027-01-04.</Text>:null}
+            <View className="flex-row gap-inline">
+              <Button variant="tinted" onPress={()=>setStartDateDialog(false)}>Cancelar</Button>
+              <View className="flex-1"><Button disabled={!validStartDate(startDateDraft)} onPress={()=>{
+                const planned=place(state,{...s,premiere:startDateDraft},today,ctx);
+                patchSeries(s.id,{status:planned.status,days:planned.days,block:planned.block,premiere:startDateDraft,manualReplacementWait:false});
+                setStartDateDialog(false);
+                toast.show({message:planned.status==="plan"?`En calendario desde ${startDateDraft}: ${planned.days.map(day=>DAY_NAMES[day]).join(", ")}`:"No hay cupo libre: quedó en la banca"});
+              }}>Agregar desde esa fecha</Button></View>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   );
 }
