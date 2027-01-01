@@ -44,8 +44,8 @@ async function fetchJson(fetcher,url,init,ms,routerPath){
     let target=new URL(url),r;
     if(routerPath&&!routerTarget(target,routerPath))throw new Error('redirect-refused');
     for(let hops=0;;hops++){
-      r=await fetcher(target.href,{...init,redirect:routerPath?'manual':'error',signal:controller.signal});
-      if(r.redirected)throw new Error('redirect-refused');
+      r=await fetcher(target.href,{...init,redirect:'manual',signal:controller.signal});
+      if(r.redirected||(!routerPath&&[301,302,303,307,308].includes(r.status)))throw new Error('redirect-refused');
       if(!routerPath||![301,302,303,307,308].includes(r.status))break;
       // GET catalogue: at most two hops. Inference POST: only redirects that
       // preserve method and body. Pricing is still checked locally on every call.
