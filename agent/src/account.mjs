@@ -13,9 +13,10 @@ export async function accountIdentity(req,env,fetcher){
   if(url.protocol!=='https:'||!url.hostname.endsWith('.lovable.app')||url.username||url.password||url.port||
      url.pathname!=='/api/public/agent-identity'||url.search||url.hash)return accountError('ACCOUNT_NOT_CONFIGURED',503);
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+    // Workers rechaza redirect:"error" sin el flag fetch_redirect_error; "manual" nunca sigue la redirección y se rechaza abajo.
   try{
-    const r=await fetcher(url.href,{method:'GET',headers:{Authorization:token,Accept:'application/json','API-Version':'1'},redirect:'error',signal:controller.signal});
-    if(r.redirected)return accountError('ACCOUNT_UNAVAILABLE',503);
+    const r=await fetcher(url.href,{method:'GET',headers:{Authorization:token,Accept:'application/json','API-Version':'1'},redirect:'manual',signal:controller.signal});
+    if(r.redirected||(r.status>=300&&r.status<400))return accountError('ACCOUNT_UNAVAILABLE',503);
     if(r.status===401||r.status===403)return accountError('ACCOUNT_AUTH_REQUIRED',401);
     if(!r.ok)return accountError('ACCOUNT_UNAVAILABLE',503);
     const identity=await r.json();

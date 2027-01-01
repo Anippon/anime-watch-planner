@@ -27,7 +27,7 @@ function fixture(){
     }}
   };
   const handler=createHandler(async(url,opts)=>{
-    assert.equal(url,identityUrl);assert.equal(opts.redirect,'error');
+    assert.equal(url,identityUrl);assert.equal(opts.redirect,'manual');
     const id={'Bearer token-a':'id-a','Bearer token-a2':'id-a','Bearer token-b':'id-b'}[opts.headers.Authorization];
     return id?Response.json({userId:id}):new Response('',{status:401});
   });
