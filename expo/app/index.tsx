@@ -17,7 +17,7 @@ import { Text } from "@/components/ui/Text";
 import { useStore } from "@/lib/app-store";
 import { extraItems } from "@/lib/catchup";
 import {
-  addDays, dayPlan, manualPremiereWaitItems, DAY_NAMES, DAY_SHORT, EP_MINUTES, FILM_LABEL, fridaySlot, hypeOf, longDate, openUrl, parseISO, pendingItems, shortDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekday, weekStart,
+  addDays, dayPlan, manualPremiereWaitItems, DAY_NAMES, DAY_SHORT, EP_MINUTES, FILM_LABEL, fridaySlot, hypeOf, liveOf, longDate, openUrl, parseISO, pendingItems, shortDate, streamLinkAccessibilityLabel, streamLinkLabel, streamLinks, weekday, weekStart,
   type PendingItem, type PlanItem,
 } from "@/lib/schedule";
 import type { Film, FilmType, Series } from "@/lib/types";
