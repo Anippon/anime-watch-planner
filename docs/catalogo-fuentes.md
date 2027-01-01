@@ -26,3 +26,8 @@ Las cinco sinopsis del piloto Fruits Basket tienen resumen editorial español as
 La actualización de emisiones mantiene los datos anteriores si una fuente falla y no fabrica timestamps. Los créditos de producción, reparto y episodios se consultan independientemente. Las canciones no se consultan en masa al abrir el calendario. El ranking se actualiza en segundo plano cuando está vencido. La app actualiza mientras está abierta o al recuperar el primer plano; no hay un nuevo servidor ni un cron remoto.
 
 Validación: tipos estrictos de módulos compartidos; tests de catálogo, identidad, calendario de viernes, contador y títulos; pruebas de red simulada con timeout y fallo de proveedor. La compilación Expo y el acceso real desde Android requieren un entorno que incluya el SDK y acceso a los proveedores externos.
+
+
+## LiveChart en el feed de noticias
+
+La app integra sus feeds RSS públicos de titulares y episodios recientes como una fuente complementaria. Los titulares usan la ficha canónica de LiveChart y conservan aparte el enlace de anuncio original (por ejemplo, YouTube o X); se muestran las imágenes RSS cuando están disponibles. Cada feed se conserva en SQLite local durante cuatro horas y se actualiza al abrir la sección o manualmente. Los datos no alteran el calendario ni determinan licencias regionales. El diseño permite sumar fuentes al feed de noticias sin depender de un endpoint privado de LiveChart.

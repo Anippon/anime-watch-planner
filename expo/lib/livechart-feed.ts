@@ -6,6 +6,7 @@ export type LiveChartFeedItem = {
   id: string;
   title: string;
   link: string;
+  sourceLink: string | null;
   publishedAt: string | null;
   summary: string;
   image: string | null;
@@ -53,8 +54,13 @@ function tagAttribute(block: string, tag: string, attribute: string): string {
 function secureUrl(value: string): string | null {
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && ["livechart.me", "www.livechart.me", "static.livechart.me"].includes(url.hostname) ? url.toString() : null;
+    return url.protocol === "https:" && ["livechart.me", "www.livechart.me", "u.livechart.me", "static.livechart.me"].includes(url.hostname) ? url.toString() : null;
   } catch { return null; }
+}
+
+function httpsUrl(value: string): string | null {
+  try { const url = new URL(value); return url.protocol === "https:" ? url.toString() : null; }
+  catch { return null; }
 }
 
 export function parseLiveChartRss(xml: string): LiveChartFeedItem[] {
@@ -63,15 +69,21 @@ export function parseLiveChartRss(xml: string): LiveChartFeedItem[] {
   const items: LiveChartFeedItem[] = [];
   for (const block of blocks.slice(0, MAX_ITEMS)) {
     const title = tagText(block, "title");
-    const link = secureUrl(tagText(block, "link") || tagAttribute(block, "link", "href"));
+    const rawLink = tagText(block, "link") || tagAttribute(block, "link", "href");
+    const guid = tagText(block, "guid") || tagText(block, "id");
+    // Headlines put the LiveChart story in <guid> and the original X/YouTube
+    // announcement in <link>. Keep both while opening the LiveChart story first.
+    const canonical = secureUrl(guid) || secureUrl(rawLink);
+    const link = canonical || httpsUrl(rawLink);
     if (!title || !link) continue;
+    const sourceLink = rawLink && rawLink !== canonical ? httpsUrl(rawLink) : null;
     const publishedRaw = tagText(block, "pubDate") || tagText(block, "published") || tagText(block, "updated");
     const published = publishedRaw ? new Date(publishedRaw) : null;
     const imageRaw = tagAttribute(block, "media:thumbnail", "url") || tagAttribute(block, "media:content", "url") || tagAttribute(block, "enclosure", "url");
     const image = imageRaw ? secureUrl(imageRaw) : null;
     const summary = tagText(block, "description") || tagText(block, "summary") || tagText(block, "content");
-    const id = tagText(block, "guid") || tagText(block, "id") || link;
-    items.push({ title, link, id, publishedAt: published && Number.isFinite(published.getTime()) ? published.toISOString() : null, summary: summary.slice(0, 900), image });
+    const id = guid || link;
+    items.push({ title, link, sourceLink, id, publishedAt: published && Number.isFinite(published.getTime()) ? published.toISOString() : null, summary: summary.slice(0, 900), image });
   }
   return items;
 }
