@@ -89,7 +89,7 @@ function isNamedStreamingService(service: string): boolean {
 const canonicalLatamService = (service: string): string | null => {
   const key = service.toLowerCase().replace(/[^a-z0-9+]/g, "");
   const names: Record<string, string> = {
-    crunchyroll: "Crunchyroll", netflix: "Netflix", disney: "Disney+", disneyplus: "Disney+",
+    crunchyroll: "Crunchyroll", netflix: "Netflix", disney: "Disney+", "disney+": "Disney+", disneyplus: "Disney+",
     primevideo: "Amazon Prime Video", amazonprimevideo: "Amazon Prime Video",
     hbomax: "HBO Max", max: "HBO Max",
   };
