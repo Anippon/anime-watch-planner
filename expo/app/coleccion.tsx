@@ -1,6 +1,6 @@
-import { useMemo,useState } from "react";
+import { useEffect,useMemo,useState } from "react";
 import { FlatList,Modal,Pressable,TextInput,View } from "react-native";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams,useRouter } from "expo-router";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
@@ -21,10 +21,16 @@ const validDate=(value:string)=>{
 };
 
 export default function Collection(){
-  const router=useRouter(),{state,ctx,today,update}=useStore(),toast=useToast();
+  const router=useRouter(),params=useLocalSearchParams<{addManual?:string;filmType?:FilmType}>(),{state,ctx,today,update}=useStore(),toast=useToast();
   const [filter,setFilter]=useState<FilmType|"all">("all");
   const [manualOpen,setManualOpen]=useState(false),[manualTitle,setManualTitle]=useState(""),[manualType,setManualType]=useState<FilmType>("anime"),[manualRelease,setManualRelease]=useState(""),[cinemarkIquique,setCinemarkIquique]=useState(false);
   const rows=state?.films.filter(f=>filter==="all"||f.type===filter)??[];
+  useEffect(()=>{
+    if(params.addManual!=="1")return;
+    const requested=params.filmType;
+    if(requested&&FILM_FILTERS.includes(requested))setManualType(requested);
+    setManualTitle("");setManualRelease("");setCinemarkIquique(false);setManualOpen(true);
+  },[params.addManual,params.filmType]);
   const dates=useMemo(()=>state?linkedFridays(state,ctx,today):new Map<string,string>(),[state,ctx,today]);
   return <View className="flex-1 bg-background">
     <View className="p-margin gap-stack">
