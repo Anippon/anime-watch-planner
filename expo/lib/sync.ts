@@ -4,6 +4,7 @@ import { fetchByIds, fetchByMalIds, fetchSeason, fetchUpcoming, searchMany } fro
 import type { LiveCtx } from "./schedule";
 import { addSeason, pickMatch, seasonCheckKey, seasonTargets } from "./season";
 import { refreshRanking } from "./sources";
+import { malOfficialReady, officialList, type MalItem } from "./mal-source";
 import { isHidiveOnlyForLatam } from "./territorial-licenses";
 import type { LiveInfo, MalInfo, Series, UserState } from "./types";
 
@@ -26,6 +27,55 @@ export function applySync(state: UserState, r: Pick<SyncResult, "patches" | "add
     ...state,
     series: [...state.series.map((s) => (r.patches[s.id] ? { ...s, ...r.patches[s.id] } : s)), ...r.added.filter((s) => !have.has(s.id))],
     lastSeasonCheck: r.season ?? state.lastSeasonCheck,
+  };
+}
+
+/** Lee temporadas futuras de MAL y conserva los IDs exactos para cruzarlos con AniList. */
+async function futureMalSeasons(today: string): Promise<{ items: MalItem[]; unavailable: boolean; truncated: boolean }> {
+  if (!malOfficialReady()) return { items: [], unavailable: false, truncated: false };
+  const order = ["winter", "spring", "summer", "fall"] as const;
+  const first = seasonTargets(today)[0];
+  let index = order.indexOf(first.season.toLowerCase() as (typeof order)[number]);
+  if (index < 0) index = 0;
+  let year = first.year;
+  const items = new Map<number, MalItem>();
+  let truncated = false;
+  // Ventana móvil de tres años; se pagina cada temporada para incluir también fichas menos populares.
+  for (let seasonOffset = 0; seasonOffset < 12; seasonOffset++) {
+    const season = order[index]!;
+    let offset = 0;
+    for (let page = 0; page < 20; page++) {
+      const result = await officialList({ kind: "season", year, season, offset });
+      if (!result) return { items: [...items.values()], unavailable: true, truncated };
+      for (const item of result.items) {
+        if (item.mediaType === "tv" || item.mediaType === "ona") items.set(item.id, item);
+      }
+      if (!result.more) break;
+      offset += 20;
+      if (page === 19) truncated = true;
+    }
+    index++;
+    if (index === order.length) { index = 0; year++; }
+  }
+  return { items: [...items.values()], unavailable: false, truncated };
+}
+
+function mergeMalCandidate(item: LiveInfo, mal: MalItem): LiveInfo {
+  const date = mal.startDate && /^\d{4}-\d{2}-\d{2}$/.test(mal.startDate) ? mal.startDate : null;
+  const season = ({ winter: "WINTER", spring: "SPRING", summer: "SUMMER", fall: "FALL" } as const)[(mal.season ?? "").toLowerCase() as "winter" | "spring" | "summer" | "fall"];
+  return {
+    ...item,
+    malId: item.malId ?? mal.id,
+    title: item.title || mal.title,
+    aliases: [...new Set([...(item.aliases ?? []), mal.title, mal.en, mal.ja, ...mal.synonyms].filter((x): x is string => !!x))],
+    cover: item.cover ?? mal.picture,
+    startDate: item.startDate ?? date,
+    season: item.season ?? season ?? null,
+    seasonYear: item.seasonYear ?? mal.year,
+    episodes: item.episodes ?? mal.episodes,
+    score: item.score ?? mal.mean,
+    studio: item.studio ?? mal.studios[0] ?? null,
+    format: item.format ?? (mal.mediaType === "ona" ? "ONA" : "TV"),
   };
 }
 
@@ -101,20 +151,47 @@ export async function syncLive(
   let added: Series[] = [];
   let season: string | null = null;
   if (opts.season || state.lastSeasonCheck !== checkKey) {
+    let sourceSucceeded = false;
+    const candidates = new Map<number, LiveInfo>();
     try {
       const [seasonalMedia, futureMedia] = await Promise.all([
         Promise.all(targets.map((target) => fetchSeason(target.season, target.year))),
         fetchUpcoming(today),
       ]);
-      const medias = [...new Map([...seasonalMedia.flat(), ...futureMedia].map((item) => [item.anilistId, item])).values()];
-      if (!medias.length) throw new Error("No hay temporadas ni estrenos futuros");
+      for (const item of [...seasonalMedia.flat(), ...futureMedia]) candidates.set(item.anilistId, item);
+      sourceSucceeded = true;
+    } catch {
+      warnings.push("AniList no pudo actualizar sus temporadas o estrenos futuros.");
+    }
+
+    try {
+      const scan = await futureMalSeasons(today);
+      if (scan.unavailable) warnings.push("MAL no pudo completar la consulta de temporadas futuras.");
+      if (scan.truncated) warnings.push("MAL devolvió más títulos de los que se alcanzaron a revisar en alguna temporada.");
+      const malItems = scan.items;
+      for (let i = 0; i < malItems.length; i += 30) {
+        const chunk = malItems.slice(i, i + 30);
+        const linkedMal = await fetchByMalIds(chunk.map((item) => item.id));
+        const byMal = new Map(chunk.map((item) => [item.id, item]));
+        for (const item of linkedMal) {
+          const mal = item.malId ? byMal.get(item.malId) : undefined;
+          candidates.set(item.anilistId, mal ? mergeMalCandidate(item, mal) : item);
+        }
+      }
+      if (!scan.unavailable) sourceSucceeded = true;
+    } catch {
+      warnings.push("Los títulos de MAL no se pudieron cruzar con sus fichas AniList.");
+    }
+
+    const medias = [...candidates.values()];
+    if (medias.length) {
       const out = addSeason(linked, medias, today, { live, mal: ctx.mal });
       added = out.state.series.slice(linked.series.length);
       for (const m of medias) if (added.some((s) => s.anilistId === m.anilistId)) live[m.anilistId] = m;
-      season = checkKey;
-    } catch {
-      warnings.push("Las temporadas y estrenos futuros no pudieron actualizarse.");
+    } else if (!sourceSucceeded) {
+      warnings.push("No se pudo consultar ninguna fuente de temporadas.");
     }
+    if (sourceSucceeded) season = checkKey;
   }
   return { patches, added, season, live, warnings };
 }
