@@ -84,7 +84,7 @@ export function limit(value, fallback, ceiling) {const n=Number(value); return N
 const FREE_BUDGETS=Object.freeze({
   openrouter:{daily:50,minute:4,ceiling:50},
   cloudflare:{daily:40,minute:4,ceiling:40},
-  gemini:{daily:20,minute:3,ceiling:10000},
+  // Gemini 3.1 Flash-Lite Free tier currently exposes 500 RPD and 15 RPM.\n  // Keep this app-side budget at Google's published limits; availability and\n  // project-specific quotas remain enforced by Google as well.\n  gemini:{daily:500,minute:15,ceiling:500,minuteCeiling:15},
   groq:{daily:40,minute:4,ceiling:10000},
   cerebras:{daily:20,minute:3,ceiling:10000},
   nvidia:{daily:20,minute:3,ceiling:10000},
@@ -93,15 +93,15 @@ const FREE_BUDGETS=Object.freeze({
 export function quotaPolicy(env,models,modern=true){
   const byProvider=[...new Set(models.map(m=>m.provider))].filter(p=>Object.hasOwn(FREE_BUDGETS,p)).map(provider=>{
     const {daily,minute,ceiling}=FREE_BUDGETS[provider],prefix=`FREE_${provider.toUpperCase()}_`;
-    return {provider,daily:limit(env[prefix+'DAILY_LIMIT'],daily,ceiling),minute:limit(env[prefix+'MINUTE_LIMIT'],minute,10)};
+    return {provider,daily:limit(env[prefix+'DAILY_LIMIT'],daily,ceiling),minute:limit(env[prefix+'MINUTE_LIMIT'],minute,FREE_BUDGETS[provider].minuteCeiling??10)};
   });
   const sum=byProvider.reduce((acc,p)=>acc+p.daily,0);
   const minSum=byProvider.reduce((acc,p)=>acc+p.minute,0);
-  return {byProvider,dailyLimit:Math.min(sum,limit(env.DAILY_LIMIT,sum,70000),modern?Infinity:100),minuteLimit:Math.min(minSum,limit(env.MINUTE_LIMIT,10,10))};
+  return {byProvider,dailyLimit:Math.min(sum,limit(env.DAILY_LIMIT,sum,70000),modern?Infinity:100),minuteLimit:Math.min(minSum,limit(env.MINUTE_LIMIT,15,15))};
 }
 export function validQuotaPolicy(policy){
   const rows=policy?.byProvider;
-  return Array.isArray(rows)&&rows.length>0&&rows.length<=7&&new Set(rows.map(p=>p?.provider)).size===rows.length&&rows.every(p=>p&&Object.hasOwn(FREE_BUDGETS,p.provider)&&Number.isSafeInteger(p.daily)&&p.daily>=1&&p.daily<=FREE_BUDGETS[p.provider].ceiling&&Number.isSafeInteger(p.minute)&&p.minute>=1&&p.minute<=10)&&Number.isSafeInteger(policy.dailyLimit)&&policy.dailyLimit>=1&&policy.dailyLimit<=rows.reduce((s,p)=>s+p.daily,0)&&Number.isSafeInteger(policy.minuteLimit)&&policy.minuteLimit>=1&&policy.minuteLimit<=10;
+  return Array.isArray(rows)&&rows.length>0&&rows.length<=7&&new Set(rows.map(p=>p?.provider)).size===rows.length&&rows.every(p=>p&&Object.hasOwn(FREE_BUDGETS,p.provider)&&Number.isSafeInteger(p.daily)&&p.daily>=1&&p.daily<=FREE_BUDGETS[p.provider].ceiling&&Number.isSafeInteger(p.minute)&&p.minute>=1&&p.minute<=(FREE_BUDGETS[p.provider].minuteCeiling??10))&&Number.isSafeInteger(policy.dailyLimit)&&policy.dailyLimit>=1&&policy.dailyLimit<=rows.reduce((s,p)=>s+p.daily,0)&&Number.isSafeInteger(policy.minuteLimit)&&policy.minuteLimit>=1&&policy.minuteLimit<=15;
 }
 export function quotaNextForProvider(prev,now,policy,provider){
   const day=Math.floor(now/86400000),minute=Math.floor(now/60000);
