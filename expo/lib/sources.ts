@@ -7,7 +7,6 @@ import { officialAnime } from "./mal-source";
 const DAY_INDEX: Record<string, number> = { Monday: 0, Tuesday: 1, Wednesday: 2, Thursday: 3, Friday: 4, Saturday: 5, Sunday: 6 };
 const CHANNEL: Record<string, string> = {
   "Prime Video": "Amazon Prime Video",
-  "Apple TV": "Apple TV+",
   Max: "HBO Max",
   HBO: "HBO Max",
   "Disney Plus": "Disney+",
@@ -63,48 +62,6 @@ export async function searchShows(q: string): Promise<ShowHit[]> {
       url: show.officialSite ?? null,
     };
   });
-}
-
-export interface MovieHit {
-  id: number;
-  title: string;
-  director: string;
-  releaseDate: string | null;
-  cover: string | null;
-  genre: string;
-  summary: string;
-}
-
-interface ItunesMovie {
-  trackId: number;
-  trackName?: string;
-  artistName?: string;
-  releaseDate?: string;
-  artworkUrl100?: string;
-  primaryGenreName?: string;
-  longDescription?: string;
-}
-
-/** Películas live action (catálogo de iTunes). */
-export async function searchMovies(q: string): Promise<MovieHit[]> {
-  const res = await fetch(`https://itunes.apple.com/search?media=movie&limit=10&country=cl&term=${encodeURIComponent(q)}`);
-  if (!res.ok) throw new Error(`El catálogo de películas respondió ${res.status}`);
-  const json = (await res.json()) as { results?: ItunesMovie[] };
-  return (json.results ?? []).flatMap((m) =>
-    m.trackName
-      ? [
-          {
-            id: m.trackId,
-            title: m.trackName,
-            director: m.artistName ?? "",
-            releaseDate: m.releaseDate ? m.releaseDate.slice(0, 10) : null,
-            cover: m.artworkUrl100 ? m.artworkUrl100.replace("100x100", "400x400") : null,
-            genre: m.primaryGenreName ?? "",
-            summary: m.longDescription ?? "",
-          },
-        ]
-      : [],
-  );
 }
 
 /** Seguidores, nota y canciones desde MyAnimeList (API oficial, con respaldo Tenrai). */
