@@ -151,21 +151,14 @@ export default function WorkScreen(){
         const attachedVideo=["SEQUEL","SIDE_STORY"].includes(relation)&&film&&!!edge.work.startDate;
         if(!candidateId||visited.has(candidateId)||(!sequel&&!attachedVideo))continue;
         visited.add(candidateId);
+        const alreadySaved=findCatalogWork(next,edge.work);
+        if(alreadySaved){
+          if(sequel&&"kind" in alreadySaved)queue.push([edge.work,alreadySaved.id]);
+          continue;
+        }
         const parentSeries=next.series.find(x=>x.id===parentId);
         const parentEnd=parentSeries?.kind==="finalizado"?finishedWatchEnd(parentSeries):null;
         const childStart=parentEnd?nextWeekday(parentEnd):undefined;
-        const alreadySaved=findCatalogWork(next,edge.work);
-        if(alreadySaved){
-          if(film){
-            next={...next,films:next.films.map(item=>item.id===alreadySaved.id&&item.afterId==null?{...item,afterId:parentId}:item)};
-          }else if("kind" in alreadySaved){
-            let linked={...alreadySaved,relatedTo:alreadySaved.relatedTo??parentId,premiere:alreadySaved.kind==="finalizado"&&!alreadySaved.premiere?childStart??alreadySaved.premiere:alreadySaved.premiere};
-            if(linked.premiere)linked=place(next,linked,today,ctx);
-            next={...next,series:next.series.map(item=>item.id===linked.id?linked:item)};
-            if(sequel)queue.push([edge.work,alreadySaved.id]);
-          }
-          continue;
-        }
         const beforeCount=next.series.length+next.films.length;
         next=addCatalogWork(next,edge.work,film?{afterId:parentId}:{relatedTo:parentId,startAt:childStart});
         if(next.series.length+next.films.length===beforeCount)continue;
