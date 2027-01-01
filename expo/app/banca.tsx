@@ -60,9 +60,9 @@ export default function Bank(){
             <Text className="text-primary font-bold">{personal!=null?`Mi nota: ${personal}/10`:"Sin nota personal"}</Text>
             {mal?.score!=null?<Text className="text-muted-foreground">Nota MAL: {mal.score}/10{mal.votes?` · ${mal.votes.toLocaleString("es-CL")} votos`:""}</Text>:null}
             <Text className="text-[12px] text-muted-foreground">{s.status==="plan"?"Calendario":s.status==="banca"?"Banca":"Descartada"} · {fmt(hypeOf(s,ctx).value)} seguidores</Text>
-            <StreamingMarks sites={sites} alternative={!!(s.regionalAltUrl??s.hidiveAltUrl)}/>
             <StudioBadge malId={ids.malId??live?.malId??s.malId} name={live?.studio??s.studio}/>
             {detail?<Text className="text-muted-foreground">{detail}</Text>:null}
+            <StreamingMarks sites={sites} alternative={!!(s.regionalAltUrl??s.hidiveAltUrl)}/>
           </View>
         </Pressable>;
       }}
