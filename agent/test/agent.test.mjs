@@ -188,15 +188,15 @@ test('v2 config supports expanded quotas while old client sees at most 100',asyn
   assert.equal(modern.dailyLimit,130);assert.equal(modern.quotaByProvider.length,3);
 });
 test('exhausted provider is skipped even past first three models; only actual attempts count',async()=>{
-  let reserves=[],calls=0;
+  let reserves=[],calls=0,lastPolicy;
   const h=createHandler(async url=>String(url).includes('/models')?Response.json({data:[free]}):String(url).includes('anilist')?anilist():(calls++,good()));
   const e=env({FREE_CONFIRMED:'groq,gemini,cerebras',GEMINI_API_KEY:'fake',FREE_GEMINI_MODELS:'free-gemini',CEREBRAS_API_KEY:'fake',FREE_CEREBRAS_MODELS:'free-cerebras',QUOTA:{idFromName:x=>x,get:()=>({fetch:async(url,init)=>{
-    const {provider,policy}=JSON.parse(init.body);reserves.push(provider);assert.equal(policy.byProvider.find(row=>row.provider==='gemini')?.daily,500,JSON.stringify({provider,policy}));
+    const {provider,policy}=JSON.parse(init.body);reserves.push(provider);lastPolicy=policy;
     return Response.json({allowed:provider==='cerebras',remaining:0,reason:'provider'});
   }})}});
   const req=request();req.headers.set('X-Agent-Quota-Protocol','2');
   const r=await h(req,e);assert.equal(r.status,200,await r.clone().text());assert.equal((await r.json()).model.provider,'cerebras');
-  assert.deepEqual(reserves,['openrouter','gemini','groq','cerebras']);assert.equal(calls,1);
+  assert.deepEqual(reserves,['openrouter','gemini','groq','cerebras']);assert.equal(lastPolicy.byProvider.find(row=>row.provider==='gemini')?.daily,500,JSON.stringify(lastPolicy));assert.equal(calls,1);
 });
 test('new client still limits each question to three real model attempts',async()=>{
   let calls=0;
