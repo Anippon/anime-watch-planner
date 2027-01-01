@@ -7,6 +7,12 @@
     "sha256": "5f8493c94df29a564bb1366e90a20c7e22ad59c743249f5823300b6a87b0f3f4",
     "format": "JPEG"
   },
+  "hbomax": {
+    "url": "https://cdn.prod.website-files.com/6911e6b4bcc8af690d496a26/6911e6b4bcc8af690d497038_HBO%20Max_White.jpg",
+    "source": "Official HBO Max brand guidelines; dark background made transparent",
+    "sha256": "3e93ce5b2435b49a20b28873a5ba6907dde5fa410e496b24436c59b38e6d6059",
+    "format": "JPEG to PNG"
+  },
   "disneyplus": {
     "url": "https://static-assets.bamgrid.com/product/disneyplus/favicons/favicon_dis_48x48_@2X.2eebc912779d4f2ee8d9c6204d443ab6.png",
     "sha256": "1a8bc05e6e9ae91816025ee2643bab2a96e5d295f81e926ef109d92206ca14b1",

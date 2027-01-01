@@ -5,7 +5,6 @@ import { symbolProps } from "@/lib/symbols";
 import { logoAppearance, serviceBrand, serviceGradient, SERVICE_LINK_RADIUS } from "@/lib/service-brand";
 import { OnePieceMark } from "@/components/app/OnePieceMark";
 import { BilibiliMark } from "@/components/app/BilibiliMark";
-import { PrimeVideoMark } from "@/components/app/PrimeVideoMark";
 
 const serviceLogos: Record<string, ImageSourcePropType> = {
   animethemes: require("../../assets/service-logos/animethemes.png"),
@@ -99,13 +98,12 @@ export function ServiceLink({
             <OnePieceMark size={40} />
           </View>
         ) : brand.logo === "primevideo" ? (
-          <View accessible={false} style={{ width: tileSize, height: tileSize, borderRadius: 8, backgroundColor: "#0F171E", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-            <PrimeVideoMark width={tileSize - 2} height={tileSize - 2} />
+          <View accessible={false} style={{ width: tileSize, height: tileSize, borderRadius: 8, backgroundColor: "#0878F9", alignItems: "center", justifyContent: "center", overflow: "hidden", flexShrink: 0 }}>
+            <Image source={serviceLogos.primevideo} accessibilityElementsHidden importantForAccessibility="no" resizeMode="cover" style={{ width: tileSize, height: tileSize }} />
           </View>
         ) : brand.logo === "hbomax" ? (
           <View accessible={false} style={{ width: tileSize, height: tileSize, borderRadius: 8, backgroundColor: "#261B45", borderWidth: 1, borderColor: "#A78BFA66", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-            <Text style={{ color: "#FFFFFF", fontSize: compact ? 8 : 9, lineHeight: compact ? 9 : 10, fontWeight: "900", textAlign: "center" }}>HBO</Text>
-            <Text style={{ color: "#C4B5FD", fontSize: compact ? 7 : 8, lineHeight: compact ? 8 : 9, fontWeight: "700" }}>max</Text>
+            <Image source={serviceLogos.hbomax} accessibilityElementsHidden importantForAccessibility="no" resizeMode="contain" style={{ width: tileSize - 3, height: tileSize - 3 }} />
           </View>
         ) : brand.logo === "bilibili" ? (
           <View accessible={false} style={{ width: tileSize, height: tileSize, borderRadius: 8, backgroundColor: "#00A1D6", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
@@ -123,7 +121,7 @@ export function ServiceLink({
             style={{
               width: tileSize,
               height: tileSize,
-              borderRadius: 8,
+              borderRadius: brand.logo === "disneyplus" ? tileSize / 2 : 8,
               overflow: "hidden",
               backgroundColor: appearance.tile,
               alignItems: "center",
@@ -137,8 +135,8 @@ export function ServiceLink({
               importantForAccessibility="no"
               resizeMode="contain"
               style={{
-                width: glyphSize,
-                height: glyphSize,
+                width: brand.logo === "disneyplus" ? tileSize : glyphSize,
+                height: brand.logo === "disneyplus" ? tileSize : glyphSize,
                 tintColor: appearance.tint,
               }}
             />

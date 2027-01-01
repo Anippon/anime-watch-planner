@@ -17,7 +17,7 @@ export const SERVICE_LOGO_APPEARANCE: Readonly<Record<string, LogoAppearance>> =
   myanimelist: { tile: "#2E51A2", tint: "#FFFFFF", wide: true },
   netflix: { tile: "#141414", tint: "#E50914" },
   paramountplus: { tile: "#0064FF", tint: "#FFFFFF" },
-  primevideo: { tile: "#0F171E", original: true },
+  primevideo: { tile: "#0878F9", original: true },
   spotify: { tile: "#191414", tint: "#1ED760" },
   tiktok: { tile: "#010101", tint: "#FFFFFF" },
   universalplus: { tile: "#151515", original: true },

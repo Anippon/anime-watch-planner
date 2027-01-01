@@ -17,6 +17,7 @@ The full-color services use official site icons or developer-supplied app artwor
 | Asset | Original source |
 | --- | --- |
 | `primevideo.png` | [Amazon's App Store listing](https://apps.apple.com/cl/app/amazon-prime-video/id545519333) — AMZN Mobile LLC |
+| `hbomax.png` | [HBO Max official brand guidelines](https://brand.hbomax.com/logos) — current white stacked logo; dark background made transparent for the app tile. |
 | `universalplus.png` | [Universal+ App Store listing](https://apps.apple.com/cl/app/universal/id1596965981) — NBC Universal Global Networks Latin America LLC |
 | `disneyplus.png` | https://static-assets.bamgrid.com/product/disneyplus/favicons/favicon_dis_48x48_@2X.2eebc912779d4f2ee8d9c6204d443ab6.png |
 | `hidive.png` | https://static.diceplatform.com/prod/original/dce.hidive/settings/HIDIVE_Logo_iOS_1024x1024_281_29.Y3YMf.vMQ59.png |
