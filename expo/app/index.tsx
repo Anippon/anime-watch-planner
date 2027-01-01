@@ -11,6 +11,7 @@ import { AiringCountdown } from "@/components/app/AiringCountdown";
 import { WorkArtworkCover } from "@/components/app/WorkArtworkCover";
 import { WorkTitle } from "@/components/app/WorkTitle";
 import { StudioBadge } from "@/components/app/StudioBadge";
+import { CinemarkMark } from "@/components/app/CinemarkMark";
 import { Welcome } from "@/components/app/Welcome";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
@@ -225,6 +226,7 @@ export default function HomeScreen() {
           <View className="flex-1 gap-inline">
             <Chip tone="warn">{f.platform}</Chip>
             <Pressable accessibilityRole="button" onPress={()=>router.push(`/serie/${f.id}`)}><WorkTitle romaji={live?.titleRomaji} english={live?.titleEnglish} fallback={`${f.title} ›`} primaryClassName="text-[17px] font-bold leading-[22px] underline" secondaryClassName="text-[12px] text-muted-foreground" /></Pressable>
+            {f.cinemarkIquique?<CinemarkMark compact/>:null}
             <StudioBadge malId={ids.malId} name={live?.studio??f.studio}/>
             <Text className="text-[13px] text-muted-foreground">{f.director}</Text>
             <View className="self-start"><ServiceLink service={f.platform} url={f.url ?? openUrl(f.platform, f.title)}
