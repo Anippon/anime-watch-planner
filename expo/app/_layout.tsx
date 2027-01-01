@@ -25,6 +25,7 @@ import { StoreProvider } from "../lib/app-store";
 import { AnimeNotificationBridge } from "../components/app/AnimeNotificationBridge";
 import { DiagnosticsBridge } from "../components/app/DiagnosticsBridge";
 import { AutomaticOtaUpdates } from "../components/app/AutomaticOtaUpdates";
+import { AutomaticLibraryEnrichment } from "../components/app/AutomaticLibraryEnrichment";
 import { startPhoneSessionTracking } from "../lib/phone-diagnostics";
 
 // Only Quick view has a document; the phone's type check has no DOM types.
@@ -98,6 +99,7 @@ export default function RootLayout() {
                   <AnimeNotificationBridge />
                   <DiagnosticsBridge />
                   <AutomaticOtaUpdates />
+                  <AutomaticLibraryEnrichment />
                   <LovableApiGate>
                     <ExpandHost>
                       <View style={{flex:1}}>

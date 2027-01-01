@@ -50,3 +50,9 @@ Las fichas históricas pueden completarse incrementalmente: SQLite guarda los da
 Desde Catálogo se pueden enriquecer los metadatos de las obras anime ya guardadas en calendario, banca, descartadas y colección. Cada ejecución consulta como máximo seis obras por sus IDs exactos MAL/AniList y escribe el resultado a la caché local; el cursor queda en SQLite después de cada título. Al volver a ejecutar, retoma las pendientes, evita reconsultar obras completas o revisadas en los últimos 30 días y deja en cola las fallidas. Funciona con red y no bloquea las fichas locales existentes.
 
 El lote cubre metadatos como sinopsis, formato, episodios, estudio, géneros y enlaces de streaming que entrega cada fuente. No es una descarga de todas las imágenes internas ni de metadatos live action: la portada visible se reutiliza con la caché local de imágenes y las otras fuentes requieren otro proveedor. No se guardan credenciales de streaming ni se infiere disponibilidad chilena de enlaces globales.
+
+
+## Fuentes adicionales del feed
+
+El feed de noticias móvil suma Crunchyroll News y Anime Corner a LiveChart y Anime News Network. Crunchyroll mantiene un feed RSS oficial; Anime Corner publica noticias de anime y Japón y expone su feed del sitio. Las cuatro fuentes quedan cacheadas en el teléfono por cuatro horas, con filtros individuales y fallos aislados.
+

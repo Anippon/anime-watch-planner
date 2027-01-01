@@ -10,8 +10,10 @@ import { ServiceLink } from "@/components/app/ServiceLink";
 import { Text } from "@/components/ui/Text";
 import { Button } from "@/components/ui/Button";
 import { GENRES,findCatalogWork,workKey,type CatalogFormat,type CatalogStatus,type Provider,type Work } from "@/lib/catalog";
-import { localStreamingServices } from "@/lib/territorial-licenses";
-import { downloadInfo,enrichLibraryDetails,freshPage,libraryPage,libraryWorks,onlinePage,storedPage,type DetailBatchProgress,type DownloadInfo,type Query,type StoredPage } from "@/lib/local-catalog";
+import { applyKnownTerritorialLicenses,localStreamingServices } from "@/lib/territorial-licenses";
+import { blankSeries } from "@/lib/season";
+import { openUrl } from "@/lib/schedule";
+import { downloadInfo,freshPage,libraryPage,libraryWorks,onlinePage,storedPage,type DownloadInfo,type Query,type StoredPage } from "@/lib/local-catalog";
 import { downloadOfflineCatalog,OFFLINE_SOURCE,type Progress } from "@/lib/offline-download";
 import { getNetworkMode, networkReady, subscribeNetworkMode } from "@/lib/network-policy";
 import { cacheDatabase } from "@/lib/cache-db";
@@ -32,7 +34,7 @@ export default function CatalogScreen(){
   const [yearFilter,setYearFilter]=useState(""),[seasonFilter,setSeasonFilter]=useState("all"),[scoreFilter,setScoreFilter]=useState(""),[votesFilter,setVotesFilter]=useState(""),[genreFilter,setGenreFilter]=useState(""),[studioFilter,setStudioFilter]=useState(""),[unscored,setUnscored]=useState(false),[libraryFilter,setLibraryFilter]=useState<""|"in"|"out">(""),[platformFilter,setPlatformFilter]=useState(""),[sort,setSort]=useState<"popularity"|"followers"|"score"|"date"|"alpha">("popularity");
   const [status,setStatus]=useState<CatalogStatus>("all"),[format,setFormat]=useState<CatalogFormat>("ALL");
   const [online,setOnline]=useState(false),[download,setDownload]=useState<DownloadInfo>(),[progress,setProgress]=useState<Progress>(),[downloadError,setDownloadError]=useState("");
-  const [detailsBusy,setDetailsBusy]=useState(false),[detailsProgress,setDetailsProgress]=useState<DetailBatchProgress>(),[detailsError,setDetailsError]=useState("");
+
   const [policy,setPolicy]=useState(getNetworkMode);
   useEffect(()=>{void networkReady().then(()=>{setPolicy(getNetworkMode());if(getNetworkMode()==="online")setOnline(true);});return subscribeNetworkMode(()=>{setPolicy(getNetworkMode());setOnline(getNetworkMode()==="online");setPage(1);});},[]);
   const [sqlite,setSqlite]=useState<boolean>();
@@ -119,13 +121,6 @@ export default function CatalogScreen(){
     catch(e){setDownloadError(e instanceof Error?e.message:"No se pudo descargar el catálogo.");}
     finally{importingRef.current=false;setProgress(undefined);}
   };
-  const completeLibraryDetails=async()=>{
-    if(detailsBusy||!library.length)return;
-    setDetailsBusy(true);setDetailsError("");
-    try{setDetailsProgress(await enrichLibraryDetails(library,setDetailsProgress,6));}
-    catch(e){setDetailsError(e instanceof Error?e.message:"No se pudieron completar las fichas guardadas.");}
-    finally{setDetailsBusy(false);}
-  };
   // Un identificador o enlace de MAL/AniList abre la ficha exacta sin buscar por texto.
   const submit=()=>{
     const text=input.trim();
@@ -162,12 +157,8 @@ export default function CatalogScreen(){
         autoCapitalize="none" maxLength={searchMode==="characters"?300:undefined} returnKeyType="search" onSubmitEditing={()=>{if(searchMode==="title")submit();}}/>
       {searchMode==="title"?<Button onPress={()=>submit()}>Buscar en el catálogo</Button>:null}
       {searchMode==="title"?<View className="flex-row gap-stack"><Button variant="tinted" onPress={()=>setShowFilters(v=>!v)}>{showFilters?"Ocultar filtros":"Filtros · "+([yearFilter,GENRES.find(g=>g.key===genreFilter)?.label,studioFilter.trim(),platformFilter?rows.flatMap(w=>w.streamingSites??[]).find(p=>p.trim().toLocaleLowerCase()===platformFilter):""].filter(Boolean).join(" · ")||"Sin filtros")}</Button><Button variant="ghost" onPress={()=>router.push("/mejor")}>Lo mejor</Button></View>:null}
-      {searchMode==="title"?<Button variant="tinted" onPress={()=>router.push("/livechart")}>Noticias de anime</Button>:null}
       {searchMode==="title"?<Button variant="ghost" onPress={()=>router.push("/coleccion")}>Mi colección de películas y especiales</Button>:null}
-      {searchMode==="title"?<Button variant="tinted" disabled={detailsBusy||policy==="offline"||!library.length} onPress={()=>void completeLibraryDetails()}>{detailsBusy?"Completando fichas…":`Completar fichas anime guardadas · ${library.length}`}</Button>:null}
-      {searchMode==="title"&&detailsProgress?<Text accessibilityLiveRegion="polite" className="text-muted-foreground text-xs">{detailsProgress.total===0?"Las fichas guardadas ya tienen sus datos locales.":`Lote: ${detailsProgress.processed}/${detailsProgress.total} · actualizadas ${detailsProgress.updated} · quedan ${detailsProgress.remaining}`}</Text>:null}
-      {searchMode==="title"&&detailsError?<Text accessibilityRole="alert" className="text-destructive text-xs">{detailsError}</Text>:null}
-      {searchMode==="title"&&detailsProgress?.error?<Text accessibilityRole="alert" className="text-destructive text-xs">No se pudo completar el lote; puedes reintentar y seguirá desde esa ficha.</Text>:null}
+      {searchMode==="title"&&library.length?<Text className="text-muted-foreground text-xs">La app completa automáticamente las fichas anime guardadas por tandas pequeñas.</Text>:null}
       {searchMode==="title"&&showFilters?<View className="gap-stack">
       <View className="flex-row flex-wrap gap-stack">
         {filters.map(f=><Pressable key={f.value} accessibilityRole="button" accessibilityState={{selected:f.value===format}} onPress={()=>reset(query,f.value)} className={f.value===format?"rounded-control bg-primary px-3 py-2":"rounded-control bg-secondary px-3 py-2"}>
@@ -264,14 +255,15 @@ export default function CatalogScreen(){
         const ids={anilistId:w.anilistId??null,malId:w.malId??live?.malId??null};
         const images=[w.cover,live?.cover,...(live?.previousCovers??[])].map(url=>artworkCandidate(url,ids)).filter((image):image is ArtworkCandidate=>!!image);
         const saved=state?findCatalogWork(state,w):undefined;
-        const savedSites=saved?("territorialLicenseEvidence" in saved?localStreamingServices(saved.territorialLicenseEvidence,saved.platform):saved.platform!=="Otra"?[saved.platform]:[]):[];
+        const known=applyKnownTerritorialLicenses({...blankSeries(w.title,"finalizado"),id:workKey(w),malId:ids.malId,anilistId:ids.anilistId,platform:"Otra"});
+        const savedSites=saved?("territorialLicenseEvidence" in saved?localStreamingServices(saved.territorialLicenseEvidence,saved.platform):localStreamingServices(undefined,saved.platform)):localStreamingServices(known.territorialLicenseEvidence,known.platform);
         return <Pressable accessibilityRole="button" className="flex-row gap-stack rounded-card bg-card p-item" onPress={()=>router.push({pathname:"/obra/[key]",params:{key:workKey(w),title:w.title}})}>
           <WorkArtworkCover ids={ids} candidates={images} fallbackUrl={w.cover} title={w.title} className="h-[96px] w-[64px]"/>
           <View className="flex-1 justify-center gap-inline">
             <WorkTitle romaji={w.romaji} english={w.english??(w.source==="AniList"?w.title:null)} fallback={`${w.title} ›`} primaryClassName="font-bold text-[16px]" secondaryClassName="text-[12px] text-muted-foreground"/>
             <StudioBadge malId={ids.malId} name={w.studios?.[0]??live?.studio}/>
             <Text className="text-muted-foreground">{[w.format,w.startDate?.slice(0,4)??w.year,w.episodes&&w.episodes+" ep.",w.score!=null&&"★ "+w.score+" ("+w.source+")",w.votes!=null&&w.votes.toLocaleString("es-CL")+" votos",!(w.score&&w.score>0)&&w.popularity!=null&&"Hype inicial: "+w.popularity.toLocaleString("es-CL")+" seguidores"].filter(Boolean).join(" · ")}</Text>
-            {savedSites.length?<View className="flex-row flex-wrap items-center gap-1">{savedSites.slice(0,5).map(site=><ServiceLink key={site} service={site} url="" label={site} accessibilityLabel={site} compact iconOnly disabled/>)}</View>:null}
+            {savedSites.length?<View className="flex-row flex-wrap items-center gap-1">{savedSites.slice(0,5).map(site=><ServiceLink key={site} service={site} url={openUrl(site,w.title)} label={site} accessibilityLabel={`Buscar ${w.title} en ${site}`} compact iconOnly/>)}</View>:null}
             {w.nextAiring?<AiringCountdown {...w.nextAiring} compact/>:null}
           </View>
         </Pressable>;

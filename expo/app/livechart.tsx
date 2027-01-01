@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { loadAnimeFeed, type LiveChartFeedItem } from "@/lib/livechart-feed";
 
-type SourceFilter = "Todas" | "LiveChart" | "Anime News Network";
+type SourceFilter = "Todas" | "LiveChart" | "Anime News Network" | "Crunchyroll News" | "Anime Corner";
 const dateLabel = (value: string | null) => value ? new Date(value).toLocaleString("es-CL", { dateStyle: "medium", timeStyle: "short" }) : "Fecha no indicada";
 const norm = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
@@ -24,7 +24,7 @@ export default function LiveChartScreen() {
   const refresh = useCallback(async (force = false) => {
     setBusy(true); setError(""); setNotice("");
     try {
-      const sources = ["headlines", "ann"] as const;
+      const sources = ["headlines", "ann", "crunchyroll", "animecorner"] as const;
       const settled = await Promise.allSettled(sources.map(source => loadAnimeFeed(source, force)));
       const results = settled.flatMap(result => result.status === "fulfilled" ? [result.value] : []);
       if (!results.length) {
@@ -57,9 +57,9 @@ export default function LiveChartScreen() {
       <Pressable accessibilityRole="button" onPress={() => router.back()} className="min-h-[48px] flex-row items-center gap-3">
         <Text className="text-[24px]">‹</Text><Text className="font-bold text-[20px]">Noticias de anime</Text>
       </Pressable>
-      <Text className="text-muted-foreground">Noticias de LiveChart y Anime News Network. Cada fuente se guarda en el teléfono por cuatro horas y se revisa al abrir esta sección.</Text>
+      <Text className="text-muted-foreground">Noticias de LiveChart, Anime News Network, Crunchyroll News y Anime Corner. Se guardan en el teléfono y se actualizan automáticamente al abrir la app.</Text>
       <View className="flex-row flex-wrap gap-2">
-        {(["Todas", "LiveChart", "Anime News Network"] as const).map(source => <Button key={source} variant={sourceFilter === source ? "default" : "tinted"} onPress={() => setSourceFilter(source)}>{source}</Button>)}
+        {(["Todas", "LiveChart", "Anime News Network", "Crunchyroll News", "Anime Corner"] as const).map(source => <Button key={source} variant={sourceFilter === source ? "default" : "tinted"} onPress={() => setSourceFilter(source)}>{source}</Button>)}
         <Button variant={onlyMine ? "default" : "tinted"} onPress={() => setOnlyMine(value => !value)}>En mi lista</Button>
       </View>
       <Button variant="tinted" disabled={busy} onPress={() => void refresh(true)}>{busy ? "Actualizando…" : "Actualizar noticias"}</Button>

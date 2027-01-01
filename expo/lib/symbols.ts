@@ -57,6 +57,7 @@ const material: Partial<Record<string, AndroidSymbol>> = {
   "chart.pie": "pie_chart",
   "chart.line.uptrend.xyaxis": "trending_up",
   calendar: "calendar_today",
+  newspaper: "newspaper",
   clock: "schedule",
   alarm: "alarm",
   timer: "timer",

@@ -64,7 +64,7 @@ export function ServiceLink({
       accessibilityRole="link"
       accessibilityLabel={accessibilityLabel ?? label}
       accessibilityState={{ disabled }}
-      onPress={() => { if (!disabled && url) void Linking.openURL(url); }}
+      onPress={(event) => { event.stopPropagation(); if (!disabled && url) void Linking.openURL(url); }}
       style={({ pressed }) => ({
         flex: stretch ? 1 : undefined,
         opacity: disabled ? 0.48 : pressed ? 0.78 : 1,

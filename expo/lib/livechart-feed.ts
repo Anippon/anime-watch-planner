@@ -1,10 +1,10 @@
 import { getCache, putCache } from "./cache-db";
 import { requireNetwork } from "./network-policy";
 
-export type AnimeFeedKind = "headlines" | "ann";
+export type AnimeFeedKind = "headlines" | "ann" | "crunchyroll" | "animecorner";
 export type LiveChartFeedItem = {
   id: string;
-  source: "LiveChart" | "Anime News Network";
+  source: "LiveChart" | "Anime News Network" | "Crunchyroll News" | "Anime Corner";
   title: string;
   link: string;
   sourceLink: string | null;
@@ -27,6 +27,8 @@ type CachedFeed = {
 const FEEDS: Record<AnimeFeedKind, { url: string; source: LiveChartFeedItem["source"] }> = {
   headlines: { url: "https://www.livechart.me/feeds/headlines", source: "LiveChart" },
   ann: { url: "https://www.animenewsnetwork.com/news/rss.xml?ann-edition=w", source: "Anime News Network" },
+  crunchyroll: { url: "https://cr-news-api-service.prd.crunchyrollsvc.com/v1/en-US/rss", source: "Crunchyroll News" },
+  animecorner: { url: "https://animecorner.me/feed/", source: "Anime Corner" },
 };
 const TTL = 4 * 60 * 60 * 1000;
 const MAX_ITEMS = 40;
@@ -58,7 +60,7 @@ function tagAttribute(block: string, tag: string, attribute: string): string {
 function secureUrl(value: string): string | null {
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && ["livechart.me", "www.livechart.me", "u.livechart.me", "static.livechart.me", "animenewsnetwork.com", "www.animenewsnetwork.com", "cdn.animenewsnetwork.com"].includes(url.hostname) ? url.toString() : null;
+    return url.protocol === "https:" && ["livechart.me", "www.livechart.me", "u.livechart.me", "static.livechart.me", "animenewsnetwork.com", "www.animenewsnetwork.com", "cdn.animenewsnetwork.com", "cr-news-api-service.prd.crunchyrollsvc.com", "crunchyroll.com", "www.crunchyroll.com", "animecorner.me", "www.animecorner.me"].includes(url.hostname) ? url.toString() : null;
   } catch { return null; }
 }
 
