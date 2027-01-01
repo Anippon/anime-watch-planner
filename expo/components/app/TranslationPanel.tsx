@@ -111,7 +111,7 @@ export function TranslationPanel() {
           setGeminiJob({running:false,done:result.total,total:result.total,message});toast.show({message});
         }catch(e){const message=e instanceof Error?e.message:"No se pudo preparar el lote.";setGeminiJob(old=>({...old,running:false,message}));toast.show({message});}
       })()}>{geminiJob.running?"Preparando lote de sinopsis…":"Traducir sinopsis de mi biblioteca con Gemini"}</Button>
-      {geminiJob.running||geminiJob.message?<Note>{geminiJob.running?"Buscando sinopsis: "+geminiJob.done+" de "+geminiJob.total+". La traducción continúa en la cola guardada del teléfono.":geminiJob.message}</Note>:null}
+      {geminiJob.running||geminiJob.message?<Note>{geminiJob.running?"Buscando sinopsis: "+geminiJob.done+" de "+geminiJob.total+". La traducción continúa en la cola guardada del teléfono.":String(geminiJob.message??"")}</Note>:null}
       <Note>{`${info?.saved ? info.saved.rows.toLocaleString("es-CL") + " traducciones guardadas (" + mb(info.saved.bytes) + ")" : "Traducciones guardadas: sin base de datos local en esta vista"}${info?.savedInBackup ? ` · ${info.savedInBackup} en el almacenamiento de respaldo` : ""}.`}</Note>
       <Note>{`${queueText} · ${queue.pending.toLocaleString("es-CL")} pendientes · ${queue.done.toLocaleString("es-CL")} traducidas en esta sesión${queue.failed ? ` · ${queue.failed} descartadas tras 3 intentos` : ""}.`}</Note>
       {queue.message && queue.state !== "running" ? <Note>{queue.message}</Note> : null}
