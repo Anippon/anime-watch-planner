@@ -1,5 +1,5 @@
 import { seasons } from "./artwork";
-import { fetchByIds, fetchByMalIds, fetchSeason, searchMany } from "./anilist";
+import { fetchByIds, fetchByMalIds, fetchSeason, fetchUpcoming, searchMany } from "./anilist";
 import type { LiveCtx } from "./schedule";
 import { addSeason, pickMatch, seasonCheckKey, seasonTargets } from "./season";
 import { refreshRanking } from "./sources";
@@ -89,15 +89,18 @@ export async function syncLive(
   let season: string | null = null;
   if (opts.season || state.lastSeasonCheck !== checkKey) {
     try {
-      const seasonalMedia = await Promise.all(targets.map((target) => fetchSeason(target.season, target.year)));
-      const medias = seasonalMedia.flat();
-      if (!medias.length) throw new Error("Temporadas sin datos");
+      const [seasonalMedia, futureMedia] = await Promise.all([
+        Promise.all(targets.map((target) => fetchSeason(target.season, target.year))),
+        fetchUpcoming(today),
+      ]);
+      const medias = [...new Map([...seasonalMedia.flat(), ...futureMedia].map((item) => [item.anilistId, item])).values()];
+      if (!medias.length) throw new Error("No hay temporadas ni estrenos futuros");
       const out = addSeason(linked, medias, today, { live, mal: ctx.mal });
       added = out.state.series.slice(linked.series.length);
       for (const m of medias) if (added.some((s) => s.anilistId === m.anilistId)) live[m.anilistId] = m;
       season = checkKey;
     } catch {
-      warnings.push("Las temporadas actuales y próximas no pudieron actualizarse.");
+      warnings.push("Las temporadas y estrenos futuros no pudieron actualizarse.");
     }
   }
   return { patches, added, season, live, warnings };

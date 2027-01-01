@@ -1,5 +1,5 @@
 // Copia de src/lib/season.ts: edita ese archivo y vuelve a copiarlo aquí.
-import { addDays, diffDays, effectivePremiere, episodeFor, liveOf, seasonOf, weekday, type LiveCtx } from "./schedule";
+import { addDays, diffDays, effectivePremiere, episodeFor, liveOf, seasonOf, weekday, weekStart, type LiveCtx } from "./schedule";
 import type { Block, LiveInfo, Series, UserState } from "./types";
 import { isHidiveOnlyForLatam } from "./territorial-licenses";
 
@@ -31,7 +31,7 @@ export function seasonTargets(today: string) {
 }
 
 export function seasonCheckKey(today: string) {
-  return seasonTargets(today).map((season) => `${season.season}-${season.year}`).join("|");
+  return `${seasonTargets(today).map((season) => `${season.season}-${season.year}`).join("|")}|week-${weekStart(today)}`;
 }
 
 /** Elige entre los resultados de búsqueda el que corresponde a la serie; null si ninguno es seguro. */
@@ -97,11 +97,16 @@ export function seriesFromLive(l: LiveInfo, today: string): Series {
   const hidiveOnly = isHidiveOnlyForLatam(services);
   const site = services.find((x) => LATAM_STREAMERS.includes(x)) ?? services.find((x) => STREAMERS.includes(x));
   const premiere = finished ? today : (l.startDate ?? null);
+  const seasonLabel = l.season === "WINTER" ? "Invierno" : l.season === "SPRING" ? "Primavera" : l.season === "SUMMER" ? "Verano" : l.season === "FALL" ? "Otoño" : null;
+  const premiereNote = !premiere && l.seasonYear
+    ? seasonLabel ? `Estreno previsto: ${seasonLabel} ${l.seasonYear} · día por confirmar` : `Estreno previsto en ${l.seasonYear} · fecha por confirmar`
+    : null;
   return {
     ...blankSeries(l.title, finished ? "finalizado" : "simulcast"),
     id: `al-${l.anilistId}`,
     category: finished ? "Finalizado" : "Estreno nuevo",
     premiere,
+    premiereNote,
     continuing: l.status === "RELEASING" && (l.startDate ?? today) < addDays(today, -60),
     airDay: finished ? null : first ? weekday(new Date(first.at * 1000).toLocaleDateString("sv-SE")) : premiere ? weekday(premiere) : null,
     studio: l.studio ?? "",
@@ -177,7 +182,9 @@ export function addSeason(state: UserState, medias: LiveInfo[], today: string, c
   for (const m of fresh) {
     live[m.anilistId] = m;
     const candidate = seriesFromLive(m, today);
-    const placed = candidate.status === "descartado" ? candidate : place(next, candidate, today, { ...ctx, live });
+    const placed = candidate.status === "descartado" || (!candidate.premiere && candidate.airDay == null)
+      ? candidate
+      : place(next, candidate, today, { ...ctx, live });
     next = { ...next, series: [...next.series, placed] };
   }
   return { state: next, added: fresh.length };

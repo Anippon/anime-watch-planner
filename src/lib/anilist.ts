@@ -1,7 +1,7 @@
 import type { LiveInfo } from "./types";
 import { aniQuery } from "./public-api";
 
-const FIELDS = `id idMal relations{edges{relationType node{id type}}} title{romaji english} synonyms description(asHtml:false) coverImage{large} popularity averageScore status episodes duration format source genres startDate{year month day} siteUrl studios(isMain:true){nodes{name}} all:airingSchedule(perPage:50){nodes{episode airingAt}} up:airingSchedule(notYetAired:true,perPage:25){nodes{episode airingAt}} externalLinks{site url type}`;
+const FIELDS = `id idMal relations{edges{relationType node{id type}}} title{romaji english} synonyms description(asHtml:false) coverImage{large} popularity averageScore status episodes duration format source genres startDate{year month day} season seasonYear siteUrl studios(isMain:true){nodes{name}} all:airingSchedule(perPage:50){nodes{episode airingAt}} up:airingSchedule(notYetAired:true,perPage:25){nodes{episode airingAt}} externalLinks{site url type}`;
 
 interface Node {
   episode: number;
@@ -24,6 +24,8 @@ interface Raw {
   source: string | null;
   genres: string[] | null;
   startDate: { year: number | null; month: number | null; day: number | null } | null;
+  season: string | null;
+  seasonYear: number | null;
   siteUrl: string | null;
   studios: { nodes: { name: string }[] } | null;
   all: { nodes: Node[] } | null;
@@ -56,6 +58,8 @@ function toLive(m: Raw): LiveInfo {
     genres: m.genres ?? [],
     studio: m.studios?.nodes[0]?.name ?? null,
     startDate: sd?.year && sd.month && sd.day ? `${sd.year}-${p(sd.month)}-${p(sd.day)}` : null,
+    season: m.season === "WINTER" || m.season === "SPRING" || m.season === "SUMMER" || m.season === "FALL" ? m.season : null,
+    seasonYear: m.seasonYear ?? null,
     schedule: nodes.map((n) => ({ episode: n.episode, at: n.airingAt })).sort((a, b) => a.at - b.at),
     links: (m.externalLinks ?? []).flatMap((l) => (l.type === "STREAMING" && l.url ? [{ site: l.site, url: l.url }] : [])),
     siteUrl: m.siteUrl,
@@ -65,7 +69,7 @@ function toLive(m: Raw): LiveInfo {
 const gql = aniQuery;
 
 interface PageOf {
-  Page: { media: Raw[] };
+  Page: { media: Raw[]; pageInfo?: { hasNextPage?: boolean } };
 }
 
 export async function searchAnime(q: string): Promise<LiveInfo[]> {
@@ -87,6 +91,29 @@ export async function searchMany(titles: string[]): Promise<LiveInfo[][]> {
   return out;
 }
 
+export async function fetchUpcoming(today: string): Promise<LiveInfo[]> {
+  const year = Number(today.slice(0, 4));
+  const found = new Map<number, LiveInfo>();
+  const specs = [
+    { query: `query($p:Int,$date:FuzzyDateInt){Page(page:$p,perPage:50){pageInfo{hasNextPage} media(type:ANIME,status:NOT_YET_RELEASED,format_in:[TV,ONA],startDate_greater:$date,sort:START_DATE,isAdult:false){${FIELDS}}}}`,
+      vars: (page: number) => ({ p: page, date: year * 10000 }) },
+    { query: `query($p:Int,$year:String){Page(page:$p,perPage:50){pageInfo{hasNextPage} media(type:ANIME,status:NOT_YET_RELEASED,format_in:[TV,ONA],startDate_like:$year,sort:START_DATE,isAdult:false){${FIELDS}}}}`,
+      vars: (page: number) => ({ p: page, year: String(year) }) },
+  ];
+  for (const spec of specs) {
+    for (let page = 1; page <= 20; page++) {
+      const data = await gql<PageOf>(spec.query, spec.vars(page));
+      if (!Array.isArray(data.Page?.media)) throw new Error("Estrenos futuros incompletos");
+      for (const raw of data.Page.media) {
+        if (!raw?.id || !raw.title) continue;
+        const item = toLive(raw);
+        if (!item.startDate || item.startDate >= today) found.set(item.anilistId, item);
+      }
+      if (!data.Page.pageInfo?.hasNextPage || data.Page.media.length < 50) break;
+    }
+  }
+  return [...found.values()];
+}
 export async function fetchByIds(ids: number[]): Promise<LiveInfo[]> {
   const out:LiveInfo[]=[];
   for(let i=0;i<ids.length;i+=15){

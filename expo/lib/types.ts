@@ -224,6 +224,8 @@ export interface LiveInfo {
   genres: string[];
   studio: string | null;
   startDate: string | null;
+  season?: "WINTER" | "SPRING" | "SUMMER" | "FALL" | null;
+  seasonYear?: number | null;
   /** Episodios con su hora de emisión (segundos Unix). */
   schedule: { episode: number; at: number }[];
   links: { site: string; url: string }[];
