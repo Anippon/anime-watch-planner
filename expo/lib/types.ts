@@ -117,6 +117,8 @@ export interface Film {
   id: string;
   title: string;
   type: FilmType;
+  /** Película estrenada o programada en Cinemark Mallplaza Iquique. */
+  cinemarkIquique?: boolean;
   studio: string;
   director: string;
   notes: string;
