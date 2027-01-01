@@ -42,6 +42,16 @@ export default function Collection(){
     update(current=>({...current,films:[...current.films,film]}));
     setManualOpen(false);toast.show({message:"Película live action agregada a tu colección."});
   };
+  const removeFilm=(film:Film)=>{
+    const index=state?.films.findIndex(item=>item.id===film.id)??-1;
+    update(current=>({...current,films:current.films.filter(item=>item.id!==film.id)}));
+    toast.show({message:"Eliminada de la colección.",action:{label:"Deshacer",onPress:()=>update(current=>{
+      if(current.films.some(item=>item.id===film.id))return current;
+      const films=[...current.films];
+      films.splice(Math.min(Math.max(index,0),films.length),0,film);
+      return {...current,films};
+    })}});
+  };
   const rows=state?.films.filter(f=>filter==="all"||f.type===filter)??[];
   useEffect(()=>{
     if(params.addManual!=="1")return;
@@ -68,10 +78,14 @@ export default function Collection(){
         const live=f.anilistId?ctx.live[f.anilistId]:undefined;
         const ids={anilistId:f.anilistId??null,malId:f.malId??live?.malId??null};
         const images=[live?.cover,...(live?.previousCovers??[])].map(url=>artworkCandidate(url,ids)).filter((image):image is ArtworkCandidate=>!!image);
-        return <Pressable className="flex-row gap-item bg-card rounded-card p-item" onPress={()=>router.push({pathname:"/serie/[id]",params:{id:f.id}})}>
+        return <View className="flex-row gap-item bg-card rounded-card p-item">
           <WorkArtworkCover ids={ids} candidates={images} fallbackUrl={f.cover} title={f.title} className="w-[60px] h-[88px]"/>
-          <View className="flex-1 justify-center gap-inline"><WorkTitle romaji={live?.titleRomaji} english={live?.titleEnglish} fallback={`${f.title} ›`} primaryClassName="font-bold" secondaryClassName="text-[12px] text-muted-foreground"/>{f.cinemarkIquique?<CinemarkMark compact/>:null}<StudioBadge malId={ids.malId} name={live?.studio??f.studio}/><Text>{FILM_LABEL[f.type]} · {f.watched?"Visto":"Pendiente"}</Text>{dates.has(f.id)?<Text className="text-primary">Previsto: {shortDate(dates.get(f.id)!)}</Text>:f.date?<Text className="text-muted-foreground">{shortDate(f.date)}</Text>:null}</View>
-        </Pressable>;
+          <View className="flex-1 justify-center gap-inline">
+            <Pressable accessibilityRole="button" onPress={()=>router.push({pathname:"/serie/[id]",params:{id:f.id}})}><WorkTitle romaji={live?.titleRomaji} english={live?.titleEnglish} fallback={f.title+" ›"} primaryClassName="font-bold" secondaryClassName="text-[12px] text-muted-foreground"/></Pressable>
+            {f.cinemarkIquique?<CinemarkMark compact/>:null}<StudioBadge malId={ids.malId} name={live?.studio??f.studio}/><Text>{FILM_LABEL[f.type]} · {f.watched?"Visto":"Pendiente"}</Text>{dates.has(f.id)?<Text className="text-primary">Previsto: {shortDate(dates.get(f.id)!)}</Text>:f.date?<Text className="text-muted-foreground">{shortDate(f.date)}</Text>:null}
+            <Pressable accessibilityRole="button" accessibilityLabel={"Eliminar "+f.title+" de la colección"} onPress={()=>removeFilm(f)} className="self-start rounded-control px-2 py-1"><Text className="text-[13px] font-semibold text-destructive">Eliminar de la colección</Text></Pressable>
+          </View>
+        </View>;
       }}/>
     <Modal visible={manualOpen} transparent animationType="fade" onRequestClose={()=>setManualOpen(false)}>
       <View className="flex-1 justify-center bg-black/60 p-margin">
