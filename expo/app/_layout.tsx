@@ -107,6 +107,7 @@ export default function RootLayout() {
                         <Stack.Screen name="index" />
                         <Stack.Screen name="serie/[id]" options={{ headerShown: true, title: "Ficha", headerBackTitle: "Calendario" }} />
                         <Stack.Screen name="catalogo" options={{ headerShown: true, title: "Catálogo de anime", headerBackVisible:false }} />
+                        <Stack.Screen name="asistente" options={{ headerShown: true, title: "Asistente de anime", headerBackVisible:false }} />
                         <Stack.Screen name="mejor" options={{ headerShown: true, title: "Lo mejor" }} />
                         <Stack.Screen name="ponerse-al-dia" options={{ headerShown: true, title: "Ponerme al día" }} />
                         <Stack.Screen name="banca" options={{ headerShown:true,title:"Banca",headerBackVisible:false }} />

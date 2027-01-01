@@ -9,7 +9,6 @@ import { ActivityIndicator, Linking, View } from "react-native";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
-import { queueAllLibrarySynopsesWithGemini } from "@/lib/background-download";
 import { MODEL_ESTIMATE_BYTES, MODEL_NAMES, deleteModel, downloadModels, mlkitAvailable, modelBytes, modelError, modelStates, subscribeModels, type ModelLang, type Models } from "@/lib/mlkit";
 import { getWifiOnly, heavyDownloadsAllowed } from "@/lib/network-policy";
 import {
@@ -42,7 +41,6 @@ export function TranslationPanel() {
   const [models, setModels] = useState<Models>();
   const [bytes, setBytes] = useState<number>();
   const [check, setCheck] = useState<{ sqlite: boolean; backup: boolean }>();
-  const [geminiJob,setGeminiJob]=useState<{running:boolean;done:number;total:number;message?:string}>({running:false,done:0,total:0});
   const refresh = useCallback(async () => {
     const [o, m] = await Promise.all([translationOverview(), modelStates(true)]);
     setInfo(o); setQueue(o.queue); setModels(m); setBytes(modelBytes());
@@ -98,20 +96,7 @@ export function TranslationPanel() {
       </> : <Note>Esta instalación todavía no incluye el traductor local: llega con el APK nuevo. Hasta entonces se usa el respaldo en línea, si está activado, y lo ya traducido sigue disponible.</Note>}
 
       <Text className="text-[15px] font-bold">Biblioteca</Text>
-      <Text className="text-[15px] font-bold">Traducción por lote con Gemini</Text>
-      <Note>Recorre las adaptaciones de anime identificadas de tu biblioteca —calendario, banca, descartadas y finalizadas—, busca la sinopsis disponible en las fuentes de la app y la traduce con Gemini como primera opción. Cada sinopsis se guarda en el teléfono; las ya traducidas por Gemini se omiten. Cada tramo enviado cuenta como una solicitud, así que un lote grande puede continuar otro día si llega al límite gratuito.</Note>
-      <Button disabled={!state||geminiJob.running} onPress={()=>void (async()=>{
-        let linked=false;try{linked=await hasGuestPair();}catch{/* Secure storage unavailable. */}
-        if(!linked){toast.show({message:"Vincula primero la IA en Cuenta y ajustes."});return;}
-        if(!state){toast.show({message:"La biblioteca todavía está cargando."});return;}
-        setGeminiJob({running:true,done:0,total:state.series.length});
-        try{
-          const result=await queueAllLibrarySynopsesWithGemini(state,ctx.live,(done,total)=>setGeminiJob(old=>({...old,done,total})));
-          const message="Revisadas "+result.total+"; "+result.queued+" nuevas traducciones a la cola"+(result.missing?"; "+result.missing+" sin sinopsis disponible":"")+(result.failed?"; "+result.failed+" fichas no respondieron":"")+"."; 
-          setGeminiJob({running:false,done:result.total,total:result.total,message});toast.show({message});
-        }catch(e){const message=e instanceof Error?e.message:"No se pudo preparar el lote.";setGeminiJob(old=>({...old,running:false,message}));toast.show({message});}
-      })()}>{geminiJob.running?"Preparando lote de sinopsis…":"Traducir sinopsis de mi biblioteca con Gemini"}</Button>
-      {geminiJob.running||geminiJob.message?<Note>{geminiJob.running?"Buscando sinopsis: "+geminiJob.done+" de "+geminiJob.total+". La traducción continúa en la cola guardada del teléfono.":String(geminiJob.message??"")}</Note>:null}
+      <Note>Consulta y da instrucciones a la IA desde la pestaña «IA». Puede revisar la información disponible en calendario, banca, descartadas, colección y progreso. Si escribes «traduce todas las sinopsis», inicia el lote y guarda los resultados en este teléfono.</Note>
       <Note>{`${info?.saved ? info.saved.rows.toLocaleString("es-CL") + " traducciones guardadas (" + mb(info.saved.bytes) + ")" : "Traducciones guardadas: sin base de datos local en esta vista"}${info?.savedInBackup ? ` · ${info.savedInBackup} en el almacenamiento de respaldo` : ""}.`}</Note>
       <Note>{`${queueText} · ${queue.pending.toLocaleString("es-CL")} pendientes · ${queue.done.toLocaleString("es-CL")} traducidas en esta sesión${queue.failed ? ` · ${queue.failed} descartadas tras 3 intentos` : ""}.`}</Note>
       {queue.message && queue.state !== "running" ? <Note>{queue.message}</Note> : null}

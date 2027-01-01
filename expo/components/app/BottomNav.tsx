@@ -13,6 +13,7 @@ const tabs=[
   {path:"/banca",label:"Banca",icon:"tray"},
   {path:"/livechart",label:"Noticias",icon:"newspaper"},
   {path:"/catalogo",label:"Catálogo",icon:"magnifyingglass"},
+  {path:"/asistente",label:"IA",icon:"sparkles"},
   {path:"/cuenta",label:"Ajustes",icon:"gearshape"},
 ] as const;
 export function BottomNav(){

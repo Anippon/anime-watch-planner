@@ -172,3 +172,13 @@ export async function translateWithGemini(text:string):Promise<{text:string;prov
   const proposal=validateAgentProposal(raw);
   return {text:proposal.reply,provider:proposal.model.provider+" · "+proposal.model.id};
 }
+
+
+/** Ask Gemini-first IA about the user's app sections using only a compact snapshot from this phone. */
+export async function askLibraryAgent(question:string,evidence:{source:string;text:string}[],owner:string|null):Promise<AgentProposal>{
+  const text=question.trim();
+  if(!text||text.length>1000)throw new Error("Escribe una consulta de hasta 1000 caracteres.");
+  const access=await requireAccess(owner);
+  const raw=await request<AgentProposal>(access,"/v1/review",{title:"Biblioteca de anime",adaptation:"",ids:{},evidence:evidence.slice(0,6).map(e=>({source:e.source.slice(0,80),text:e.text.slice(0,900)})),task:"question",text});
+  return validateAgentProposal(raw);
+}
