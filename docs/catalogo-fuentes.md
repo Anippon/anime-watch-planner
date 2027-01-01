@@ -31,3 +31,8 @@ Validación: tipos estrictos de módulos compartidos; tests de catálogo, identi
 ## LiveChart en el feed de noticias
 
 La app integra sus feeds RSS públicos de titulares y episodios recientes como una fuente complementaria. Los titulares usan la ficha canónica de LiveChart y conservan aparte el enlace de anuncio original (por ejemplo, YouTube o X); se muestran las imágenes RSS cuando están disponibles. Cada feed se conserva en SQLite local durante cuatro horas y se actualiza al abrir la sección o manualmente. Los datos no alteran el calendario ni determinan licencias regionales. El diseño permite sumar fuentes al feed de noticias sin depender de un endpoint privado de LiveChart.
+
+
+## Feed de noticias
+
+La vista Noticias combina titulares públicos de LiveChart y el feed de noticias de Anime News Network (https://www.animenewsnetwork.com/news/rss.xml?ann-edition=w). El feed de episodios recientes de LiveChart permanece separado. Cada fuente se cachea por cuatro horas en SQLite; si una fuente no responde, la vista conserva y muestra las que sí cargaron. Las fichas canónicas y los enlaces de anuncios originales se mantienen separados, las imágenes RSS se muestran cuando la fuente las entrega, y los titulares con coincidencia por nombre con obras guardadas permiten abrir la ficha local. El contenido se presenta en el idioma publicado por cada fuente; las noticias internacionales no confirman licencias ni disponibilidad en Chile.

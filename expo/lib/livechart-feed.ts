@@ -1,9 +1,10 @@
 import { getCache, putCache } from "./cache-db";
 import { requireNetwork } from "./network-policy";
 
-export type LiveChartFeedKind = "episodes" | "headlines";
+export type AnimeFeedKind = "episodes" | "headlines" | "ann";
 export type LiveChartFeedItem = {
   id: string;
+  source: "LiveChart" | "Anime News Network";
   title: string;
   link: string;
   sourceLink: string | null;
@@ -23,11 +24,15 @@ type CachedFeed = {
   lastModified?: string;
 };
 
-const BASE = "https://www.livechart.me/feeds/";
+const FEEDS: Record<AnimeFeedKind, { url: string; source: LiveChartFeedItem["source"] }> = {
+  episodes: { url: "https://www.livechart.me/feeds/episodes", source: "LiveChart" },
+  headlines: { url: "https://www.livechart.me/feeds/headlines", source: "LiveChart" },
+  ann: { url: "https://www.animenewsnetwork.com/news/rss.xml?ann-edition=w", source: "Anime News Network" },
+};
 const TTL = 4 * 60 * 60 * 1000;
 const MAX_ITEMS = 40;
 const MAX_XML_CHARS = 1_000_000;
-const keyFor = (kind: LiveChartFeedKind) => `livechart:rss:v1:${kind}`;
+const keyFor = (kind: AnimeFeedKind) => `anime-news:rss:v1:${kind}`;
 
 function decodeEntities(value: string): string {
   return value.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (whole, entity: string) => {
@@ -54,7 +59,7 @@ function tagAttribute(block: string, tag: string, attribute: string): string {
 function secureUrl(value: string): string | null {
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && ["livechart.me", "www.livechart.me", "u.livechart.me", "static.livechart.me"].includes(url.hostname) ? url.toString() : null;
+    return url.protocol === "https:" && ["livechart.me", "www.livechart.me", "u.livechart.me", "static.livechart.me", "animenewsnetwork.com", "www.animenewsnetwork.com", "cdn.animenewsnetwork.com"].includes(url.hostname) ? url.toString() : null;
   } catch { return null; }
 }
 
@@ -63,8 +68,8 @@ function httpsUrl(value: string): string | null {
   catch { return null; }
 }
 
-export function parseLiveChartRss(xml: string): LiveChartFeedItem[] {
-  if (xml.length > MAX_XML_CHARS) throw new Error("El feed de LiveChart supera el tamaño esperado.");
+export function parseAnimeNewsRss(xml: string, source: LiveChartFeedItem["source"]): LiveChartFeedItem[] {
+  if (xml.length > MAX_XML_CHARS) throw new Error("El feed de noticias supera el tamaño esperado.");
   const blocks = [...xml.matchAll(/<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1\s*>/gi)].map(match => match[2]);
   const items: LiveChartFeedItem[] = [];
   for (const block of blocks.slice(0, MAX_ITEMS)) {
@@ -83,12 +88,12 @@ export function parseLiveChartRss(xml: string): LiveChartFeedItem[] {
     const image = imageRaw ? secureUrl(imageRaw) : null;
     const summary = tagText(block, "description") || tagText(block, "summary") || tagText(block, "content");
     const id = guid || link;
-    items.push({ title, link, sourceLink, id, publishedAt: published && Number.isFinite(published.getTime()) ? published.toISOString() : null, summary: summary.slice(0, 900), image });
+    items.push({ title, link, sourceLink, id, source, publishedAt: published && Number.isFinite(published.getTime()) ? published.toISOString() : null, summary: summary.slice(0, 900), image });
   }
   return items;
 }
 
-export async function loadLiveChartFeed(kind: LiveChartFeedKind, force = false): Promise<LiveChartFeedResult> {
+export async function loadAnimeFeed(kind: AnimeFeedKind, force = false): Promise<LiveChartFeedResult> {
   const cacheKey = keyFor(kind);
   const cached = await getCache<CachedFeed>(cacheKey);
   const validCache = cached && Array.isArray(cached.items) && Number.isFinite(cached.fetchedAt) ? cached : undefined;
@@ -101,7 +106,7 @@ export async function loadLiveChartFeed(kind: LiveChartFeedKind, force = false):
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 15000);
     let response: Response;
-    try { response = await fetch(BASE + kind, { headers, signal: controller.signal }); }
+    try { response = await fetch(FEEDS[kind].url, { headers, signal: controller.signal }); }
     finally { clearTimeout(timeout); }
     const checkedAt = Date.now();
     if (response.status === 304 && validCache) {
@@ -109,10 +114,10 @@ export async function loadLiveChartFeed(kind: LiveChartFeedKind, force = false):
       await putCache(cacheKey, renewed);
       return { items: renewed.items, checkedAt, stale: false };
     }
-    if (!response.ok) throw new Error(`LiveChart respondió ${response.status}.`);
+    if (!response.ok) throw new Error(`${FEEDS[kind].source} respondió ${response.status}.`);
     const xml = await response.text();
-    const items = parseLiveChartRss(xml);
-    if (!items.length) throw new Error("LiveChart no entregó elementos reconocibles en el feed.");
+    const items = parseAnimeNewsRss(xml, FEEDS[kind].source);
+    if (!items.length) throw new Error(`${FEEDS[kind].source} no entregó elementos reconocibles en el feed.`);
     const next: CachedFeed = { items, fetchedAt: checkedAt, etag: response.headers.get("etag") ?? undefined, lastModified: response.headers.get("last-modified") ?? undefined };
     await putCache(cacheKey, next);
     return { items, checkedAt, stale: false };
