@@ -90,7 +90,7 @@ export async function queueAllLibrarySynopsesWithGemini(state:UserState,live:Rec
       for(const p of parts)if(p.anilistId||p.malId)targets.push({...s,anilistId:p.anilistId??null,malId:p.malId??null});
     }else if(s.anilistId||s.malId)targets.push(s);
   }
-  const unique=[...new Map(targets.map(s=>[String(s.malId??0)+":"+String(s.anilistId??0),s])).values()];
+  const unique=[...new Map<string,Series>(targets.map(s=>[String(s.malId??0)+":"+String(s.anilistId??0),s] as const)).values()];
   let done=0,queued=0,missing=0,failed=0;
   for(const s of unique){
     try{
