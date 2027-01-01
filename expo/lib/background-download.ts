@@ -6,7 +6,7 @@ import { availableDeviceBytes, storePoster, savedPoster } from "./disk";
 import { getNetworkMode, heavyDownloadsAllowed, networkReady } from "./network-policy";
 import { episodes, profile, relatedWorks } from "./profile";
 import { seasons } from "./artwork";
-import { enqueueTranslation, resumeTranslationQueue, translationSettings } from "./translate";
+import { enqueueTranslation, resumeTranslationQueue, startGeminiTranslationQueue, enqueueGeminiTranslation, translationSettings } from "./translate";
 import { downloadModels, mlkitAvailable } from "./mlkit";
 import { getConnectivity } from "./connectivity";
 import { aniQuery } from "./public-api";
@@ -78,6 +78,31 @@ export async function queueLibraryTranslations(state: UserState, live: Record<nu
     }
   }
   await resumeTranslationQueue();
+}
+
+/** Queue every identified anime adaptation in the user library for a Gemini-first synopsis translation. */
+export async function queueAllLibrarySynopsesWithGemini(state:UserState,live:Record<number,LiveInfo>,onProgress?:(done:number,total:number)=>void){
+  const targets:Series[]=[];
+  for(const s of state.series){
+    if(s.kind==="liveaction")continue;
+    const parts=seasons(s);
+    if(parts.length>1&&parts.some(p=>p.anilistId||p.malId)){
+      for(const p of parts)if(p.anilistId||p.malId)targets.push({...s,anilistId:p.anilistId??null,malId:p.malId??null});
+    }else if(s.anilistId||s.malId)targets.push(s);
+  }
+  const unique=[...new Map(targets.map(s=>[String(s.malId??0)+":"+String(s.anilistId??0),s])).values()];
+  let done=0,queued=0,missing=0,failed=0;
+  for(const s of unique){
+    try{
+      const m=await profile(s,1,1,undefined,"info");
+      const synopsis=m.description?.trim()||(s.anilistId?live[s.anilistId]?.synopsis?.trim():undefined);
+      if(synopsis&&await enqueueGeminiTranslation(synopsis,[s.title,m.title?.romaji??"",m.title?.english??""],s.status==="plan"?1:2,false))queued++;
+      else if(!synopsis)missing++;
+    }catch{failed++;}
+    done++;onProgress?.(done,unique.length);
+  }
+  if(unique.length)void startGeminiTranslationQueue().catch(()=>undefined);
+  return {total:unique.length,queued,missing,failed};
 }
 
 /** Obras cuya ficha completa se guarda por adelantado, con los mismos identificadores que usa la pantalla de ficha. */

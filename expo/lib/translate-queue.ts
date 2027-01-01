@@ -1,7 +1,7 @@
 // Cola de traducción de la biblioteca (lógica pura): incremental, sin duplicados, persistente, cancelable y reanudable.
 import { canonicalText, detectLang, NoProviderError, textHash } from "./translate-core";
 
-export interface QueueItem { hash: string; text: string; names: string[]; priority: number; at: number; tries: number }
+export interface QueueItem { hash: string; text: string; names: string[]; priority: number; at: number; tries: number; force?:boolean; provider?:"gemini" }
 export interface QueueStatus {
   state: "idle" | "running" | "paused" | "waiting";
   pending: number; done: number; failed: number;
@@ -37,17 +37,23 @@ export function createTranslationQueue(deps: QueueDeps) {
   const restore = () => (restored ??= deps.load().then((saved) => { for (const i of saved) if (i?.hash && i.text && !items.has(i.hash)) items.set(i.hash, { ...i, names: i.names ?? [], tries: i.tries ?? 0 }); emit(); }).catch(() => undefined));
 
   /** `true` si el texto quedó en cola; `false` si no hacía falta (vacío, ya en español, ya traducido o ya en cola). */
-  async function add(raw: string | null | undefined, names: string[] = [], priority = 2): Promise<boolean> {
+  async function add(raw: string | null | undefined, names: string[] = [], priority = 2, options:{force?:boolean;provider?:"gemini"}={}): Promise<boolean> {
     if (!raw) return false;
     const text = canonicalText(raw);
     if (!text || detectLang(text) === "es") return false;
     const hash = textHash(text);
     await restore();
     const queued = items.get(hash);
-    if (queued) { if (priority < queued.priority) { queued.priority = priority; void deps.save(queued); } return false; }
-    if (await deps.has(hash)) return false;
+    if (queued) {
+      let changed=false;
+      if(priority<queued.priority){queued.priority=priority;changed=true;}
+      if(options.force&&!queued.force){queued.force=true;queued.provider=options.provider;queued.tries=0;changed=true;}
+      if(changed)void deps.save(queued);
+      return false;
+    }
+    if (!options.force && await deps.has(hash)) return false;
     if (items.size >= (deps.maxPending ?? 4000)) return false;
-    const item: QueueItem = { hash, text, names: names.filter(Boolean).slice(0, 12), priority, at: now(), tries: 0 };
+    const item: QueueItem = { hash, text, names: names.filter(Boolean).slice(0, 12), priority, at: now(), tries: 0, ...options };
     items.set(hash, item);
     await deps.save(item);
     emit();
@@ -62,7 +68,7 @@ export function createTranslationQueue(deps: QueueDeps) {
       const item = next();
       if (!item) { state = "idle"; break; }
       try {
-        if (!(await deps.has(item.hash))) await deps.translate(item);
+        if (item.force || !(await deps.has(item.hash))) await deps.translate(item);
         items.delete(item.hash); await deps.remove(item.hash); done++;
       } catch (e) {
         if (e instanceof NoProviderError) { state = "waiting"; message = e.message; break; }

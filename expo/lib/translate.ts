@@ -7,6 +7,7 @@ import { backupKv } from "./kv-backup";
 import { mlkitAvailable, mlkitReady, mlkitSend, modelStates, subscribeModels } from "./mlkit";
 import { getNetworkMode } from "./network-policy";
 import { publicJson } from "./public-api";
+import { hasGuestPair, translateWithGemini } from "./agent-client";
 import { canonicalText, durableTranslations, NoProviderError, textHash, translateVia, type Lang, type StorageFailure, type TranslationEntry, type TranslationProvider } from "./translate-core";
 import { createTranslationQueue, type QueueItem, type QueueStatus } from "./translate-queue";
 
@@ -59,6 +60,17 @@ const online: TranslationProvider = {
   name: ONLINE_PROVIDER, maxChunk: 450, send: sendOnline,
   ready: async () => (await translationSettings()).fallback && getNetworkMode() !== "offline" && !deviceOffline() && !onlineBlocked(await translationQuota()),
 };
+const gemini: TranslationProvider = {
+  name: "IA integrada · Gemini prioritario", maxChunk: 1800,
+  ready: async () => !deviceOffline() && await hasGuestPair().catch(() => false),
+  send: async (chunk) => {
+    try{return (await translateWithGemini(chunk)).text;}
+    catch(e){
+      if(e instanceof Error&&/Límite gratuito alcanzado|No hay modelos gratuitos habilitados|Los proveedores no respondieron|No se pudo verificar tu cuenta/i.test(e.message))throw new NoProviderError(e.message);
+      throw e;
+    }
+  },
+};
 const providers = [local, online];
 
 /** Por qué no se puede traducir ahora, en palabras del usuario. */
@@ -85,13 +97,13 @@ export const savedTranslation = (raw: string): Promise<TranslationEntry | undefi
 
 const running = new Map<string, Promise<TranslationResult | null>>();
 /** Traduce y guarda. `null` si el texto ya está en español. Peticiones iguales simultáneas comparten una sola traducción. `force` rehace una traducción guardada a petición del usuario. */
-export function translateText(raw: string, names: string[] = [], opts: { force?: boolean } = {}): Promise<TranslationResult | null> {
-  const hash = textHash(canonicalText(raw)) + (opts.force ? ":f" : "");
+export function translateText(raw: string, names: string[] = [], opts: { force?: boolean; provider?: "gemini" } = {}): Promise<TranslationResult | null> {
+  const hash = textHash(canonicalText(raw)) + (opts.force ? ":f" : "") + (opts.provider ? ":"+opts.provider : "");
   const active = running.get(hash);
   if (active) return active;
-  const job = translateVia(raw, names, providers, store, opts)
+  const job = translateVia(raw, names, opts.provider === "gemini" ? [gemini] : providers, store, opts)
     .then((r): TranslationResult | null => ("original" in r ? null : r.saved ? r.entry : { ...r.entry, unsaved: true }))
-    .catch(async (e) => { throw e instanceof NoProviderError ? new NoProviderError(await blockedReason()) : e; })
+    .catch(async (e) => { throw e instanceof NoProviderError && opts.provider !== "gemini" ? new NoProviderError(await blockedReason()) : e; })
     .finally(() => { running.delete(hash); notify(); });
   running.set(hash, job);
   return job;
@@ -103,7 +115,7 @@ const notify = () => listeners.forEach((fn) => fn());
 export function subscribeTranslation(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }
 const queue = createTranslationQueue({
   translate: async (item: QueueItem) => {
-    const r = await translateText(item.text, item.names);
+    const r = await translateText(item.text, item.names, item.provider === "gemini" ? { force: true, provider: "gemini" } : {});
     if (r?.unsaved) throw new Error("No se pudo guardar la traducción en el teléfono.");
   },
   has: async (hash) => !!(await store.read(hash)),
@@ -134,6 +146,16 @@ export async function enqueueTranslation(raw: string | null | undefined, names: 
     return added;
   } catch { return false; }
 }
+/** Explicit request: retranslate one saved synopsis with Gemini and replace its cached Spanish text. */
+export async function enqueueGeminiTranslation(raw:string|null|undefined,names:string[]=[],priority=2,start=true):Promise<boolean>{
+  try{
+    if(raw&&(await savedTranslation(raw))?.provider===gemini.name)return false;
+    const added=await queue.add(raw,names,priority,{force:true,provider:"gemini"});
+    if(added&&start)void queue.start().catch(()=>undefined);
+    return added;
+  }catch{return false;}
+}
+export function startGeminiTranslationQueue(){return queue.start();}
 export async function pauseTranslationQueue() { await setTranslationSettings({ queuePaused: true }); await queue.pause(); }
 export async function continueTranslationQueue() { await setTranslationSettings({ queuePaused: false }); await resumeTranslationQueue(); }
 /** Vacía la cola pendiente. Las traducciones ya guardadas se conservan. */

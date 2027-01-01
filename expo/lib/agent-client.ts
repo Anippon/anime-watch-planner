@@ -164,3 +164,11 @@ export async function askAgent(work:AgentWork,task:AgentTask,text:string,preferr
   const local=await putCacheVerified(scoped(owner,key),saved);
   return {saved,persisted:owner===null?local:raw.persisted===true,local};
 }
+
+/** Uses the linked private service for a single translation. No catalog data is written here. */
+export async function translateWithGemini(text:string):Promise<{text:string;provider:string}>{
+  if(typeof text!=="string"||!text.trim()||text.length>5000)throw new Error("La sinopsis debe tener entre 1 y 5000 caracteres.");
+  const raw=await request<AgentProposal>(await requireAccess(null),"/v1/review",{task:"translate",title:"Sinopsis de anime",text:text.trim(),evidence:[]});
+  const proposal=validateAgentProposal(raw);
+  return {text:proposal.reply,provider:proposal.model.provider+" · "+proposal.model.id};
+}
