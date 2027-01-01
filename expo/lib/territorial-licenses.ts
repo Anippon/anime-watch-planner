@@ -180,8 +180,9 @@ export function applyKnownTerritorialLicenses(series: Series): Series {
   if (!known) return series;
   const existing = series.id === "dragon-ball-super-beerus" ? [] : (series.territorialLicenseEvidence ?? []);
   const evidence=normalizeTerritorialLicenses([...existing,...known]);
-  const local=localStreamingServices(evidence,series.platform);
-  const platform=isNamedStreamingService(series.platform)?series.platform:local[0]??series.platform;
+  const previousPlatform=series.platform||"Otra";
+  const local=localStreamingServices(evidence,previousPlatform);
+  const platform=isNamedStreamingService(previousPlatform)?previousPlatform:local[0]??previousPlatform;
   return { ...series, platform, territorialLicenseEvidence:evidence };
 }
 
@@ -197,7 +198,7 @@ export function hasNamedLatamStreamingLicense(
   const evidenceConfirmsLicense = (evidence ?? []).some((item) =>
     item.claim === "licensed"
     && isNamedStreamingService(item.service)
-    && includesChile(item.territory, item.exclusions ?? []),
+    && includesChile(item.territory, item.exclusions ?? [], item.countryCode),
   );
   if (evidenceConfirmsLicense) return true;
 
