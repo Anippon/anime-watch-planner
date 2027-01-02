@@ -184,7 +184,7 @@ export default function AssistantScreen(){
       const memoryEvidence=memoryNotes.length?[{source:"Memoria del proyecto y correcciones guardadas",text:memoryNotes.slice(-12).map(note=>"• "+note.text).join("\n").slice(0,880)}]:[];
       const evidence=[...localEvidence.slice(0,1),...memoryEvidence,...liveEvidence,...localEvidence.filter(item=>item.source==="Historial reciente de esta conversación")].slice(0,6);
       const answer:AgentProposal=await askLibraryAgent(question,evidence,owner);
-      const cited=answer.evidenceIndices.flatMap(index=>{const item=evidence[index];if(!item)return[];return (item.text.match(/https:\/\/[^\s<>"\u0027)]+/g)||[]).map(url=>({label:item.source,url:url.replace(/[.,;!?]+$/,"")}));}).slice(0,8);setMessages(old=>[...old,{role:"assistant",text:answer.reply,meta:`${answer.model.provider} · ${answer.model.id} · ${answer.remaining} intentos restantes`,sources:cited,at:Date.now()}]);
+      const cited=answer.evidenceIndices.flatMap(index=>{const item=evidence[index];if(!item)return[];return (item.text.match(/https:\/\/[^\s<>"\u0027)]+/g)||[]).map((url:string)=>({label:item.source,url:url.replace(/[.,;!?]+$/,"")}));}).slice(0,8);setMessages(old=>[...old,{role:"assistant",text:answer.reply,meta:`${answer.model.provider} · ${answer.model.id} · ${answer.remaining} intentos restantes`,sources:cited,at:Date.now()}]);
     }catch(e){setMessages(old=>[...old,{role:"assistant",text:e instanceof Error?e.message:"No se pudo completar la consulta.",at:Date.now()}]);}
     finally{setBusy(false);}
   };
