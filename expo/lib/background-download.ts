@@ -81,7 +81,7 @@ export async function queueLibraryTranslations(state: UserState, live: Record<nu
 }
 
 /** Queue every identified anime adaptation in the user library for a Gemini-first synopsis translation. */
-export async function queueAllLibrarySynopsesWithGemini(state:UserState,live:Record<number,LiveInfo>,onProgress?:(done:number,total:number)=>void){
+export async function queueAllLibrarySynopsesWithGemini(state:UserState,live:Record<number,LiveInfo>,onProgress?:(progress:{done:number;total:number;queued:number;missing:number;failed:number;current?:string})=>void){
   const targets:Series[]=[];
   for(const s of state.series){
     if(s.kind==="liveaction")continue;
@@ -92,6 +92,7 @@ export async function queueAllLibrarySynopsesWithGemini(state:UserState,live:Rec
   }
   const unique=[...new Map<string,Series>(targets.map(s=>[String(s.malId??0)+":"+String(s.anilistId??0),s] as const)).values()];
   let done=0,queued=0,missing=0,failed=0;
+  onProgress?.({done,total:unique.length,queued,missing,failed});
   for(const s of unique){
     try{
       const m=await profile(s,1,1,undefined,"info");
@@ -99,9 +100,10 @@ export async function queueAllLibrarySynopsesWithGemini(state:UserState,live:Rec
       if(synopsis&&await enqueueGeminiTranslation(synopsis,[s.title,m.title?.romaji??"",m.title?.english??""],s.status==="plan"?1:2,false))queued++;
       else if(!synopsis)missing++;
     }catch{failed++;}
-    done++;onProgress?.(done,unique.length);
+    done++;onProgress?.({done,total:unique.length,queued,missing,failed,current:s.title});
   }
   if(unique.length)void startGeminiTranslationQueue().catch(()=>undefined);
+  onProgress?.({done,total:unique.length,queued,missing,failed});
   return {total:unique.length,queued,missing,failed};
 }
 
