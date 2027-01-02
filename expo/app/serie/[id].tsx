@@ -270,7 +270,7 @@ export default function SeriesScreen() {
 
       <View className="flex-row flex-wrap">
         <Fact label="Director" value={s.director || "Por confirmar"} />
-        {!film && <><Fact label="Días" value={s.days.length ? s.days.map((d) => DAY_SHORT[d]).join(", ") : "Sin asignar"} />
+        {!film && <><Fact label="Días para ver" value={s.days.length ? s.days.map((d) => DAY_SHORT[d]).join(", ") : "Sin asignar"} />
         <Fact label="Bloque" value={BLOCK_LABEL[s.block]} /></>}
         <Fact label="Seguidores" value={`${fmt(hype.value)} ${hype.source}`} />
         <Fact label="Nota" value={mal?.score ? `${mal.score} MAL` : live?.score ? `${live.score}/100` : "—"} />

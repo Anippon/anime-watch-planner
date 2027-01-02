@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2027.01.02.2",
+    "date": "02/01/2027",
+    "changes": [
+      "Los recordatorios respetan los días de visionado elegidos; si la emisión confirmada cae en otro día local, el aviso usa la hora de recordatorio configurada.",
+      "Las fichas muestran la fecha y hora de emisión en Japón (🇯🇵 JPN) y Chile (🇨🇱 CHI), calculadas desde el mismo horario confirmado."
+    ]
+  },
+  {
     "version": "OTA 2027.01.02.1",
     "date": "02/01/2027",
     "changes": [
