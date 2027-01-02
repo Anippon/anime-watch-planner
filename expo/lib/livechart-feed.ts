@@ -1,10 +1,10 @@
 import { getCache, putCache } from "./cache-db";
 import { requireNetwork } from "./network-policy";
 
-export type AnimeFeedKind = "headlines" | "ann" | "crunchyroll" | "animecorner";
+export type AnimeFeedKind = "headlines" | "ann" | "crunchyroll" | "animecorner" | "animeanime" | "mantan" | "natalie";
 export type LiveChartFeedItem = {
   id: string;
-  source: "LiveChart" | "Anime News Network" | "Crunchyroll News" | "Anime Corner" | "Google News";
+  source: "LiveChart" | "Anime News Network" | "Crunchyroll News" | "Anime Corner" | "Anime!Anime!" | "MANTANWEB" | "Comic Natalie" | "Google News";
   title: string;
   link: string;
   sourceLink: string | null;
@@ -29,6 +29,9 @@ const FEEDS: Record<AnimeFeedKind, { url: string; source: LiveChartFeedItem["sou
   ann: { url: "https://www.animenewsnetwork.com/news/rss.xml?ann-edition=w", source: "Anime News Network" },
   crunchyroll: { url: "https://cr-news-api-service.prd.crunchyrollsvc.com/v1/en-US/rss", source: "Crunchyroll News" },
   animecorner: { url: "https://animecorner.me/feed/", source: "Anime Corner" },
+  animeanime: { url: "https://animeanime.jp/rss/index.rdf", source: "Anime!Anime!" },
+  mantan: { url: "https://mantan-web.jp/index.rss", source: "MANTANWEB" },
+  natalie: { url: "https://natalie.mu/comic/feed/news", source: "Comic Natalie" },
 };
 const TTL = 4 * 60 * 60 * 1000;
 const MAX_ITEMS = 40;
@@ -60,7 +63,7 @@ function tagAttribute(block: string, tag: string, attribute: string): string {
 function secureUrl(value: string): string | null {
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && ["livechart.me", "www.livechart.me", "u.livechart.me", "static.livechart.me", "animenewsnetwork.com", "www.animenewsnetwork.com", "cdn.animenewsnetwork.com", "cr-news-api-service.prd.crunchyrollsvc.com", "crunchyroll.com", "www.crunchyroll.com", "animecorner.me", "www.animecorner.me"].includes(url.hostname) ? url.toString() : null;
+    return url.protocol === "https:" && ["livechart.me", "www.livechart.me", "u.livechart.me", "static.livechart.me", "animenewsnetwork.com", "www.animenewsnetwork.com", "cdn.animenewsnetwork.com", "cr-news-api-service.prd.crunchyrollsvc.com", "crunchyroll.com", "www.crunchyroll.com", "animecorner.me", "www.animecorner.me", "animeanime.jp", "www.animeanime.jp", "mantan-web.jp", "www.mantan-web.jp", "natalie.mu", "www.natalie.mu"].includes(url.hostname) ? url.toString() : null;
   } catch { return null; }
 }
 
@@ -73,7 +76,7 @@ function feedImageUrl(value: string): string | null {
   try {
     const url = new URL(value);
     const host = url.hostname.toLowerCase();
-    const allowed = ["livechart.me", "animenewsnetwork.com", "crunchyroll.com", "crunchyrollsvc.com", "animecorner.me", "ctfassets.net"];
+    const allowed = ["livechart.me", "animenewsnetwork.com", "crunchyroll.com", "crunchyrollsvc.com", "animecorner.me", "ctfassets.net", "animeanime.jp", "mantan-web.jp", "natalie.mu", "mainichi.jp"];
     return url.protocol === "https:" && allowed.some(domain => host === domain || host.endsWith("." + domain)) ? url.toString() : null;
   } catch { return null; }
 }
