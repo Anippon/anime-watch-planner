@@ -9,7 +9,7 @@ import { translationOverview,queueStatus as readQueueStatus,subscribeTranslation
 import type { QueueStatus } from "@/lib/translate-queue";
 import { profile } from "@/lib/profile";
 import { aniQuery,publicJson } from "@/lib/public-api";
-import { loadAnimeFeed,type AnimeFeedKind } from "@/lib/livechart-feed";
+import { loadAnimeFeed,searchAnimeNews,type AnimeFeedKind } from "@/lib/livechart-feed";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useThemeColors } from "@/lib/theme";
@@ -23,7 +23,7 @@ const batchStorageKey=(owner:string|null)=>historyStorageKey(owner)+":gemini-syn
 const memoryStorageKey=(owner:string|null)=>historyStorageKey(owner)+":memory-v1";
 function recentConversation(messages:Message[]){return messages.filter(m=>m.text&&m.text!==WELCOME.text).slice(-8).map(m=>(m.role==="user"?"Usuario: ":"Asistente: ")+m.text.slice(0,160)).join("\n").slice(-850);}
 const norm=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
-function lineSeries(s:any){return [s.title,s.kind==="liveaction"?"live action":s.category,s.status==="plan"?"calendario":s.status==="banca"?"banca":"descartada",s.totalEpisodes? s.totalEpisodes+" episodios":null,s.premiere?"estreno "+s.premiere:null,s.studio? "estudio "+s.studio:null,s.platform? "plataformas "+s.platform:null,s.days?.length?"días "+s.days.join(","):null].filter(Boolean).join(" · ");}
+function lineSeries(s:any){return [s.title,s.kind==="liveaction"?"live action":s.category,s.status==="plan"?"calendario":s.status==="banca"?"banca":"descartada",s.totalEpisodes? s.totalEpisodes+" episodios":null,s.premiere?"estreno "+s.premiere:null,s.studio? "estudio "+s.studio:null, s.delays?.length?"semanas marcadas con retraso "+s.delays.join(", "):null,s.platform? "plataformas "+s.platform:null,s.days?.length?"días "+s.days.join(","):null].filter(Boolean).join(" · ");}
 function buildEvidence(state:any,query:string,history:Message[]){
   const series=Array.isArray(state?.series)?state.series:[];
   const films=Array.isArray(state?.films)?state.films:[];
@@ -55,24 +55,59 @@ function lookupTerm(question:string){
   value=value.replace(/^(?:oye[, ]*)?(?:que se sabe de|qué se sabe de|quien es|quién es|busca(?:me)?(?: informacion| información)?(?: sobre| de)?|consulta(?:me)?(?: informacion| información)?(?: sobre| de)?|dime(?: algo)?(?: sobre| de)?|que puedes decirme de|qué puedes decirme de|hablame de|háblame de|informacion sobre|información sobre|sobre)\s+/i,"");
   return value.replace(/\s+/g," ").trim().slice(0,100);
 }
-function matchingSeries(series:any[],question:string){
-  const q=norm(question).replace(/[^a-z0-9]/g,"");
-  return series.find(s=>{const title=norm(String(s?.title??"")).replace(/[^a-z0-9]/g,"");return title.length>=5&&q.includes(title);});
+function matchingSeries(series:any[],question:string,live:Record<number,any>={}){
+  const q=norm(question);
+  const qCompact=q.replace(/[^a-z0-9]/g,"");
+  const qWords=new Set(q.split(/[^a-z0-9]+/).filter(Boolean));
+  let best:{series:any;score:number}|undefined;
+  for(const item of series){
+    const info=item.anilistId?live[item.anilistId]:undefined;
+    const titles=[item.title,...(item.parts??[]).map((part:any)=>part.name),...(info?.aliases??[]),info?.titleEnglish,info?.titleRomaji,info?.title].filter((x:any):x is string=>typeof x==="string"&&x.trim());
+    let score=0;
+    for(const title of titles){
+      const normalized=norm(title);
+      const compact=normalized.replace(/[^a-z0-9]/g,"");
+      if(compact.length>=5&&(qCompact.includes(compact)||compact.includes(qCompact)))score=Math.max(score,12);
+      const words=normalized.split(/[^a-z0-9]+/).filter((word:string)=>word.length>=4);
+      const hits=words.filter((word:string)=>qWords.has(word));
+      if(hits.length)score=Math.max(score,hits.length*3);
+      const shortWords=normalized.split(/[^a-z0-9]+/).filter((word:string)=>word.length>=2);
+      for(let n=2;n<=Math.min(4,shortWords.length);n++){
+        const acronym=shortWords.slice(0,n).map((word:string)=>word[0]).join("");
+        if(acronym.length>=2&&qWords.has(acronym)&&hits.length)score=Math.max(score,8+hits.length);
+      }
+    }
+    if(score>=(qWords.size>2?4:6)&&(!best||score>best.score))best={series:item,score};
+  }
+  return best?.series;
 }
 function cleanText(value:string|undefined,max=520){return (value??"").replace(/<[^>]+>/g," ").replace(/\s+/g," ").trim().slice(0,max);}
-async function externalEvidence(state:any,question:string):Promise<{source:string;text:string}[]>{
+async function externalEvidence(state:any,ctx:any,question:string):Promise<{source:string;text:string}[]>{
   if(EXTERNAL_SKIP.test(question))return [];
-  const term=lookupTerm(question);if(term.length<2)return [];
+  const series=Array.isArray(state?.series)?state.series:[];
+  const matched=matchingSeries(series,question,ctx?.live??{});
+  const term=matched?.title??lookupTerm(question);
+  if(term.length<2)return [];
   const tasks:Array<Promise<{source:string;text:string}|null>>=[];
-  const matched=matchingSeries(Array.isArray(state?.series)?state.series:[],question);
-  if(matched)tasks.push(profile(matched,1,1,undefined,"info").then(m=>({source:"Ficha y APIs: "+(m.provider??"AniList, MAL/Tenrai y Kitsu"),text:[
-    "Título: "+(m.title?.romaji??matched.title)+" · "+(m.title?.english??"")+" · "+(m.title?.native??""),
-    m.format?[m.format,m.seasonYear,m.episodes?m.episodes+" episodios":""].filter(Boolean).join(" · "):"",
-    m.description?"Sinopsis: "+cleanText(m.description,620):"",
-    m.studios?.nodes?.length?"Estudios: "+m.studios.nodes.map(x=>x.name).join(", "):"",
-    m.id?"AniList: https://anilist.co/anime/"+m.id:"",
-    m.idMal?"MyAnimeList: https://myanimelist.net/anime/"+m.idMal:""
-  ].filter(Boolean).join("\n")})).catch(()=>null));
+  const live=matched?.anilistId?ctx?.live?.[matched.anilistId]:undefined;
+  if(matched){
+    const next=(live?.schedule??[]).filter((item:any)=>Number.isFinite(item.at)&&item.at>Date.now()/1000).sort((a:any,b:any)=>a.at-b.at).slice(0,3);
+    const calendarLines=[
+      "Serie de la biblioteca: "+matched.title,
+      matched.delays?.length?"Semanas registradas manualmente como retrasadas: "+matched.delays.join(", "):"",
+      next.length?"Próximas emisiones guardadas en la app/API: "+next.map((item:any)=>"episodio "+item.episode+" · "+new Date(item.at*1000).toLocaleString("es-CL",{dateStyle:"medium",timeStyle:"short"})).join(" · "):"",
+      live?.status?"Estado AniList: "+live.status:"",
+      "El dato local confirma solo estado/fecha; no contiene por sí mismo la causa editorial del retraso."
+    ].filter(Boolean).join("\\n");
+    tasks.push(Promise.resolve({source:"Calendario y horario de AniList",text:calendarLines}));
+    tasks.push(profile(matched,1,1,undefined,"info").then(m=>({source:"Ficha y APIs: "+(m.provider??"AniList, MAL/Tenrai y Kitsu"),text:[
+      "Título: "+(m.title?.romaji??matched.title)+" · "+(m.title?.english??"")+" · "+(m.title?.native??""),
+      m.format?[m.format,m.seasonYear,m.episodes?m.episodes+" episodios":""].filter(Boolean).join(" · "):"",
+      m.description?"Sinopsis: "+cleanText(m.description,420):"",
+      m.id?"AniList: https://anilist.co/anime/"+m.id:"",
+      m.idMal?"MyAnimeList: https://myanimelist.net/anime/"+m.idMal:""
+    ].filter(Boolean).join("\\n")})).catch(()=>null));
+  }
   tasks.push((async()=>{
     const query="query($search:String!){Character(search:$search){id name{full native alternative} description(asHtml:false) siteUrl favourites media(perPage:4,sort:[POPULARITY_DESC],type:ANIME){nodes{id idMal title{romaji english native} siteUrl}}} Page(perPage:3){media(search:$search,type:ANIME,isAdult:false){id idMal title{romaji english native} description(asHtml:false) format seasonYear episodes siteUrl studios(isMain:true){nodes{name}}}}}";
     const data=await aniQuery<{Character:{id:number;name:{full:string;native?:string;alternative?:string[]};description?:string;siteUrl?:string;favourites?:number;media?:{nodes:Array<{title:{romaji?:string;english?:string;native?:string};siteUrl?:string}>}}|null;Page?:{media?:Array<{id:number;idMal?:number;title:{romaji?:string;english?:string;native?:string};description?:string;format?:string;seasonYear?:number;episodes?:number;siteUrl?:string;studios?:{nodes:Array<{name:string}>}}>} }>(query,{search:term});
@@ -80,31 +115,42 @@ async function externalEvidence(state:any,question:string):Promise<{source:strin
     const name=person?.name?.full??"";
     if(person&&name&&(norm(name).includes(q)||q.includes(norm(name)))){
       const works=person.media?.nodes?.slice(0,4).map(x=>x.title?.romaji??x.title?.english??x.title?.native).filter(Boolean).join(" · ");
-      sections.push(["Personaje: "+name+(person.name.native?" · japonés: "+person.name.native:""),person.description?"Descripción: "+cleanText(person.description):"",works?"Anime relacionado: "+works:"",person.siteUrl??"https://anilist.co/character/"+person.id].filter(Boolean).join("\n"));
+      sections.push(["Personaje: "+name+(person.name.native?" · japonés: "+person.name.native:""),person.description?"Descripción: "+cleanText(person.description):"",works?"Anime relacionado: "+works:"",person.siteUrl??"https://anilist.co/character/"+person.id].filter(Boolean).join("\\n"));
     }
-    const titles=(data.Page?.media??[]).slice(0,3).map(m=>["Anime: "+(m.title.romaji??m.title.english??m.title.native??"Sin título"),[m.format,m.seasonYear,m.episodes?m.episodes+" episodios":""].filter(Boolean).join(" · "),m.description?"Sinopsis: "+cleanText(m.description,360):"",m.studios?.nodes?.length?"Estudios: "+m.studios.nodes.map(x=>x.name).join(", "):"",m.siteUrl??"https://anilist.co/anime/"+m.id,m.idMal?"MAL: https://myanimelist.net/anime/"+m.idMal:""].filter(Boolean).join("\n"));
-    if(titles.length)sections.push(titles.join("\n\n"));
-    return sections.length?{source:"AniList · API de personajes y catálogo",text:sections.join("\n\n").slice(0,850)}:null;
-  })().catch(()=>null));
-  tasks.push((async()=>{
-    const url="https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch="+encodeURIComponent(term+" anime")+"&gsrnamespace=0&gsrlimit=3&prop=extracts%7Cinfo&exintro=1&explaintext=1&inprop=url&format=json&origin=*";
-    const data=await publicJson<{query?:{pages?:Record<string,{title:string;extract?:string;fullurl?:string}>}}>(url,{},9000);
-    const pages=Object.values(data.query?.pages??{}).filter(p=>p.title&&p.extract).slice(0,3);
-    if(!pages.length)return null;
-    return {source:"Internet · Wikipedia",text:pages.map(p=>p.title+": "+cleanText(p.extract,330)+"\n"+(p.fullurl??"https://en.wikipedia.org/wiki/"+encodeURIComponent(p.title.replace(/ /g,"_")))).join("\n\n").slice(0,850)};
+    const titles=(data.Page?.media??[]).slice(0,3).map(m=>["Anime: "+(m.title.romaji??m.title.english??m.title.native??"Sin título"),[m.format,m.seasonYear,m.episodes?m.episodes+" episodios":""].filter(Boolean).join(" · "),m.description?"Sinopsis: "+cleanText(m.description,300):"",m.studios?.nodes?.length?"Estudios: "+m.studios.nodes.map(x=>x.name).join(", "):"",m.siteUrl??"https://anilist.co/anime/"+m.id,m.idMal?"MAL: https://myanimelist.net/anime/"+m.idMal:""].filter(Boolean).join("\\n"));
+    if(titles.length)sections.push(titles.join("\\n\\n"));
+    return sections.length?{source:"AniList · API de personajes y catálogo",text:sections.join("\\n\\n").slice(0,850)}:null;
   })().catch(()=>null));
   if(NEWS_QUERY.test(question)){
     const kinds:AnimeFeedKind[]=["headlines","ann","crunchyroll","animecorner"];
     tasks.push((async()=>{
-      const settled=await Promise.allSettled(kinds.map(k=>loadAnimeFeed(k)));
-      const items=settled.flatMap(r=>r.status==="fulfilled"?r.value.items:[]).slice(0,12);
-      const ranked=items.map(item=>({item,score:[item.title,item.summary].reduce((n,s)=>n+(norm(s).includes(norm(term))?2:0),0)})).sort((a,b)=>b.score-a.score);
-      const picked=ranked.slice(0,3).map(({item})=>item.source+": "+item.title+(item.publishedAt?" · "+item.publishedAt.slice(0,10):"")+(item.summary?" · "+cleanText(item.summary,230):"")+"\n"+item.link);
-      return picked.length?{source:"Feeds de anime: LiveChart, ANN, Crunchyroll y Anime Corner",text:picked.join("\n\n").slice(0,850)}:null;
+      const settled=await Promise.allSettled(kinds.map(k=>loadAnimeFeed(k,true)));
+      const items=settled.flatMap(result=>result.status==="fulfilled"?result.value.items:[]);
+      const words=[...new Set(norm(term).split(/[^a-z0-9]+/).filter(word=>word.length>=4))];
+      const ranked=items.map(item=>({item,score:words.reduce((score,word)=>score+(norm(item.title).includes(word)?5:0)+(norm(item.summary).includes(word)?1:0),0)})).filter(value=>value.score>0).sort((a,b)=>b.score-a.score);
+      const picked=ranked.slice(0,3).map(({item})=>item.source+": "+item.title+(item.publishedAt?" · "+item.publishedAt.slice(0,10):"")+(item.summary?" · "+cleanText(item.summary,210):"")+"\\n"+item.link);
+      return picked.length?{source:"Feeds de anime: LiveChart, ANN, Crunchyroll y Anime Corner",text:picked.join("\\n\\n").slice(0,850)}:null;
     })().catch(()=>null));
+    if(/retras\\w*|demor\\w*|pospon\\w*|paus\\w*|cancelad\\w*|delay|delayed|hiatus|rescheduled|schedule/i.test(question)){
+      const japaneseAlias=(live?.aliases??[]).find((value:string)=>/[\\u3040-\\u30ff\\u3400-\\u9fff]/.test(value));
+      const japaneseQuery=[japaneseAlias??term,"放送休止","次回"].join(" ");
+      const englishQuery=[term,"anime episode delay hiatus schedule"].join(" ");
+      tasks.push((async()=>{
+        const results=await Promise.allSettled([searchAnimeNews(japaneseQuery,"ja"),searchAnimeNews(englishQuery,"en")]);
+        const items=results.flatMap(result=>result.status==="fulfilled"?result.value:[]);
+        const words=[...new Set(norm(term).split(/[^a-z0-9]+/).filter(word=>word.length>=4))];
+        const ranked=items.map(item=>({item,score:words.reduce((score,word)=>score+(norm(item.title).includes(word)?5:0)+(norm(item.summary).includes(word)?1:0),0)})).filter(value=>value.score>0).sort((a,b)=>b.score-a.score);
+        const picked=ranked.slice(0,4).map(({item})=>"Google News · "+item.title+(item.publishedAt?" · "+item.publishedAt.slice(0,10):"")+(item.summary?" · "+cleanText(item.summary,230):"")+"\\n"+item.link);
+        return picked.length?{source:"Búsqueda web de noticias · Google News Japón e inglés",text:picked.join("\\n\\n").slice(0,900)}:null;
+      })().catch(()=>null));
+    }
   }
   const results=await Promise.allSettled(tasks);
-  return results.flatMap(r=>r.status==="fulfilled"&&r.value?[r.value]:[]).slice(0,3);
+  const evidence=results.flatMap(result=>result.status==="fulfilled"&&result.value?[result.value]:[]);
+  // Schedule and directly relevant news evidence must not be displaced by general catalog/Wikipedia results.
+  const priority=evidence.filter(item=>/Calendario y horario|Feeds de anime|Búsqueda web de noticias/.test(item.source));
+  const general=evidence.filter(item=>!priority.includes(item));
+  return [...priority,...general].slice(0,5);
 }
 function renderAnswer(value:string){
   const chunks=value.split(/(https:\/\/[^\s<>"']+)/g);
@@ -134,7 +180,7 @@ export default function AssistantScreen(){
       }
       if(!linked){setMessages(old=>[...old,{role:"assistant",text:"Vincula primero la IA en Ajustes → Cuenta y ajustes para hacer consultas."}]);return;}
       const localEvidence=buildEvidence(state,question,messages);
-      const liveEvidence=await externalEvidence(state,question);
+      const liveEvidence=await externalEvidence(state,ctx,question);
       const memoryEvidence=memoryNotes.length?[{source:"Memoria del proyecto y correcciones guardadas",text:memoryNotes.slice(-12).map(note=>"• "+note.text).join("\n").slice(0,880)}]:[];
       const evidence=[...localEvidence.slice(0,1),...memoryEvidence,...liveEvidence,...localEvidence.filter(item=>item.source==="Historial reciente de esta conversación")].slice(0,6);
       const answer:AgentProposal=await askLibraryAgent(question,evidence,owner);
