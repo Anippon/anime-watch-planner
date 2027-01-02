@@ -24,10 +24,12 @@ test('fallback prioritizes another provider and never uses unknown preference',(
   const cat=buildCatalog(env(),[free]);assert.deepEqual(chooseModels(cat).map(m=>m.provider),['openrouter','groq','groq']);assert.throws(()=>chooseModels(cat,'paid/model'));
   assert.equal(requestBody(cat[0],validateInput(input)).provider.max_price.prompt,0);
 });
-test('Gemini 3.1 Flash-Lite is primary when enabled, while explicit preferences and other-provider fallback remain available',()=>{
+test('Gemini 3.5 Flash-Lite is primary when Gemini 3.1 is enabled, while explicit preferences and other-provider fallback remain available',()=>{
   const cat=buildCatalog(env({FREE_CONFIRMED:'gemini,groq',GEMINI_API_KEY:'fake-gemini',FREE_GEMINI_MODELS:'gemini-3.1-flash-lite',FREE_GROQ_MODELS:'model-a'}),[free]);
   assert.equal(chooseModels(cat,undefined,'question')[0].provider,'gemini');
-  assert.equal(chooseModels(cat,undefined,'question')[0].id,'gemini-3.1-flash-lite');
+  assert.equal(chooseModels(cat,undefined,'question')[0].id,'gemini-3.5-flash-lite');
+  assert.ok(cat.some(m=>m.provider==='gemini'&&m.id==='gemini-3.1-flash-lite'));
+  assert.ok(cat.some(m=>m.provider==='gemini'&&m.id==='gemini-3.5-flash-lite'));
   assert.equal(chooseModels(cat,'groq/model-a','question')[0].provider,'groq');
   assert.equal(chooseModels(cat,undefined,'question')[1].provider,'openrouter');
 });

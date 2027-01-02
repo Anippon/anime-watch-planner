@@ -27,16 +27,22 @@ export function buildCatalog(env, remote = []) {
   const confirmed=new Set(split(env.FREE_CONFIRMED));
   for(const [provider,config] of Object.entries(DIRECT)) {
     if(!confirmed.has(provider)||!env[config.key]) continue;
-    for(const id of split(env[`FREE_${provider.toUpperCase()}_MODELS`]).filter(modelId).slice(0,30)) models.push({provider,id,label:id,verified:"owner-free-tier",tasks:["translate","audit","question"]});
+    const configured=split(env[`FREE_${provider.toUpperCase()}_MODELS`]).filter(modelId);
+    // The owner enabled Gemini 3.5 Flash-Lite after Google marked its API
+    // input/output as free. Keep it paired with the already configured 3.1
+    // model, without needing another provider key or changing other providers.
+    if(provider==="gemini"&&configured.includes("gemini-3.1-flash-lite")) configured.push("gemini-3.5-flash-lite");
+    for(const id of [...new Set(configured)].slice(0,30)) models.push({provider,id,label:id,verified:"owner-free-tier",tasks:["translate","audit","question"]});
   }
   return [...new Map(models.map(m=>[`${m.provider}/${m.id}`,m])).values()].slice(0,200);
 }
 export function chooseModels(catalog, preferred, task, max=3) {
   const chosen = preferred ? catalog.find(m=>`${m.provider}/${m.id}`===preferred) : undefined;
   if(preferred && !chosen) throw new Error("MODEL_NOT_AVAILABLE");
-  // Gemini 3.1 Flash-Lite is the owner's selected primary assistant model.
-  // Keep other enabled providers in rotation as fallbacks if it is unavailable.
-  const primary=catalog.find(m=>m.provider==="gemini"&&m.id==="gemini-3.1-flash-lite");
+  // Gemini 3.5 Flash-Lite is the owner's selected primary; 3.1 stays as a
+  // Gemini fallback and other enabled providers remain in rotation as well.
+  const primary=catalog.find(m=>m.provider==="gemini"&&m.id==="gemini-3.5-flash-lite")
+    ??catalog.find(m=>m.provider==="gemini"&&m.id==="gemini-3.1-flash-lite");
   // Prioritize models suited to the task within the native Cloudflare fallback group.
   // External free providers keep their explicit order; prefer another provider on failure.
   const priority=task==="audit"?[CLOUDFLARE_MODELS[1],CLOUDFLARE_MODELS[3],CLOUDFLARE_MODELS[2],CLOUDFLARE_MODELS[0]]:task==="question"?[CLOUDFLARE_MODELS[0],CLOUDFLARE_MODELS[3],CLOUDFLARE_MODELS[1],CLOUDFLARE_MODELS[2]]:CLOUDFLARE_MODELS;
