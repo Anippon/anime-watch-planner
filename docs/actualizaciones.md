@@ -192,3 +192,8 @@ El servidor intenta hasta cuatro modelos gratuitos por consulta, incluyendo un m
 ## Fuentes y distinción visual del chat IA (2027-01-02)
 
 Las palabras relacionadas con suspensión o ausencia de episodio activan los feeds y búsquedas de noticias del asistente. La interfaz muestra enlaces de las fuentes web recibidas, elimina marcadores numéricos sin destino y distingue visualmente los mensajes del usuario y del asistente con tonos y etiquetas.
+
+
+## Fuentes del chat plegables (2027-01-02)
+
+El chat muestra solo las fuentes relacionadas con los índices de evidencia elegidos para la respuesta, elimina enlaces repetidos, limita la lista a tres y presenta etiquetas breves basadas en títulos. Los enlaces quedan detrás de «Fuentes consultadas · Ver más» para no alargar la conversación.
