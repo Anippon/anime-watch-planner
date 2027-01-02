@@ -14,7 +14,7 @@ import { createTranslationQueue, type QueueItem, type QueueStatus } from "./tran
 export type { TranslationEntry } from "./translate-core";
 export type { QueueStatus } from "./translate-queue";
 export const LOCAL_PROVIDER = "Google ML Kit", ONLINE_PROVIDER = "MyMemory";
-const KEY = "tr1:es:", QKEY = "trq1:", SETTINGS = "tr-settings-v1", QUOTA = "tr-quota-v1", FAILURES = "tr-storage-failures-v1";
+const KEY = "tr1:es:", QKEY = "trq1:", SETTINGS = "tr-settings-v1", QUOTA = "tr-quota-v1", FAILURES = "tr-storage-failures-v1", GEMINI_USAGE = "tr-gemini-usage-v1", QUEUE_STATUS = "tr-queue-status-v1";
 /** Límite propio del respaldo en línea por día y teléfono (el gratuito de MyMemory es 5.000). El traductor local no tiene límite. */
 export const DAILY_CHARS = 4500;
 
@@ -60,11 +60,18 @@ const online: TranslationProvider = {
   name: ONLINE_PROVIDER, maxChunk: 450, send: sendOnline,
   ready: async () => (await translationSettings()).fallback && getNetworkMode() !== "offline" && !deviceOffline() && !onlineBlocked(await translationQuota()),
 };
+export type GeminiUsage = { day: string; confirmedCalls: number; lastRemaining?: number; lastModel?: string; lastAt?: number };
+async function recordGeminiCall(remaining:number,model:string){
+  const old=await loadSmall<GeminiUsage>(GEMINI_USAGE);const day=today();
+  await saveSmall(GEMINI_USAGE,{day,confirmedCalls:old?.day===day?(old.confirmedCalls??0)+1:1,lastRemaining:remaining,lastModel:model,lastAt:Date.now()});
+  notify();
+}
+export async function geminiTranslationUsage():Promise<GeminiUsage>{const value=await loadSmall<GeminiUsage>(GEMINI_USAGE);return value?.day===today()?value:{day:today(),confirmedCalls:0};}
 const gemini: TranslationProvider = {
   name: "IA integrada · Gemini prioritario", maxChunk: 5000,
   ready: async () => !deviceOffline() && await hasGuestPair().catch(() => false),
   send: async (chunk) => {
-    try{return (await translateWithGemini(chunk)).text;}
+    try{const result=await translateWithGemini(chunk);await recordGeminiCall(result.remaining,result.model);return result.text;}
     catch(e){
       if(e instanceof Error&&/Límite gratuito alcanzado|No hay modelos gratuitos habilitados|Los proveedores no respondieron|No se pudo verificar tu cuenta/i.test(e.message))throw new NoProviderError(e.message);
       throw e;
@@ -110,6 +117,7 @@ export function translateText(raw: string, names: string[] = [], opts: { force?:
 }
 
 let last: QueueStatus = { state: "idle", pending: 0, done: 0, failed: 0, updatedAt: 0 };
+void loadSmall<QueueStatus>(QUEUE_STATUS).then(saved=>{if(saved&&saved.updatedAt>last.updatedAt){last=saved;notify();}}).catch(()=>undefined);
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((fn) => fn());
 export function subscribeTranslation(fn: () => void) { listeners.add(fn); return () => { listeners.delete(fn); }; }
@@ -124,7 +132,7 @@ const queue = createTranslationQueue({
   load: () => listCache<QueueItem>(QKEY),
   // Un texto cada vez y un respiro entre textos: no acapara el procesador ni la batería.
   rest: () => new Promise((r) => setTimeout(r, 60)),
-  onChange: (s) => { last = s; notify(); },
+  onChange: (s) => { last = s; void saveSmall(QUEUE_STATUS,s); notify(); },
 });
 export const queueStatus = (): QueueStatus => last;
 // Al terminar de bajar un modelo, lo que esperaba traductor se reanuda solo.
@@ -167,6 +175,7 @@ export interface TranslationOverview {
   saved?: { rows: number; bytes: number }; savedInBackup: number;
   queue: QueueStatus; quota: Quota; settings: TranslationSettings;
   health: StorageHealth; failures: StorageFailure[];
+  geminiSaved: number; geminiRecent: { names: string[]; at: number }[]; geminiPending: number; geminiUsage: GeminiUsage;
 }
 export async function translationOverview(): Promise<TranslationOverview> {
   await queue.restore();
