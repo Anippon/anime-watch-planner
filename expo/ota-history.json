@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2027.01.02.3",
+    "date": "02/01/2027",
+    "changes": [
+      "Las horas de emisión JPN/CHI de la ficha usan tipografía de 14 px para facilitar su lectura.",
+      "El calendario presenta las dos horas en una sola fila compacta; muestra las fechas cuando Japón y Chile caen en días distintos."
+    ]
+  },
+  {
     "version": "OTA 2027.01.02.2",
     "date": "02/01/2027",
     "changes": [

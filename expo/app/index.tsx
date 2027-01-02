@@ -267,7 +267,7 @@ export default function HomeScreen() {
         <View className="flex-row gap-item">
           <Pressable accessibilityRole="button" accessibilityLabel={`Abrir ficha de ${s.title}`} onPress={() => router.push(`/serie/${s.id}?ep=${info.ep ?? 1}`)} className="flex-1 flex-row gap-item active:opacity-70">
             <WorkArtworkCover ids={ids} candidates={images} fallbackUrl={hasExactRootArtwork(s,partIndex)?s.cover:null} title={s.title} className="h-[112px] w-[76px]" />
-            <View className="flex-1 gap-inline">
+            <View className="flex-1 gap-1">
               <View className="flex-row flex-wrap gap-inline">
                 <Chip tone="warn">{s.platform}</Chip>
                 {row.item.star ? <Chip tone="lime">Estelar</Chip> : null}
