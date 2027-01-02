@@ -179,9 +179,16 @@ export interface TranslationOverview {
 }
 export async function translationOverview(): Promise<TranslationOverview> {
   await queue.restore();
+  const savedTranslations=await listCache<TranslationEntry>(KEY,10000);
+  const geminiTranslations=savedTranslations.filter(entry=>entry.provider===gemini.name);
+  const pendingTranslations=await listCache<QueueItem>(QKEY,10000);
   return {
     saved: await countCache(KEY), savedInBackup: await backupKv.count(KEY), queue: queue.status(),
     quota: await translationQuota(), settings: await translationSettings(), health: storageHealth(), failures: [...(await storageFailures())],
+    geminiSaved:geminiTranslations.length,
+    geminiRecent:geminiTranslations.filter(entry=>entry.names?.length).sort((a,b)=>b.at-a.at).slice(0,8).map(entry=>({names:entry.names??[],at:entry.at})),
+    geminiPending:pendingTranslations.filter(item=>item.provider==="gemini").length,
+    geminiUsage:await geminiTranslationUsage(),
   };
 }
 /** Prueba real de guardado: escribe, relee y borra una fila en cada almacenamiento. */
