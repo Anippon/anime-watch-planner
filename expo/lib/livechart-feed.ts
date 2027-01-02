@@ -4,7 +4,7 @@ import { requireNetwork } from "./network-policy";
 export type AnimeFeedKind = "headlines" | "ann" | "crunchyroll" | "animecorner";
 export type LiveChartFeedItem = {
   id: string;
-  source: "LiveChart" | "Anime News Network" | "Crunchyroll News" | "Anime Corner";
+  source: "LiveChart" | "Anime News Network" | "Crunchyroll News" | "Anime Corner" | "Google News";
   title: string;
   link: string;
   sourceLink: string | null;
@@ -118,6 +118,22 @@ export function parseAnimeNewsRss(xml: string, source: LiveChartFeedItem["source
     items.push({ title, link, sourceLink, id, source, publishedAt: published && Number.isFinite(published.getTime()) ? published.toISOString() : null, summary: summary.slice(0, 900), image });
   }
   return items;
+}
+
+/** Search a Japanese or English Google News RSS query for timely story leads. */
+export async function searchAnimeNews(query: string, locale: "ja" | "en" = "ja"): Promise<LiveChartFeedItem[]> {
+  const params = locale === "ja" ? "hl=ja&gl=JP&ceid=JP:ja" : "hl=en-US&gl=US&ceid=US:en";
+  const url = "https://news.google.com/rss/search?q=" + encodeURIComponent(query) + "&" + params;
+  await requireNetwork();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(url, { headers: { Accept: "application/rss+xml,application/xml,text/xml" }, signal: controller.signal });
+    if (!response.ok) throw new Error("Google News respondió " + response.status + ".");
+    return parseAnimeNewsRss((await response.text()).slice(0, MAX_XML_CHARS), "Google News").slice(0, 8);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function loadAnimeFeed(kind: AnimeFeedKind, force = false): Promise<LiveChartFeedResult> {
