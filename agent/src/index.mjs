@@ -196,7 +196,7 @@ export function createHandler(fetcher=(url,init)=>globalThis.fetch(url,init)) {
     input.evidence=[...external.rows,...input.evidence].slice(0,8);
     const quota=env.QUOTA.get(env.QUOTA.idFromName('owner-global'));
     const policy=quotaPolicy(env,models,modern), exhausted=new Set(),exhaustedModels=new Set();
-    let attempts=0;const attemptErrors=[];const maxAttempts=Math.min(4,candidates.length);
+    let attempts=0;const attemptErrors=[];const maxAttempts=Math.min(6,candidates.length);
     for(const model of candidates){
       if(attempts>=maxAttempts)break;
       if(exhausted.has(model.provider)||exhaustedModels.has(`${model.provider}/${model.id}`))continue;
