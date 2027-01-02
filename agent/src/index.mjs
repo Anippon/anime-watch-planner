@@ -67,6 +67,7 @@ function safeFetchError(e){
   const m=typeof e?.message==='string'?e.message:'';
   if(m==='deadline'||e?.name==='TimeoutError'||e?.name==='AbortError')return 'timeout';
   if(m==='invalid-json')return 'invalid-json';
+  if(/^HTTP_\\d{3}$/.test(m))return 'http-'+m.slice(5);
   if(/illegal invocation|incorrect this|incompatible receiver/i.test(m))return 'runtime-invocation';
   if(/redirect/i.test(m))return 'redirect-refused';
   if(/not a function|undefined.*function/i.test(m))return 'runtime-function';
@@ -195,9 +196,9 @@ export function createHandler(fetcher=(url,init)=>globalThis.fetch(url,init)) {
     input.evidence=[...external.rows,...input.evidence].slice(0,8);
     const quota=env.QUOTA.get(env.QUOTA.idFromName('owner-global'));
     const policy=quotaPolicy(env,models,modern), exhausted=new Set(),exhaustedModels=new Set();
-    let attempts=0;
+    let attempts=0;const attemptErrors=[];const maxAttempts=Math.min(4,candidates.length);
     for(const model of candidates){
-      if(attempts>=3)break;
+      if(attempts>=maxAttempts)break;
       if(exhausted.has(model.provider)||exhaustedModels.has(`${model.provider}/${model.id}`))continue;
       let count;try{
         const res=await quota.fetch('https://internal/reserve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({policy,provider:model.provider,model:model.id})});
@@ -225,9 +226,9 @@ export function createHandler(fetcher=(url,init)=>globalThis.fetch(url,init)) {
           }
         }
         return json(proposal);
-      }catch{/* no provider content or secrets in logs; try the next strictly allowed model */}
+      }catch(e){attemptErrors.push(`${model.provider}/${model.id}: ${safeFetchError(e)}`);}
     }
-    return attempts?error('PROVIDERS_UNAVAILABLE',503):error('FREE_QUOTA_REACHED',429);
+    return attempts?json({error:'PROVIDERS_UNAVAILABLE',attempted:attemptErrors.slice(0,4)},503):error('FREE_QUOTA_REACHED',429);
   };
 }
 export default {fetch:createHandler()};

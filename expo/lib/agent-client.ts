@@ -39,7 +39,7 @@ async function request<T>(access:Access,path:string,body?:unknown,method=body===
     const response=await fetch(`${origin}${path}`,init);
     if(response.redirected||response.url&&new URL(response.url).origin!==origin)throw new Error("El servidor cambió de dirección. No se acepta la respuesta.");
     const data=await response.json();
-    if(!response.ok)throw new Error(ERR[data?.error]??"El servicio no está disponible.");
+    if(!response.ok){let message=ERR[data?.error]??"El servicio no está disponible.";if(data?.error==="PROVIDERS_UNAVAILABLE"&&Array.isArray(data?.attempted)){const details=data.attempted.filter((item:unknown):item is string=>typeof item==="string"&&item.length<=220).slice(0,4);if(details.length)message+=" Detalle técnico: "+details.join(" · ");}throw new Error(message);}
     return data as T;
   }catch(e){
     if(controller.signal.aborted)throw new Error(path==="/v1/review"?"La consulta tardó demasiado. Puede haber consumido un intento; comprueba antes de reintentar.":"El servidor tardó demasiado; vuelve a intentar.");

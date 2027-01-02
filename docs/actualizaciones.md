@@ -182,3 +182,8 @@ Esta mejora es JavaScript/Expo y se distribuye por OTA al runtime compatible; no
 ## Asistente IA: fuentes web, citas y marcas de tiempo (2027-01-02)
 
 Las consultas del asistente pueden adjuntar resultados de APIs y feeds web; la instrucción del modelo ya no niega esa búsqueda ni permite inventar explicaciones cuando la evidencia no confirma una causa. El chat muestra enlaces derivados de las fuentes citadas, hora en cada mensaje nuevo y fecha cuando el mensaje es de otro día. El estado de traducción de sinopsis se movió fuera del historial a un acceso compacto «Traducción de sinopsis · Ver más», que abre el detalle de la cola y consumo. El flujo de publicación despliega también el Worker de IA después de validar tipos y antes de publicar la OTA.
+
+
+## Respaldo del asistente cuando los proveedores fallan (2027-01-02)
+
+El servidor intenta hasta cuatro modelos gratuitos por consulta, incluyendo un modelo Cloudflare si Gemini y el primer proveedor alternativo no responden. Cuando ninguno funciona, el error del chat incluye el nombre/modelo y un código técnico acotado para distinguir cuota, tiempo de espera o error de red; nunca devuelve claves ni cuerpos de proveedor.

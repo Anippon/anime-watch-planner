@@ -213,12 +213,12 @@ test('exhausted provider is skipped even past first three models; only actual at
   const r=await h(req,e);assert.equal(r.status,200,JSON.stringify({response:await r.clone().text(),lastPolicy}));assert.equal((await r.json()).model.provider,'cerebras');
   assert.deepEqual(reserves,['openrouter','gemini','groq','cerebras']);assert.equal(calls,1);
 });
-test('new client still limits each question to three real model attempts',async()=>{
+test('new client tries a bounded cross-provider fallback for each question',async()=>{
   let calls=0;
   const h=createHandler(async url=>String(url).includes('/models')?Response.json({data:[free]}):String(url).includes('anilist')?anilist():(calls++,new Response('',{status:503})));
   const e=env({FREE_CONFIRMED:'groq,gemini,cerebras',GEMINI_API_KEY:'fake',FREE_GEMINI_MODELS:'free-gemini',CEREBRAS_API_KEY:'fake',FREE_CEREBRAS_MODELS:'free-cerebras',QUOTA:quota()});
   const req=request();req.headers.set('X-Agent-Quota-Protocol','2');
-  assert.equal((await h(req,e)).status,503);assert.equal(calls,3);
+  assert.equal((await h(req,e)).status,503);assert.equal(calls,4);
 });
 
 test('OpenRouter follows a bounded official catalogue redirect and retains zero-price filtering',async()=>{
