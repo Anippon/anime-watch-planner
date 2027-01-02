@@ -5,7 +5,7 @@ import { useStore } from "@/lib/app-store";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { cacheAnimeNewsItem, loadAnimeFeed, type LiveChartFeedItem } from "@/lib/livechart-feed";
-import { enqueueTranslation, savedTranslation, subscribeTranslation } from "@/lib/translate";
+import { enqueueGeminiTranslation, savedTranslation, subscribeTranslation } from "@/lib/translate";
 
 type SourceFilter = "Todas" | "LiveChart" | "Anime News Network" | "Crunchyroll News" | "Anime Corner" | "Anime!Anime!" | "MANTANWEB" | "Comic Natalie";
 const newsTranslationText = (item: LiveChartFeedItem) => [item.title, item.summary].filter(Boolean).join("\n\n");
@@ -40,7 +40,7 @@ export default function LiveChartScreen() {
       const sortedItems = [...unique.values()].sort((a, b) => (b.publishedAt ? Date.parse(b.publishedAt) : 0) - (a.publishedAt ? Date.parse(a.publishedAt) : 0));
       setItems(sortedItems);
       // Keep the visible front page translated automatically. The persistent queue uses on-device translation first.
-      void Promise.all(sortedItems.slice(0, 60).map(item => enqueueTranslation(newsTranslationText(item), [], 3)));
+      void Promise.all(sortedItems.slice(0, 60).map(item => enqueueGeminiTranslation(newsTranslationText(item), [], 3)));
       setCheckedAt(Math.max(...results.map(result => result.checkedAt)));
       setStale(results.some(result => result.stale));
       if (settled.some(result => result.status === "rejected")) setNotice("Una fuente no respondió; se muestran las noticias disponibles.");
@@ -97,7 +97,7 @@ export default function LiveChartScreen() {
       <Button variant="tinted" disabled={busy} onPress={() => void refresh(true)}>{busy ? "Actualizando…" : "Actualizar noticias"}</Button>
       {checkedAt > 0 ? <Text className="text-muted-foreground text-xs">{stale ? "Sin conexión · datos guardados" : "Comprobado"} · {new Date(checkedAt).toLocaleString("es-CL")}</Text> : null}
       {busy && !items.length ? <View className="flex-row items-center gap-3 py-4"><ActivityIndicator/><Text>Consultando feed…</Text></View> : null}
-      {!busy && items.length ? <Text className="text-muted-foreground text-xs">Traducciones nuevas se procesan automáticamente y se guardan en el teléfono. Si el traductor local aún no está listo, quedan en cola para continuar después.</Text> : null}
+      {!busy && items.length ? <Text className="text-muted-foreground text-xs">Traducciones nuevas se procesan automáticamente con la IA integrada y se guardan en el teléfono. Si sus proveedores no tienen cuota disponible, quedan en cola para continuar después.</Text> : null}
       {error ? <Text accessibilityRole="alert" className="text-destructive">{error}</Text> : null}
       {notice ? <Text className="text-muted-foreground">{notice}</Text> : null}
       {!busy && !error && !visibleItems.length ? <Text className="text-muted-foreground">{onlyMine ? "No hay noticias con coincidencia clara en los títulos guardados." : "No hay noticias disponibles."}</Text> : null}
