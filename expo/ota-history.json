@@ -1,5 +1,13 @@
 [
   {
+    "version": "OTA 2027.01.02.1",
+    "date": "02/01/2027",
+    "changes": [
+      "Google ML Kit y MyMemory dejan de usarse para traducir; la IA integrada usa Gemini primero y los otros modelos habilitados como respaldo.",
+      "Las traducciones antiguas se reemplazan con IA cuando el servicio está disponible; hasta entonces se muestra el texto original. Se eliminan del teléfono los modelos descargados del traductor de Google."
+    ]
+  },
+  {
     "version": "OTA 2026.12.31.3",
     "date": "31/12/2026",
     "changes": [
