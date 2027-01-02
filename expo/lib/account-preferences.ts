@@ -1,11 +1,11 @@
 // Whitelist portable personal choices; never include tokens or device caches.
-export type PortableTranslation = { auto?: boolean; fallback?: boolean; queuePaused?: boolean };
+export type PortableTranslation = { auto?: boolean; queuePaused?: boolean };
 export interface ArtworkPreference { favoriteUrl?: string | null; rotateDaily?: boolean; updatedAt?: number; anilistId?: number; malId?: number }
 export interface AccountPreferences {
   translation?: PortableTranslation;
   artwork?: Record<string, ArtworkPreference>;
 }
-export const DEFAULT_PORTABLE_TRANSLATION = { auto: true, fallback: true, queuePaused: false };
+export const DEFAULT_PORTABLE_TRANSLATION = { auto: true, queuePaused: false };
 const isRecord = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
 function booleans<K extends string>(v: unknown, keys: readonly K[]): Partial<Record<K, boolean>> {
   const out: Partial<Record<K, boolean>> = {};
@@ -22,7 +22,7 @@ function imageUrl(v: unknown): v is string {
 }
 export function normalizeAccountPreferences(raw: unknown): AccountPreferences {
   if (!isRecord(raw)) return {};
-  const translation = booleans(raw.translation, ["auto", "fallback", "queuePaused"] as const);
+  const translation = booleans(raw.translation, ["auto", "queuePaused"] as const);
   const artwork: Record<string, ArtworkPreference> = {};
   if (isRecord(raw.artwork)) for (const [key, value] of Object.entries(raw.artwork).slice(0, 2000)) {
     if (!/^(?:ani|mal):[1-9]\d{0,9}$/.test(key) || !isRecord(value)) continue;

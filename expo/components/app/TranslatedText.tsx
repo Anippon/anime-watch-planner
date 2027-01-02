@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
 import { copyText } from "@/lib/clipboard";
-import { LOCAL_PROVIDER, savedTranslation, translateText, translationSettings, type TranslationResult } from "@/lib/translate";
+import { AI_TRANSLATION_PROVIDER, savedTranslation, translateText, translationSettings, type TranslationResult } from "@/lib/translate";
 import { canonicalText, detectLang, NoProviderError } from "@/lib/translate-core";
 
 /**
@@ -35,9 +35,10 @@ export function TranslatedText({ text, spanish, spanishLabel = "Resumen en espa�
     void (async () => {
       const saved = await savedTranslation(original);
       if (!on) return;
-      if (saved) { setEntry(saved); return; }
-      // Traducción automática solo si el usuario la tiene activada; la precarga suele haberla dejado lista.
-      if ((await translationSettings()).auto && on) void run();
+      if (saved?.provider === AI_TRANSLATION_PROVIDER) { setEntry(saved); return; }
+      // Una traducción antigua de Google/MyMemory no se muestra. Se reemplaza por IA y, si no está disponible,
+      // permanece visible el texto original hasta que se pueda volver a intentar.
+      if ((await translationSettings()).auto && on) void run(!!saved);
     })();
     return () => { on = false; };
     // Solo depende del texto: `run` usa el mismo texto.
@@ -47,7 +48,7 @@ export function TranslatedText({ text, spanish, spanishLabel = "Resumen en espa�
   const translated = spanish ?? entry?.text;
   const showing = translated && !showOriginal ? translated : original || translated || "";
   const label = translated && !showOriginal
-    ? spanish ? spanishLabel : entry!.provider === LOCAL_PROVIDER ? "Traducción automática de Google, hecha en este teléfono · puede contener errores" : `Traducción automática (${entry!.provider}) · puede contener errores`
+    ? spanish ? spanishLabel : `Traducción con IA integrada (${entry!.provider}) · puede contener errores`
     : alreadySpanish ? "Texto en español de la fuente" : `Texto original${source ? " de " + source : ""}`;
   const copy = (value: string, what: string) => void copyText(value).then((ok) => { if (ok) toast.show({ message: what + " copiado" }); });
   return (

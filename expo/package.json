@@ -15,7 +15,6 @@
     "@expo-google-fonts/material-symbols": "0.4.52",
     "@expo/metro-runtime": "~58.0.19",
     "@expo/ui": "~58.2.1",
-    "@hzblj/expo-translation": "^0.1.4",
     "@noble/curves": "^2.5.2",
     "@react-native-async-storage/async-storage": "2.2.0",
     "clsx": "^2.1.1",

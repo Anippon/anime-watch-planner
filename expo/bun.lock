@@ -8,7 +8,6 @@
         "@expo-google-fonts/material-symbols": "0.4.52",
         "@expo/metro-runtime": "~58.0.19",
         "@expo/ui": "~58.2.1",
-        "@hzblj/expo-translation": "^0.1.4",
         "@noble/curves": "^2.5.2",
         "@react-native-async-storage/async-storage": "2.2.0",
         "clsx": "^2.1.1",
@@ -298,7 +297,6 @@
 
     "@expo/xcpretty": ["@expo/xcpretty@4.4.7", "", { "dependencies": { "@babel/code-frame": "^7.20.0", "chalk": "^4.1.0", "js-yaml": "^4.1.0" }, "bin": { "excpretty": "build/cli.js" } }, "sha512-EbxYllZ7/ozONVZd425cm4XnolfW+AmSFT5aP7Jdno6oc3WrYQcHz2CO20z/2rwWwYgztmV2PXvYH+BQ8YFjqg=="],
 
-    "@hzblj/expo-translation": ["@hzblj/expo-translation@0.1.4", "", { "peerDependencies": { "expo": ">=57", "expo-modules-core": "*", "react": "*", "react-native": "*" } }, "sha512-cZvf0SRJKd3YLmDnPoWwSpvKTPWDf5DiyxXIBd7fAzd61uVR+yNxRQvU+XJqvY9SbC7fM9vZhlsUEIowf4sWyA=="],
 
     "@isaacs/nonrecursive-glob-match": ["@isaacs/nonrecursive-glob-match@1.1.0", "", {}, "sha512-GPm/Dbvk5RLmhRnxXIa7nTpK0xtl4E0wj0MslsuNiJ1FIROU+2+9lgUC/dgF7Ey4QCWhfEsgxilMRMCdHPfDfw=="],
 

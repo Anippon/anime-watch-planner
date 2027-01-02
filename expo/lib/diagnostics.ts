@@ -170,33 +170,15 @@ export async function deepDiagnose(state: UserState | null, ctx: LiveCtx, progre
     }
   } catch { issues.push({ id: "sqlite-check-failed", severity: "warning", title: "Comprobación incompleta", detail: "No fue posible verificar SQLite: esta categoría quedó sin revisar." }); }
   if (cancelled()) return [...issues, CANCELLED];
-  progress?.("4/6 · Traducción local, almacenamiento y cola");
+  progress?.("4/6 · IA integrada, almacenamiento y cola");
   try {
-    const [translation,local]=await Promise.all([import("./translate"),import("./mlkit")]);
+    const [translation,agent]=await Promise.all([import("./translate"),import("./agent-client")]);
     const overview=await translation.translationOverview();
-    const models=await local.modelStates(true);
-    const moduleStatus=local.mlkitAvailable?"Correcto":"No disponible";
-    issues.push({id:"phase3-translation-module",severity:"info",title:"Módulo de traducción local",
-      evidence:"phone-status:"+moduleStatus,
-      detail:local.mlkitAvailable?"Google ML Kit está incluido en esta instalación.":"Esta instalación no expone ML Kit; la traducción local no se puede comprobar aquí."});
-    const modelsReady=local.mlkitAvailable&&models.es==="installed"&&models.ja==="installed";
-    const modelStatus: "Correcto"|"Sin dato"|"No disponible"= !local.mlkitAvailable?"No disponible":modelsReady?"Correcto":"Sin dato";
-    issues.push({id:"phase3-translation-models",severity:"info",title:"Modelos español y japonés",
-      evidence:"phone-status:"+modelStatus,
-      detail:!local.mlkitAvailable?"No hay módulo local en esta instalación.":modelsReady?"Los modelos español y japonés constan como instalados; la traducción local no iniciará descargas.":"Estado: español "+models.es+", japonés "+models.ja+". Si falta alguno, no se descargó durante el diagnóstico."});
-    let sampleStatus: "Correcto"|"Revisar"|"Sin dato"|"No disponible"=modelStatus;
-    let sampleDetail=!local.mlkitAvailable?"No disponible en esta instalación.":!modelsReady?"Sin prueba: falta al menos un modelo; el diagnóstico no lo descargó.":"";
-    if(modelsReady){
-      try{
-        const english=await local.mlkitSend("Good morning.","en");
-        const japanese=await local.mlkitSend("こんにちは。","ja");
-        const good=english.trim().length>0&&english.trim()!=="Good morning."&&japanese.trim().length>0&&japanese.trim()!=="こんにちは。";
-        sampleStatus=good?"Correcto":"Revisar";
-        sampleDetail=good?"Las muestras en inglés y japonés produjeron resultado local. No se usaron datos personales, red, cuota ni guardado de traducciones.":"Una muestra quedó vacía o sin traducir; no se alteró el original ni se descargaron modelos.";
-      }catch(error){sampleStatus="Revisar";sampleDetail=error instanceof Error?error.message:"Falló la prueba local sin descargas.";}
-    }
-    issues.push({id:"phase3-translation-sample",severity:sampleStatus==="Revisar"?"warning":"info",title:"Prueba de traducción local",
-      evidence:"phone-status:"+sampleStatus,detail:sampleDetail});
+    const linked=await agent.hasGuestPair().catch(()=>false);
+    const aiStatus: "Correcto"|"Sin dato"=linked?"Correcto":"Sin dato";
+    issues.push({id:"phase3-translation-ai",severity:"info",title:"IA integrada para traducciones",
+      evidence:"phone-status:"+aiStatus,
+      detail:linked?"La IA está vinculada; las traducciones nuevas usan el servicio integrado y se guardan en el teléfono.":"La IA no está vinculada en esta instalación; se conserva el texto original y la cola queda pendiente."});
     const failedStores=overview.failures.length;
     const storageStatus=overview.health.lastError||failedStores?"Revisar":overview.saved?.rows||overview.savedInBackup?"Correcto":"Sin dato";
     issues.push({id:"phase3-translation-storage",severity:storageStatus==="Revisar"?"warning":"info",title:"Traducciones guardadas",
@@ -206,8 +188,9 @@ export async function deepDiagnose(state: UserState | null, ctx: LiveCtx, progre
     issues.push({id:"phase3-translation-queue",severity:overview.queue.failed?"warning":"info",title:"Cola de traducción",
       evidence:"phone-status:"+queueStatus,
       detail:"Estado "+overview.queue.state+" · "+overview.queue.pending+" pendientes · "+overview.queue.done+" completadas · "+overview.queue.failed+" fallidas. Se leyó la cola; no se inició ni canceló ningún trabajo."});
+
   } catch(error) {
-    const detail=error instanceof Error?error.message:"No se pudo leer el estado de traducción local.";
+    const detail=error instanceof Error?error.message:"No se pudo leer el estado de traducción con IA.";
     issues.push({id:"phase3-translation-check",severity:"warning",title:"Comprobación de traducción incompleta",evidence:"phone-status:Revisar",detail});
   }
   if (cancelled()) return [...issues, CANCELLED];

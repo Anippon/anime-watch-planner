@@ -6,9 +6,7 @@ import { availableDeviceBytes, storePoster, savedPoster } from "./disk";
 import { getNetworkMode, heavyDownloadsAllowed, networkReady } from "./network-policy";
 import { episodes, profile, relatedWorks } from "./profile";
 import { seasons } from "./artwork";
-import { enqueueTranslation, resumeTranslationQueue, startGeminiTranslationQueue, enqueueGeminiTranslation, translationSettings } from "./translate";
-import { downloadModels, mlkitAvailable } from "./mlkit";
-import { getConnectivity } from "./connectivity";
+import { enqueueTranslation, resumeTranslationQueue, startGeminiTranslationQueue, enqueueGeminiTranslation } from "./translate";
 import { aniQuery } from "./public-api";
 import type { LiveInfo, Series, UserState } from "./types";
 
@@ -174,9 +172,6 @@ async function run(state: UserState, live: Record<number, LiveInfo>): Promise<Ba
     return saveStatus({ state: "blocked", message: "Se protegió el espacio libre del teléfono; hay menos de 256 MiB disponibles.", finishedAt: Date.now() });
   }
 
-  // Modelos del traductor local: la descarga automática solo ocurre con Wi-Fi confirmado; con datos móviles queda el botón de Ajustes.
-  const net = getConnectivity();
-  if (mlkitAvailable && net.known && net.wifi && (await translationSettings()).auto) void downloadModels(true).catch(() => undefined);
   void resumeTranslationQueue().catch(() => undefined);
 
   const startedAt = Date.now();
