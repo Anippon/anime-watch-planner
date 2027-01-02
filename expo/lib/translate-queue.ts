@@ -6,7 +6,7 @@ export interface QueueStatus {
   state: "idle" | "running" | "paused" | "waiting";
   pending: number; done: number; failed: number;
   /** Por qué espera o el último error, en lenguaje llano. */
-  message?: string; updatedAt: number;
+  message?: string; current?: string; lastCompleted?: string; lastFailed?: string; updatedAt: number;
 }
 export interface QueueDeps {
   /** Traduce y guarda. Lanza `NoProviderError` si ahora no hay traductor; cualquier otro error cuenta como intento fallido. */
@@ -27,9 +27,9 @@ export interface QueueDeps {
 export function createTranslationQueue(deps: QueueDeps) {
   const items = new Map<string, QueueItem>();
   const now = deps.now ?? Date.now;
-  let state: QueueStatus["state"] = "idle", message: string | undefined, done = 0, failed = 0;
+  let state: QueueStatus["state"] = "idle", message: string | undefined, current: string | undefined, lastCompleted: string | undefined, lastFailed: string | undefined, done = 0, failed = 0;
   let loop: Promise<void> | undefined, paused = false, restored: Promise<void> | undefined;
-  const status = (): QueueStatus => ({ state, pending: items.size, done, failed, message, updatedAt: now() });
+  const status = (): QueueStatus => ({ state, pending: items.size, done, failed, message, current, lastCompleted, lastFailed, updatedAt: now() });
   const emit = () => deps.onChange?.(status());
   const next = () => { let best: QueueItem | undefined; for (const i of items.values()) if (!best || i.priority < best.priority || (i.priority === best.priority && i.at < best.at)) best = i; return best; };
 
@@ -66,20 +66,23 @@ export function createTranslationQueue(deps: QueueDeps) {
     for (;;) {
       if (paused) { state = "paused"; break; }
       const item = next();
-      if (!item) { state = "idle"; break; }
+      if (!item) { current = undefined; state = "idle"; break; }
+      current = item.names.find(Boolean) ?? "Sinopsis";
+      emit();
       try {
         if (item.force || !(await deps.has(item.hash))) await deps.translate(item);
-        items.delete(item.hash); await deps.remove(item.hash); done++;
+        items.delete(item.hash); await deps.remove(item.hash); lastCompleted = current; current = undefined; done++;
       } catch (e) {
-        if (e instanceof NoProviderError) { state = "waiting"; message = e.message; break; }
+        if (e instanceof NoProviderError) { current = undefined; state = "waiting"; message = e.message; break; }
         item.tries++; item.at = now();
         message = e instanceof Error ? e.message : "No se pudo traducir un texto.";
-        if (item.tries >= (deps.maxTries ?? 3)) { items.delete(item.hash); await deps.remove(item.hash); failed++; }
+        if (item.tries >= (deps.maxTries ?? 3)) { items.delete(item.hash); await deps.remove(item.hash); lastFailed = current; current = undefined; failed++; }
         else await deps.save(item);
       }
       emit();
       await deps.rest?.();
     }
+    current = undefined;
     emit();
   }
   /** Empieza o reanuda. Varias llamadas comparten el mismo recorrido. */
