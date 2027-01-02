@@ -99,15 +99,14 @@ export default function NewsArticleScreen() {
     setTranslationBusy(true); setTranslationError(""); setTranslationNotice("");
     try {
       const cached = await savedTranslation(article);
-      let result = cached && !translated ? cached : null;
+      // Reuse only an AI translation. Replace any older local/online translation with the integrated AI result.
+      let result = cached?.provider === "IA integrada · Gemini prioritario" && !translated ? cached : null;
       if (!result) {
         try {
-          result = await translateText(article, [item.title], { provider: "gemini", force: !!translated });
-        } catch (geminiError) {
-          setTranslationNotice("Gemini no está disponible o alcanzó su cuota. Probando el traductor del teléfono y su respaldo en línea…");
-          result = await translateText(article, [item.title], { force: !!translated });
-          if (result && !("original" in result)) setTranslationNotice("La traducción se hizo con " + result.provider + " porque Gemini no pudo completar el artículo.");
-          else if (geminiError instanceof Error) throw new Error(geminiError.message);
+          result = await translateText(article, [item.title], { provider: "gemini", force: !!translated || !!cached });
+        } catch (aiError) {
+          setTranslationNotice("La IA integrada no pudo completar esta traducción. Se conserva el texto original.");
+          throw aiError;
         }
       }
       if (!result || "original" in result) throw new Error("El texto ya está en español o no se pudo traducir.");
@@ -140,7 +139,7 @@ export default function NewsArticleScreen() {
       <Text className="text-muted-foreground text-xs">{words} palabras disponibles para lectura y traducción{article === (item.summary || item.title) ? " · se está usando el resumen del feed" : ""}</Text>
       {translationNotice ? <Text className="text-muted-foreground">{translationNotice}</Text> : null}
       {translationError ? <Text accessibilityRole="alert" className="text-destructive">{translationError}</Text> : null}
-      {translated ? <View className="gap-2 rounded-card bg-card p-4"><Text variant="subtitle">Traducción al español</Text><Text>{translated}</Text>{translationProvider ? <Text className="text-muted-foreground text-xs">Proveedor: {translationProvider}</Text> : null}{usage ? <Text className="text-muted-foreground text-xs">Gemini · {usage.calls} solicitudes de traducción confirmadas hoy{usage.remaining !== undefined ? ` · ${usage.remaining} restantes según el servidor` : ""}</Text> : null}</View> : null}
+      {translated ? <View className="gap-2 rounded-card bg-card p-4"><Text variant="subtitle">Traducción al español</Text><Text>{translated}</Text>{translationProvider ? <Text className="text-muted-foreground text-xs">Proveedor: {translationProvider}</Text> : null}{usage ? <Text className="text-muted-foreground text-xs">IA integrada · {usage.calls} solicitudes confirmadas hoy{usage.remaining !== undefined ? ` · ${usage.remaining} restantes según el servidor` : ""}</Text> : null}</View> : null}
       <View className="gap-2 rounded-card bg-card p-4"><Text variant="subtitle">Texto original</Text><Text>{article}</Text></View>
       <Text className="text-muted-foreground text-xs">La noticia se lee dentro de la app. El artículo original se conserva y la traducción queda guardada en el teléfono para este texto.</Text>
     </ScrollView>
