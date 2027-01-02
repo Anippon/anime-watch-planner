@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { useStore } from "@/lib/app-store";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
+import { ChileConcerts } from "@/components/app/ChileConcerts";
 import { cacheAnimeNewsItem, loadAnimeFeed, type LiveChartFeedItem } from "@/lib/livechart-feed";
 import { enqueueGeminiTranslation, savedTranslation, subscribeTranslation } from "@/lib/translate";
 
@@ -16,6 +17,7 @@ const norm = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/
 export default function LiveChartScreen() {
   const router = useRouter();
   const { state } = useStore();
+  const [section, setSection] = useState<"noticias" | "conciertos">("noticias");
   const [sourceFilter, setSourceFilter] = useState<SourceFilter>("Todas");
   const [onlyMine, setOnlyMine] = useState(false);
   const [items, setItems] = useState<LiveChartFeedItem[]>([]);
@@ -89,6 +91,11 @@ export default function LiveChartScreen() {
       <Pressable accessibilityRole="button" onPress={() => router.back()} className="min-h-[48px] flex-row items-center gap-3">
         <Text className="text-[24px]">‹</Text><Text className="font-bold text-[20px]">Noticias de anime</Text>
       </Pressable>
+      <View className="flex-row flex-wrap gap-2">
+        <Button variant={section === "noticias" ? "default" : "tinted"} accessibilityState={{ selected: section === "noticias" }} onPress={() => setSection("noticias")}>Noticias anime</Button>
+        <Button variant={section === "conciertos" ? "default" : "tinted"} accessibilityState={{ selected: section === "conciertos" }} onPress={() => setSection("conciertos")}>Conciertos en Chile</Button>
+      </View>
+      {section === "conciertos" ? <ChileConcerts /> : <>
       <Text className="text-muted-foreground">Noticias de LiveChart, Anime News Network, Crunchyroll News, Anime Corner y medios japoneses. El feed se traduce automáticamente al español y queda guardado en el teléfono; puedes abrir el artículo original cuando quieras.</Text>
       <View className="flex-row flex-wrap gap-2">
         {(["Todas", "LiveChart", "Anime News Network", "Crunchyroll News", "Anime Corner", "Anime!Anime!", "MANTANWEB", "Comic Natalie"] as const).map(source => <Button key={source} variant={sourceFilter === source ? "default" : "tinted"} onPress={() => setSourceFilter(source)}>{source}</Button>)}
@@ -125,6 +132,7 @@ export default function LiveChartScreen() {
         </View>;
       })}
       <Text className="pt-2 text-muted-foreground text-xs">Las noticias pueden referirse a Japón u otros territorios; no confirman disponibilidad en Chile. Coincidencias con tu lista se marcan solo cuando el título coincide claramente.</Text>
+      </>}
     </ScrollView>
   </View>;
 }
