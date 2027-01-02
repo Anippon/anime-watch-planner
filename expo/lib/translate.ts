@@ -61,7 +61,7 @@ const online: TranslationProvider = {
   ready: async () => (await translationSettings()).fallback && getNetworkMode() !== "offline" && !deviceOffline() && !onlineBlocked(await translationQuota()),
 };
 const gemini: TranslationProvider = {
-  name: "IA integrada · Gemini prioritario", maxChunk: 1800,
+  name: "IA integrada · Gemini prioritario", maxChunk: 5000,
   ready: async () => !deviceOffline() && await hasGuestPair().catch(() => false),
   send: async (chunk) => {
     try{return (await translateWithGemini(chunk)).text;}
