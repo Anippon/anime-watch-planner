@@ -187,3 +187,8 @@ Las consultas del asistente pueden adjuntar resultados de APIs y feeds web; la i
 ## Respaldo del asistente cuando los proveedores fallan (2027-01-02)
 
 El servidor intenta hasta cuatro modelos gratuitos por consulta, incluyendo un modelo Cloudflare si Gemini y el primer proveedor alternativo no responden. Cuando ninguno funciona, el error del chat incluye el nombre/modelo y un código técnico acotado para distinguir cuota, tiempo de espera o error de red; nunca devuelve claves ni cuerpos de proveedor.
+
+
+## Fuentes y distinción visual del chat IA (2027-01-02)
+
+Las palabras relacionadas con suspensión o ausencia de episodio activan los feeds y búsquedas de noticias del asistente. La interfaz muestra enlaces de las fuentes web recibidas, elimina marcadores numéricos sin destino y distingue visualmente los mensajes del usuario y del asistente con tonos y etiquetas.
