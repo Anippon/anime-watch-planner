@@ -69,6 +69,33 @@ function httpsUrl(value: string): string | null {
   catch { return null; }
 }
 
+function feedImageUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    const allowed = ["livechart.me", "animenewsnetwork.com", "crunchyroll.com", "crunchyrollsvc.com", "animecorner.me", "ctfassets.net"];
+    return url.protocol === "https:" && allowed.some(domain => host === domain || host.endsWith("." + domain)) ? url.toString() : null;
+  } catch { return null; }
+}
+
+function imageFromBlock(block: string): string | null {
+  const media = tagAttribute(block, "media:thumbnail", "url") || tagAttribute(block, "media:content", "url") || tagAttribute(block, "enclosure", "url");
+  if (media) return feedImageUrl(media);
+  const img = /<img\\b[^>]*?\\b(?:src|data-src)=["']([^"']+)["']/i.exec(block)?.[1];
+  return img ? feedImageUrl(decodeEntities(img)) : null;
+}
+
+const ITEM_CACHE_PREFIX = "anime-news:item:v1:";
+export async function cacheAnimeNewsItem(item: LiveChartFeedItem): Promise<string> {
+  const key = item.source + ":" + item.id;
+  let hash = 2166136261;
+  for (let i = 0; i < key.length; i++) hash = Math.imul(hash ^ key.charCodeAt(i), 16777619) >>> 0;
+  const id = hash.toString(16).padStart(8, "0");
+  await putCache(ITEM_CACHE_PREFIX + id, item);
+  return id;
+}
+export const readAnimeNewsItem = (id: string) => getCache<LiveChartFeedItem>(ITEM_CACHE_PREFIX + id);
+
 export function parseAnimeNewsRss(xml: string, source: LiveChartFeedItem["source"]): LiveChartFeedItem[] {
   if (xml.length > MAX_XML_CHARS) throw new Error("El feed de noticias supera el tamaño esperado.");
   const blocks = [...xml.matchAll(/<(item|entry)(?:\s[^>]*)?>([\s\S]*?)<\/\1\s*>/gi)].map(match => match[2]);
@@ -85,8 +112,7 @@ export function parseAnimeNewsRss(xml: string, source: LiveChartFeedItem["source
     const sourceLink = rawLink && rawLink !== canonical ? httpsUrl(rawLink) : null;
     const publishedRaw = tagText(block, "pubDate") || tagText(block, "published") || tagText(block, "updated");
     const published = publishedRaw ? new Date(publishedRaw) : null;
-    const imageRaw = tagAttribute(block, "media:thumbnail", "url") || tagAttribute(block, "media:content", "url") || tagAttribute(block, "enclosure", "url");
-    const image = imageRaw ? secureUrl(imageRaw) : null;
+    const image = imageFromBlock(block);
     const summary = tagText(block, "description") || tagText(block, "summary") || tagText(block, "content");
     const id = guid || link;
     items.push({ title, link, sourceLink, id, source, publishedAt: published && Number.isFinite(published.getTime()) ? published.toISOString() : null, summary: summary.slice(0, 900), image });
