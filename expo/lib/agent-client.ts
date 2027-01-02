@@ -166,7 +166,7 @@ export async function askAgent(work:AgentWork,task:AgentTask,text:string,preferr
 }
 
 /** Uses the linked private service for a single translation. No catalog data is written here. */
-export async function translateWithGemini(text:string):Promise<{text:string;provider:string}>{
+export async function translateWithGemini(text:string):Promise<{text:string;provider:string;model:string;remaining:number}>{
   if(typeof text!=="string"||!text.trim()||text.length>5000)throw new Error("La sinopsis debe tener entre 1 y 5000 caracteres.");
   const raw=await request<AgentProposal>(await requireAccess(null),"/v1/review",{task:"translate",title:"Sinopsis de anime",text:text.trim(),evidence:[]});
   const proposal=validateAgentProposal(raw);
