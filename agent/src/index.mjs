@@ -67,7 +67,7 @@ function safeFetchError(e){
   const m=typeof e?.message==='string'?e.message:'';
   if(m==='deadline'||e?.name==='TimeoutError'||e?.name==='AbortError')return 'timeout';
   if(m==='invalid-json')return 'invalid-json';
-  if(/^HTTP_\\d{3}$/.test(m))return 'http-'+m.slice(5);
+  if(/^HTTP_[0-9]{3}$/.test(m))return 'http-'+m.slice(5);
   if(/illegal invocation|incorrect this|incompatible receiver/i.test(m))return 'runtime-invocation';
   if(/redirect/i.test(m))return 'redirect-refused';
   if(/not a function|undefined.*function/i.test(m))return 'runtime-function';
