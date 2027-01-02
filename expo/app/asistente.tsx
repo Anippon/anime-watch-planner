@@ -13,7 +13,7 @@ import { Text } from "@/components/ui/Text";
 import { useThemeColors } from "@/lib/theme";
 
 type Message={role:"user"|"assistant";text:string;meta?:string};
-const WELCOME:Message={role:"assistant",text:"Puedo consultar lo que la app tiene cargado en calendario, banca, descartadas, colección y progreso. También puedes escribirme «traduce todas las sinopsis» para iniciar el lote con Gemini y guardarlo en el teléfono."};
+const WELCOME:Message={role:"assistant",text:"Puedo consultar calendario, banca, descartadas, colección y progreso; también consultar AniList, las APIs de fichas AniList/MAL/Kitsu, Wikipedia y feeds de noticias de anime, con enlaces a las fuentes. Escribe «traduce todas las sinopsis» para iniciar el lote con Gemini y guardarlo en el teléfono."};
 const historyStorageKey=(owner:string|null)=>"anime-assistant-history-v1:"+(owner===null?"phone":encodeURIComponent(owner));
 function recentConversation(messages:Message[]){return messages.filter(m=>m.text&&m.text!==WELCOME.text).slice(-8).map(m=>(m.role==="user"?"Usuario: ":"Asistente: ")+m.text.slice(0,160)).join("\n").slice(-850);}
 const norm=(s:string)=>s.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
