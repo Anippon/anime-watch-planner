@@ -81,7 +81,7 @@ function feedImageUrl(value: string): string | null {
 function imageFromBlock(block: string): string | null {
   const media = tagAttribute(block, "media:thumbnail", "url") || tagAttribute(block, "media:content", "url") || tagAttribute(block, "enclosure", "url");
   if (media) return feedImageUrl(media);
-  const img = /<img\\b[^>]*?\\b(?:src|data-src)=["']([^"']+)["']/i.exec(block)?.[1];
+  const img = /<img\b[^>]*?\b(?:src|data-src)=["']([^"']+)["']/i.exec(block)?.[1];
   return img ? feedImageUrl(decodeEntities(img)) : null;
 }
 
