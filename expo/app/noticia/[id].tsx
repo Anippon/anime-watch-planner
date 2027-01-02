@@ -13,26 +13,26 @@ import { decodeEntities } from "@/lib/translate-core";
 
 const ALLOWED_HOSTS = ["livechart.me", "animenewsnetwork.com", "crunchyroll.com", "crunchyrollsvc.com", "animecorner.me"];
 const cleanHtml = (value: string) => decodeEntities(value
-  .replace(/<!--[\\s\\S]*?-->/g, " ")
-  .replace(/<(script|style|noscript|svg|header|footer|nav|aside)\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>/gi, " ")
-  .replace(/<br\\s*\\/?\\s*>/gi, "\\n")
-  .replace(/<\\/(p|h[1-6]|li|blockquote)\\s*>/gi, "\\n\\n")
+  .replace(/<!--[\s\S]*?-->/g, " ")
+  .replace(/<(script|style|noscript|svg|header|footer|nav|aside)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
+  .replace(/<br\s*\/?\s*>/gi, "\n")
+  .replace(/<\/(p|h[1-6]|li|blockquote)\s*>/gi, "\n\n")
   .replace(/<[^>]+>/g, " ")
   .replace(/&nbsp;/gi, " ")
-  .replace(/[ \\t]+/g, " ")
-  .replace(/\\n[ \\t]+/g, "\\n")
-  .replace(/\\n{3,}/g, "\\n\\n")
+  .replace(/[ \t]+/g, " ")
+  .replace(/\n[ \t]+/g, "\n")
+  .replace(/\n{3,}/g, "\n\n")
   .trim());
 
 function extractArticle(html: string, fallback: string) {
-  const scoped = /<article\\b[^>]*>([\\s\\S]*?)<\\/article\\s*>/i.exec(html)?.[1]
-    || /<main\\b[^>]*>([\\s\\S]*?)<\\/main\\s*>/i.exec(html)?.[1]
+  const scoped = /<article\b[^>]*>([\s\S]*?)<\/article\s*>/i.exec(html)?.[1]
+    || /<main\b[^>]*>([\s\S]*?)<\/main\s*>/i.exec(html)?.[1]
     || html;
-  const paragraphs = [...scoped.matchAll(/<(p|h[2-4])\\b[^>]*>([\\s\\S]*?)<\\/\\1\\s*>/gi)]
+  const paragraphs = [...scoped.matchAll(/<(p|h[2-4])\b[^>]*>([\s\S]*?)<\/\1\s*>/gi)]
     .map(match => cleanHtml(match[2]))
     .filter(text => text.length >= 45);
   const unique = [...new Set(paragraphs)];
-  const text = unique.join("\\n\\n").slice(0, 60000);
+  const text = unique.join("\n\n").slice(0, 60000);
   return text.length >= Math.min(180, fallback.trim().length) ? text : fallback.trim();
 }
 
@@ -91,13 +91,13 @@ export default function NewsArticleScreen() {
     return () => { active = false; };
   }, [id]);
 
-  const words = useMemo(() => article.trim().split(/\\s+/).filter(Boolean).length, [article]);
+  const words = useMemo(() => article.trim().split(/\s+/).filter(Boolean).length, [article]);
   async function translateArticle() {
     if (!item || !article.trim()) return;
     setTranslationBusy(true); setTranslationError("");
     try {
       const cached = await savedTranslation(article);
-      const result = cached ?? await translateText(article, [item.title], { provider: "gemini" });
+      const result = cached && !translated ? cached : await translateText(article, [item.title], { provider: "gemini", force: !!translated });
       if (!result || "original" in result) throw new Error("El texto ya está en español o no se pudo traducir.");
       setTranslated(result.text);
       const meter = await geminiTranslationUsage();
@@ -118,7 +118,7 @@ export default function NewsArticleScreen() {
       <Text variant="subtitle">{item.title}</Text>
       <Text className="text-muted-foreground text-xs">{item.source} · {item.publishedAt ? new Date(item.publishedAt).toLocaleString("es-CL", { dateStyle: "medium", timeStyle: "short" }) : "Fecha no indicada"}</Text>
       <View className="flex-row flex-wrap gap-2">
-        <Button disabled={translationBusy || loading} onPress={() => void translateArticle()}>{translationBusy ? "Traduciendo noticia…" : translated ? "Actualizar traducción" : "Traducir al español"}</Button>
+        <Button disabled={translationBusy || loading} onPress={() => void translateArticle()}>{translationBusy ? "Traduciendo noticia…" : translated ? "Rehacer traducción" : "Traducir al español"}</Button>
         <Button variant="tinted" onPress={() => void WebBrowser.openBrowserAsync(item.link)}>Abrir artículo original</Button>
       </View>
       {loading ? <View className="flex-row items-center gap-2"><ActivityIndicator color={colors.primary}/><Text className="text-muted-foreground">Cargando el texto desde la fuente…</Text></View> : null}
