@@ -11,7 +11,7 @@ import { geminiTranslationUsage, savedTranslation, translateText } from "@/lib/t
 import { requireNetwork } from "@/lib/network-policy";
 import { decodeEntities } from "@/lib/translate-core";
 
-const ALLOWED_HOSTS = ["livechart.me", "animenewsnetwork.com", "crunchyroll.com", "crunchyrollsvc.com", "animecorner.me"];
+const ALLOWED_HOSTS = ["livechart.me", "animenewsnetwork.com", "crunchyroll.com", "crunchyrollsvc.com", "animecorner.me", "animeanime.jp", "mantan-web.jp", "natalie.mu"];
 const cleanHtml = (value: string) => decodeEntities(value
   .replace(/<!--[\s\S]*?-->/g, " ")
   .replace(/<(script|style|noscript|svg|header|footer|nav|aside)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, " ")
