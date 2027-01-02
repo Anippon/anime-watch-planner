@@ -113,7 +113,7 @@ export function parseAnimeNewsRss(xml: string, source: LiveChartFeedItem["source
     const link = canonical || httpsUrl(rawLink);
     if (!title || !link) continue;
     const sourceLink = rawLink && rawLink !== canonical ? httpsUrl(rawLink) : null;
-    const publishedRaw = tagText(block, "pubDate") || tagText(block, "published") || tagText(block, "updated");
+    const publishedRaw = tagText(block, "pubDate") || tagText(block, "published") || tagText(block, "updated") || tagText(block, "dc:date");
     const published = publishedRaw ? new Date(publishedRaw) : null;
     const image = imageFromBlock(block);
     const summary = tagText(block, "description") || tagText(block, "summary") || tagText(block, "content");
