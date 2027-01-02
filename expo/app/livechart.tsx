@@ -56,7 +56,7 @@ export default function LiveChartScreen() {
       const next: Record<string, string> = {};
       await Promise.all(items.slice(0, 60).map(async item => {
         const saved = await savedTranslation(newsTranslationText(item));
-        if (saved?.text) next[newsKey(item)] = saved.text;
+        if (saved?.text && saved.provider === "IA integrada · Gemini prioritario") next[newsKey(item)] = saved.text;
       }));
       if (active) setTranslations(current => {
         const merged = { ...current, ...next };
