@@ -4,7 +4,7 @@ import { useRouter } from "expo-router";
 import { useStore } from "@/lib/app-store";
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
-import { loadAnimeFeed, type LiveChartFeedItem } from "@/lib/livechart-feed";
+import { cacheAnimeNewsItem, loadAnimeFeed, type LiveChartFeedItem } from "@/lib/livechart-feed";
 
 type SourceFilter = "Todas" | "LiveChart" | "Anime News Network" | "Crunchyroll News" | "Anime Corner";
 const dateLabel = (value: string | null) => value ? new Date(value).toLocaleString("es-CL", { dateStyle: "medium", timeStyle: "short" }) : "Fecha no indicada";
@@ -52,6 +52,14 @@ export default function LiveChartScreen() {
   const matchingSeries = (item: LiveChartFeedItem) => (state?.series ?? []).find(series =>
     [series.title, ...series.parts.map(part => part.name)].map(norm).filter(name => name.length >= 6)
       .some(name => norm(item.title).includes(name) || name.includes(norm(item.title))));
+  const openNews = async (item: LiveChartFeedItem) => {
+    try {
+      const id = await cacheAnimeNewsItem(item);
+      router.push({ pathname: "/noticia/[id]", params: { id } });
+    } catch {
+      setError("No se pudo abrir esta noticia en la app.");
+    }
+  };
   return <View className="flex-1 bg-background">
     <ScrollView contentContainerStyle={{ padding: 16, gap: 12 }}>
       <Pressable accessibilityRole="button" onPress={() => router.back()} className="min-h-[48px] flex-row items-center gap-3">
@@ -70,21 +78,22 @@ export default function LiveChartScreen() {
       {!busy && !error && !visibleItems.length ? <Text className="text-muted-foreground">{onlyMine ? "No hay noticias con coincidencia clara en los títulos guardados." : "No hay noticias disponibles."}</Text> : null}
       {visibleItems.map(item => {
         const match = matchingSeries(item);
-        return <View key={`${item.source}:${item.id}`} className="overflow-hidden rounded-card bg-card">
-        {item.image ? <Image source={{ uri: item.image }} resizeMode="cover" accessibilityLabel={`Imagen: ${item.title}`} className="h-[180px] w-full" /> : null}
-        <View className="gap-2 p-4">
-          <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(item.link)}>
-            <Text className="font-bold text-[16px]">{item.title} ›</Text>
-          </Pressable>
-          <Text className="text-muted-foreground text-xs">{item.source} · {dateLabel(item.publishedAt)}</Text>
-          {item.summary ? <Text className="text-foreground">{item.summary}</Text> : null}
-          {match ? <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: "/serie/[id]", params: { id: match.id } })}><Text className="text-primary text-xs">Coincide con {match.title} · Abrir mi ficha</Text></Pressable> : null}
-          <View className="flex-row gap-4">
-            <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(item.link)}><Text className="text-primary text-xs">Leer en {item.source}</Text></Pressable>
-            {item.sourceLink ? <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(item.sourceLink!)}><Text className="text-primary text-xs">Anuncio original</Text></Pressable> : null}
+        const thumbnail = item.image || match?.cover;
+        return <View key={`${item.source}:${item.id}`} className="flex-row gap-3 rounded-card bg-card p-3">
+          {thumbnail ? <Image source={{ uri: thumbnail }} resizeMode="cover" accessibilityLabel={`Imagen: ${item.title}`} className="h-[96px] w-[76px] rounded-control" /> : <View className="h-[96px] w-[76px] items-center justify-center rounded-control bg-secondary"><Text className="text-muted-foreground">Anime</Text></View>}
+          <View className="min-w-0 flex-1 gap-2">
+            <Pressable accessibilityRole="link" onPress={() => void openNews(item)}>
+              <Text className="font-bold text-[16px]">{item.title} ›</Text>
+            </Pressable>
+            <Text className="text-muted-foreground text-xs">{item.source} · {dateLabel(item.publishedAt)}</Text>
+            {item.summary ? <Text className="text-foreground" numberOfLines={4}>{item.summary}</Text> : null}
+            {match ? <Pressable accessibilityRole="link" onPress={() => router.push({ pathname: "/serie/[id]", params: { id: match.id } })}><Text className="text-primary text-xs">Coincide con {match.title} · Abrir mi ficha</Text></Pressable> : null}
+            <View className="flex-row flex-wrap gap-4">
+              <Pressable accessibilityRole="link" onPress={() => void openNews(item)}><Text className="text-primary text-xs">Leer en la app</Text></Pressable>
+              {item.sourceLink ? <Pressable accessibilityRole="link" onPress={() => void Linking.openURL(item.sourceLink!)}><Text className="text-primary text-xs">Anuncio original</Text></Pressable> : null}
+            </View>
           </View>
-        </View>
-      </View>;
+        </View>;
       })}
       <Text className="pt-2 text-muted-foreground text-xs">Las noticias pueden referirse a Japón u otros territorios; no confirman disponibilidad en Chile. Coincidencias con tu lista se marcan solo cuando el título coincide claramente.</Text>
     </ScrollView>
