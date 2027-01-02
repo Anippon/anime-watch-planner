@@ -38,12 +38,12 @@ function buildEvidence(state:any,query:string,history:Message[]){
   const recent=recentConversation(history);
   return recent?[...chosen,{source:"Historial reciente de esta conversación",text:recent}]:chosen;
 }
-const BULK=/\b(traduce|traducir|traduccion|traducción)\b/.test(norm(""));
 function isBulkSynopsisCommand(value:string){const q=norm(value);return q.includes("sinopsis")&&(q.includes("todas")||q.includes("biblioteca")||q.includes("mi lista")||q.includes("todo"))&&(q.includes("traduc")||q.includes("pasar al espanol"));}
 export default function AssistantScreen(){
   const {state,ctx}=useStore();const session=useLovableSession();const owner=session.status==="signedIn"?session.user.id:null;const colors=useThemeColors();
   const [input,setInput]=useState("");const [messages,setMessages]=useState<Message[]>([WELCOME]);const [busy,setBusy]=useState(false);const [historyReady,setHistoryReady]=useState(false);const storageKey=historyStorageKey(owner);
-  useEffect(()=>{let active=true;setHistoryReady(false);setMessages([WELCOME]);void AsyncStorage.getItem(storageKey).then(raw=>{if(!active)return;let saved:unknown;try{saved=raw?JSON.parse(raw):undefined;}catch{saved=undefined;}if(Array.isArray(saved)){const valid=saved.filter((m):m is Message=>!!m&&typeof m==="object"&&((m as Message).role==="user"||(m as Message).role==="assistant")&&typeof (m as Message).text==="string").slice(-100);setMessages(valid.length?valid:[WELCOME]);}}).catch(()=>{if(active)setMessages([WELCOME]);}).finally(()=>{if(active)setHistoryReady(true);});return()=>{active=false;};},[storageKey]);\n  useEffect(()=>{if(!historyReady)return;void AsyncStorage.setItem(storageKey,JSON.stringify(messages.slice(-100))).catch(()=>undefined);},[historyReady,messages,storageKey]);
+  useEffect(()=>{let active=true;setHistoryReady(false);setMessages([WELCOME]);void AsyncStorage.getItem(storageKey).then(raw=>{if(!active)return;let saved:unknown;try{saved=raw?JSON.parse(raw):undefined;}catch{saved=undefined;}if(Array.isArray(saved)){const valid=saved.filter((m):m is Message=>!!m&&typeof m==="object"&&((m as Message).role==="user"||(m as Message).role==="assistant")&&typeof (m as Message).text==="string").slice(-100);setMessages(valid.length?valid:[WELCOME]);}}).catch(()=>{if(active)setMessages([WELCOME]);}).finally(()=>{if(active)setHistoryReady(true);});return()=>{active=false;};},[storageKey]);
+  useEffect(()=>{if(!historyReady)return;void AsyncStorage.setItem(storageKey,JSON.stringify(messages.slice(-100))).catch(()=>undefined);},[historyReady,messages,storageKey]);
   const send=async()=>{const question=input.trim();if(!question||busy||!state)return;setInput("");setMessages(old=>[...old,{role:"user",text:question}]);setBusy(true);
     try{
       let linked=false;try{linked=!!await readPair(owner);}catch{/* Secure storage unavailable. */}
@@ -62,7 +62,7 @@ export default function AssistantScreen(){
   };
   const canSend=historyReady&&!!input.trim()&&!busy&&!!state;
   return <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==="android"?"height":"padding"} keyboardVerticalOffset={0}><View className="flex-1 bg-background px-inset py-item gap-item">
-    <Text className="text-[14px] text-muted-foreground">Consulta en español los datos que ya guarda la app. La IA responde con evidencia local; las respuestas pueden contener errores. Las respuestas pueden contener errores. El historial se guarda en este teléfono; los intercambios recientes se envían como contexto, pero no entrenan a Gemini.</Text>
+    <Text className="text-[14px] text-muted-foreground">Consulta en español los datos que ya guarda la app. La IA responde con evidencia de la app; las respuestas pueden contener errores. El historial se guarda en este teléfono; los intercambios recientes se envían como contexto, pero no entrenan a Gemini.</Text>
     <ScrollView className="flex-1" contentContainerStyle={{gap:12,paddingBottom:12}} keyboardShouldPersistTaps="handled">
       {messages.map((m,i)=><View key={i} className={`max-w-[94%] rounded-card p-inset gap-inline ${m.role==="user"?"self-end bg-secondary":"self-start bg-card"}`}>
         <Text>{m.text}</Text>{m.meta?<Text className="text-[12px] text-muted-foreground">{m.meta}</Text>:null}
