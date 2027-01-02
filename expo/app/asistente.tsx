@@ -62,7 +62,7 @@ function matchingSeries(series:any[],question:string,live:Record<number,any>={})
   let best:{series:any;score:number}|undefined;
   for(const item of series){
     const info=item.anilistId?live[item.anilistId]:undefined;
-    const titles=[item.title,...(item.parts??[]).map((part:any)=>part.name),...(info?.aliases??[]),info?.titleEnglish,info?.titleRomaji,info?.title].filter((x:any):x is string=>typeof x==="string"&&x.trim());
+    const titles=[item.title,...(item.parts??[]).map((part:any)=>part.name),...(info?.aliases??[]),info?.titleEnglish,info?.titleRomaji,info?.title].filter((x:any):x is string=>typeof x==="string"&&!!x.trim());
     let score=0;
     for(const title of titles){
       const normalized=norm(title);
