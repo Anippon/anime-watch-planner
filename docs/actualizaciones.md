@@ -177,3 +177,8 @@ La compilación 3 descargó y verificó la OTA desde Ajustes; tras reiniciar, la
 La configuración nativa conserva `checkAutomatically: "ON_LOAD"`. Además, `AutomaticOtaUpdates` ejecuta una comprobación silenciosa al iniciar (después de dar tiempo al chequeo nativo) y al volver la app a primer plano. Si encuentra una OTA compatible y firmada, la descarga y la aplica reiniciando la app, sin notificaciones ni intervención manual. Las consultas se limitan a una cada 15 minutos por proceso y se evita más de una descarga simultánea. Si no hay conexión o falla la consulta, la app continúa con el bundle instalado o en caché.
 
 Esta mejora es JavaScript/Expo y se distribuye por OTA al runtime compatible; no cambia la configuración nativa ni requiere recompilar APK. La validación del workflow y la confirmación en teléfono real siguen siendo necesarias antes de considerar cerrada la incidencia.
+
+
+## Asistente IA: fuentes web, citas y marcas de tiempo (2027-01-02)
+
+Las consultas del asistente pueden adjuntar resultados de APIs y feeds web; la instrucción del modelo ya no niega esa búsqueda ni permite inventar explicaciones cuando la evidencia no confirma una causa. El chat muestra enlaces derivados de las fuentes citadas, hora en cada mensaje nuevo y fecha cuando el mensaje es de otro día. El estado de traducción de sinopsis se movió fuera del historial a un acceso compacto «Traducción de sinopsis · Ver más», que abre el detalle de la cola y consumo. El flujo de publicación despliega también el Worker de IA después de validar tipos y antes de publicar la OTA.

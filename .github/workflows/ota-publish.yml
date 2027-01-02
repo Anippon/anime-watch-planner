@@ -113,6 +113,9 @@ jobs:
         working-directory: expo
         run: bun run typecheck
 
+      - name: Deploy AI assistant Worker
+        run: bunx wrangler@4 deploy --config agent/wrangler.toml
+
       - name: Bind signed manifest to the exact checked-out commit
         run: echo "AWP_OTA_SOURCE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
 
