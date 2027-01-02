@@ -93,7 +93,7 @@ export function protectNames(text: string, names: string[]): { text: string; mar
 
 export const decodeEntities = (s: string) => s.replace(/&#(\d+);/g, (_, n: string) => String.fromCharCode(Number(n))).replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 
-export interface TranslationEntry { hash: string; text: string; provider: string; from: Lang; at: number }
+export interface TranslationEntry { hash: string; text: string; provider: string; from: Lang; at: number; names?: string[] }
 export interface TranslationStore {
   read: (hash: string) => Promise<TranslationEntry | undefined>;
   /** `false` si no quedó guardada en ningún almacenamiento del teléfono. */
@@ -148,7 +148,7 @@ export async function translateVia(raw: string, names: string[], providers: Tran
   for (const p of providers) {
     if (!(await p.ready(from).catch(() => false))) continue;
     try {
-      const entry: TranslationEntry = { hash, text: await runProvider(text, names, from, p), provider: p.name, from, at: (store.now ?? Date.now)() };
+      const entry: TranslationEntry = { hash, text: await runProvider(text, names, from, p), provider: p.name, from, at: (store.now ?? Date.now)(), names: names.filter(Boolean).slice(0, 12) };
       return { entry, saved: (await store.write(entry)) !== false, cached: false };
     } catch (e) { failure = e; }
   }
