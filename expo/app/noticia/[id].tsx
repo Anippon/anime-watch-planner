@@ -67,6 +67,8 @@ export default function NewsArticleScreen() {
   const [translationBusy, setTranslationBusy] = useState(false);
   const [error, setError] = useState("");
   const [translationError, setTranslationError] = useState("");
+  const [translationNotice, setTranslationNotice] = useState("");
+  const [translationProvider, setTranslationProvider] = useState("");
   const [usage, setUsage] = useState<{ calls: number; remaining?: number }>();
 
   useEffect(() => {
@@ -94,17 +96,30 @@ export default function NewsArticleScreen() {
   const words = useMemo(() => article.trim().split(/\s+/).filter(Boolean).length, [article]);
   async function translateArticle() {
     if (!item || !article.trim()) return;
-    setTranslationBusy(true); setTranslationError("");
+    setTranslationBusy(true); setTranslationError(""); setTranslationNotice("");
     try {
       const cached = await savedTranslation(article);
-      const result = cached && !translated ? cached : await translateText(article, [item.title], { provider: "gemini", force: !!translated });
+      let result = cached && !translated ? cached : null;
+      if (!result) {
+        try {
+          result = await translateText(article, [item.title], { provider: "gemini", force: !!translated });
+        } catch (geminiError) {
+          setTranslationNotice("Gemini no está disponible o alcanzó su cuota. Probando el traductor del teléfono y su respaldo en línea…");
+          result = await translateText(article, [item.title], { force: !!translated });
+          if (result && !("original" in result)) setTranslationNotice("La traducción se hizo con " + result.provider + " porque Gemini no pudo completar el artículo.");
+          else if (geminiError instanceof Error) throw new Error(geminiError.message);
+        }
+      }
       if (!result || "original" in result) throw new Error("El texto ya está en español o no se pudo traducir.");
       setTranslated(result.text);
-      const meter = await geminiTranslationUsage();
-      setUsage({ calls: meter.confirmedCalls, remaining: meter.lastRemaining });
+      setTranslationProvider(result.provider);
     } catch (e) {
       setTranslationError(e instanceof Error ? e.message : "No se pudo traducir la noticia.");
-    } finally { setTranslationBusy(false); }
+    } finally {
+      const meter = await geminiTranslationUsage().catch(() => undefined);
+      if (meter) setUsage({ calls: meter.confirmedCalls, remaining: meter.lastRemaining });
+      setTranslationBusy(false);
+    }
   }
 
   if (!item) return <View className="flex-1 items-center justify-center bg-background p-6"><ActivityIndicator/><Text className="mt-3 text-muted-foreground">{error || "Abriendo noticia…"}</Text><Button variant="ghost" onPress={() => router.back()}>Volver</Button></View>;
@@ -123,8 +138,9 @@ export default function NewsArticleScreen() {
       </View>
       {loading ? <View className="flex-row items-center gap-2"><ActivityIndicator color={colors.primary}/><Text className="text-muted-foreground">Cargando el texto desde la fuente…</Text></View> : null}
       <Text className="text-muted-foreground text-xs">{words} palabras disponibles para lectura y traducción{article === (item.summary || item.title) ? " · se está usando el resumen del feed" : ""}</Text>
+      {translationNotice ? <Text className="text-muted-foreground">{translationNotice}</Text> : null}
       {translationError ? <Text accessibilityRole="alert" className="text-destructive">{translationError}</Text> : null}
-      {translated ? <View className="gap-2 rounded-card bg-card p-4"><Text variant="subtitle">Traducción al español</Text><Text>{translated}</Text>{usage ? <Text className="text-muted-foreground text-xs">Gemini · {usage.calls} solicitudes de traducción confirmadas hoy{usage.remaining !== undefined ? ` · ${usage.remaining} restantes según el servidor` : ""}</Text> : null}</View> : null}
+      {translated ? <View className="gap-2 rounded-card bg-card p-4"><Text variant="subtitle">Traducción al español</Text><Text>{translated}</Text>{translationProvider ? <Text className="text-muted-foreground text-xs">Proveedor: {translationProvider}</Text> : null}{usage ? <Text className="text-muted-foreground text-xs">Gemini · {usage.calls} solicitudes de traducción confirmadas hoy{usage.remaining !== undefined ? ` · ${usage.remaining} restantes según el servidor` : ""}</Text> : null}</View> : null}
       <View className="gap-2 rounded-card bg-card p-4"><Text variant="subtitle">Texto original</Text><Text>{article}</Text></View>
       <Text className="text-muted-foreground text-xs">La noticia se lee dentro de la app. El artículo original se conserva y la traducción queda guardada en el teléfono para este texto.</Text>
     </ScrollView>
