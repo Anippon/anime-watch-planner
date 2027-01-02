@@ -28,10 +28,11 @@ export function buildCatalog(env, remote = []) {
   for(const [provider,config] of Object.entries(DIRECT)) {
     if(!confirmed.has(provider)||!env[config.key]) continue;
     const configured=split(env[`FREE_${provider.toUpperCase()}_MODELS`]).filter(modelId);
-    // The owner enabled Gemini 3.5 Flash-Lite after Google marked its API
-    // input/output as free. Keep it paired with the already configured 3.1
-    // model, without needing another provider key or changing other providers.
-    if(provider==="gemini"&&configured.includes("gemini-3.1-flash-lite")) configured.push("gemini-3.5-flash-lite");
+    // The owner enabled Gemini using its free API tier. Keep the currently
+    // free Flash models available under that same provider confirmation; 3.7
+    // is deliberately omitted because Google routes it to 3.8.
+    if(provider==="gemini"&&configured.some(id=>["gemini-3.1-flash-lite","gemini-3.5-flash-lite"].includes(id)))
+      configured.push("gemini-3.5-flash-lite","gemini-3.6-flash","gemini-3.8-flash");
     for(const id of [...new Set(configured)].slice(0,30)) models.push({provider,id,label:id,verified:"owner-free-tier",tasks:["translate","audit","question"]});
   }
   return [...new Map(models.map(m=>[`${m.provider}/${m.id}`,m])).values()].slice(0,200);
@@ -97,32 +98,41 @@ export function limit(value, fallback, ceiling) {const n=Number(value); return N
 const FREE_BUDGETS=Object.freeze({
   openrouter:{daily:50,minute:4,ceiling:50},
   cloudflare:{daily:40,minute:4,ceiling:40},
-  // Free-tier Gemini limits are per model. The two enabled Flash-Lite models
-  // can therefore contribute 500 RPD and 15 RPM apiece; Google remains the
-  // authority and may grant lower project-specific limits.
-  gemini:{daily:1000,minute:30,ceiling:1000,minuteCeiling:30},
+  // App-side ceilings match the model-specific free limits currently published
+  // in AI Studio: 500/15 for each Flash-Lite and 20/5 for 3.6/3.8 Flash.
+  gemini:{daily:1040,minute:40,ceiling:1040,minuteCeiling:40},
   groq:{daily:40,minute:4,ceiling:10000},
   cerebras:{daily:20,minute:3,ceiling:10000},
   nvidia:{daily:20,minute:3,ceiling:10000},
   sambanova:{daily:20,minute:3,ceiling:10000},
 });
+const GEMINI_MODEL_BUDGETS=Object.freeze({
+  "gemini-3.1-flash-lite":{daily:500,minute:15},
+  "gemini-3.5-flash-lite":{daily:500,minute:15},
+  "gemini-3.6-flash":{daily:20,minute:5},
+  "gemini-3.8-flash":{daily:20,minute:5},
+});
 export function quotaPolicy(env,models,modern=true){
-  const byModel=models.filter(m=>m.provider==="gemini"&&["gemini-3.1-flash-lite","gemini-3.5-flash-lite"].includes(m.id)).map(m=>({provider:"gemini",id:m.id,daily:500,minute:15}));
+  const byModel=models.filter(m=>m.provider==="gemini"&&Object.hasOwn(GEMINI_MODEL_BUDGETS,m.id)).map(m=>({provider:"gemini",id:m.id,...GEMINI_MODEL_BUDGETS[m.id]}));
   const byProvider=[...new Set(models.map(m=>m.provider))].filter(p=>Object.hasOwn(FREE_BUDGETS,p)).map(provider=>{
     const base=FREE_BUDGETS[provider],prefix=`FREE_${provider.toUpperCase()}_`;
     const modelRows=provider==="gemini"?byModel:[];
     const daily=modelRows.length?modelRows.reduce((s,m)=>s+m.daily,0):provider==="gemini"?500:base.daily;
     const minute=modelRows.length?modelRows.reduce((s,m)=>s+m.minute,0):provider==="gemini"?15:base.minute;
-    return {provider,daily:limit(env[prefix+'DAILY_LIMIT'],daily,base.ceiling),minute:limit(env[prefix+'MINUTE_LIMIT'],minute,base.minuteCeiling??10)};
+    // Do not let an older aggregate Gemini cap suppress newly added model
+    // buckets; each model is still individually constrained by byModel above.
+    const providerDaily=modelRows.length?Math.max(daily,limit(env[prefix+'DAILY_LIMIT'],daily,base.ceiling)):limit(env[prefix+'DAILY_LIMIT'],daily,base.ceiling);
+    const providerMinute=modelRows.length?Math.max(minute,limit(env[prefix+'MINUTE_LIMIT'],minute,base.minuteCeiling??10)):limit(env[prefix+'MINUTE_LIMIT'],minute,base.minuteCeiling??10);
+    return {provider,daily:providerDaily,minute:providerMinute};
   });
   const sum=byProvider.reduce((acc,p)=>acc+p.daily,0);
   const minSum=byProvider.reduce((acc,p)=>acc+p.minute,0);
-  return {byProvider,byModel,dailyLimit:Math.min(sum,limit(env.DAILY_LIMIT,sum,70000),modern?Infinity:100),minuteLimit:Math.min(minSum,limit(env.MINUTE_LIMIT,modern?30:15,modern?30:15))};
+  return {byProvider,byModel,dailyLimit:Math.min(sum,limit(env.DAILY_LIMIT,sum,70000),modern?Infinity:100),minuteLimit:Math.min(minSum,limit(env.MINUTE_LIMIT,modern?40:15,modern?40:15))};
 }
 export function validQuotaPolicy(policy){
   const rows=policy?.byProvider;
   const modelRows=policy?.byModel??[];
-  return Array.isArray(rows)&&rows.length>0&&rows.length<=7&&new Set(rows.map(p=>p?.provider)).size===rows.length&&rows.every(p=>p&&Object.hasOwn(FREE_BUDGETS,p.provider)&&Number.isSafeInteger(p.daily)&&p.daily>=1&&p.daily<=FREE_BUDGETS[p.provider].ceiling&&Number.isSafeInteger(p.minute)&&p.minute>=1&&p.minute<=(FREE_BUDGETS[p.provider].minuteCeiling??10))&&Array.isArray(modelRows)&&modelRows.length<=30&&new Set(modelRows.map(m=>`${m?.provider}/${m?.id}`)).size===modelRows.length&&modelRows.every(m=>m?.provider==="gemini"&&["gemini-3.1-flash-lite","gemini-3.5-flash-lite"].includes(m.id)&&m.daily===500&&m.minute===15)&&Number.isSafeInteger(policy.dailyLimit)&&policy.dailyLimit>=1&&policy.dailyLimit<=rows.reduce((s,p)=>s+p.daily,0)&&Number.isSafeInteger(policy.minuteLimit)&&policy.minuteLimit>=1&&policy.minuteLimit<=30;
+  return Array.isArray(rows)&&rows.length>0&&rows.length<=7&&new Set(rows.map(p=>p?.provider)).size===rows.length&&rows.every(p=>p&&Object.hasOwn(FREE_BUDGETS,p.provider)&&Number.isSafeInteger(p.daily)&&p.daily>=1&&p.daily<=FREE_BUDGETS[p.provider].ceiling&&Number.isSafeInteger(p.minute)&&p.minute>=1&&p.minute<=(FREE_BUDGETS[p.provider].minuteCeiling??10))&&Array.isArray(modelRows)&&modelRows.length<=30&&new Set(modelRows.map(m=>`${m?.provider}/${m?.id}`)).size===modelRows.length&&modelRows.every(m=>m?.provider==="gemini"&&Object.hasOwn(GEMINI_MODEL_BUDGETS,m.id)&&m.daily===GEMINI_MODEL_BUDGETS[m.id].daily&&m.minute===GEMINI_MODEL_BUDGETS[m.id].minute)&&Number.isSafeInteger(policy.dailyLimit)&&policy.dailyLimit>=1&&policy.dailyLimit<=rows.reduce((s,p)=>s+p.daily,0)&&Number.isSafeInteger(policy.minuteLimit)&&policy.minuteLimit>=1&&policy.minuteLimit<=40;
 }
 export function quotaNextForProvider(prev,now,policy,provider,modelId=null){
   const day=Math.floor(now/86400000),minute=Math.floor(now/60000);
