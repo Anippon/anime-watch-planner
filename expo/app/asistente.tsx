@@ -145,6 +145,17 @@ async function externalEvidence(state:any,ctx:any,question:string):Promise<{sour
       })().catch(()=>null));
     }
   }
+  if(!NEWS_QUERY.test(question)){
+    const japaneseAlias=(live?.aliases??[]).find((value:string)=>/[\\u3040-\\u30ff\\u3400-\\u9fff]/.test(value));
+    const japaneseQuery=[japaneseAlias??term,"アニメ"].join(" ");
+    const englishQuery=[term,"anime"].join(" ");
+    tasks.push((async()=>{
+      const results=await Promise.allSettled([searchAnimeNews(japaneseQuery,"ja"),searchAnimeNews(englishQuery,"en")]);
+      const rows=results.flatMap((result,index)=>result.status==="fulfilled"?result.value.slice(0,3).map(item=>({locale:index===0?"Google News · Japón":"Google News · inglés",item})):[]);
+      const picked=rows.slice(0,5).map(({locale,item})=>locale+": "+item.title+(item.publishedAt?" · "+item.publishedAt.slice(0,10):"")+(item.summary?" · "+cleanText(item.summary,220):"")+"\\n"+item.link);
+      return picked.length?{source:"Búsqueda web de anime · Google News",text:picked.join("\\n\\n").slice(0,1500)}:null;
+    })().catch(()=>null));
+  }
   const results=await Promise.allSettled(tasks);
   const evidence=results.flatMap(result=>result.status==="fulfilled"&&result.value?[result.value]:[]);
   // Schedule and directly relevant news evidence must not be displaced by general catalog/Wikipedia results.
