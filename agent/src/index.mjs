@@ -44,8 +44,8 @@ async function fetchJson(fetcher,url,init,ms,routerPath){
     let target=new URL(url),r;
     if(routerPath&&!routerTarget(target,routerPath))throw new Error('redirect-refused');
     for(let hops=0;;hops++){
-      r=await fetcher(target.href,{...init,redirect:'manual',signal:controller.signal});
-      if(r.redirected||(!routerPath&&[301,302,303,307,308].includes(r.status)))throw new Error('redirect-refused');
+      r=await fetcher(target.href,{...init,redirect:routerPath?'manual':'error',signal:controller.signal});
+      if(r.redirected)throw new Error('redirect-refused');
       if(!routerPath||![301,302,303,307,308].includes(r.status))break;
       // GET catalogue: at most two hops. Inference POST: only redirects that
       // preserve method and body. Pricing is still checked locally on every call.
@@ -126,13 +126,13 @@ export class AgentQuota {
       catch{return error('INVALID_ACCOUNT_OPERATION',400);}
     }
     let reservation;try{reservation=await readBounded(req,4000);}catch{return error('INVALID_QUOTA',400);}
-    const {policy,provider}=reservation??{};
+    const {policy,provider,model}=reservation??{};
     if(!validQuotaPolicy(policy)||!policy.byProvider.some(p=>p.provider===provider))return error('INVALID_QUOTA',400);
     const result=this.ctx.storage.transactionSync(()=>{
       const sql=this.ctx.storage.sql;
       sql.exec('CREATE TABLE IF NOT EXISTS counters (id INTEGER PRIMARY KEY, value TEXT NOT NULL)');
       const row=sql.exec('SELECT value FROM counters WHERE id=1').toArray()[0];
-      const next=quotaNextForProvider(row?JSON.parse(row.value):null,Date.now(),policy,provider);
+      const next=quotaNextForProvider(row?JSON.parse(row.value):null,Date.now(),policy,provider,model);
       if(next.allowed)sql.exec('INSERT INTO counters(id,value) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value',JSON.stringify(next.state));
       return {allowed:next.allowed,remaining:next.remaining,reason:next.reason};
     });
@@ -182,7 +182,7 @@ export function createHandler(fetcher=(url,init)=>globalThis.fetch(url,init)) {
     if(path==='/v1/config'&&req.method==='GET'){
       const {routerOrigin:_internal,...cat}=await catalogue(env,fetcher);
       const policy=quotaPolicy(env,cat.models,modern);
-      return json({version:VERSION,checkedAt:new Date().toISOString(),...cat,dailyLimit:modern?policy.dailyLimit:Math.max(1,policy.dailyLimit),...(modern?{quotaByProvider:policy.byProvider,minuteLimit:policy.minuteLimit}:{}),providers:['openrouter','cloudflare',...Object.keys(DIRECT)],mode:'free-only',automaticWrites:false});
+      return json({version:VERSION,checkedAt:new Date().toISOString(),...cat,dailyLimit:modern?policy.dailyLimit:Math.max(1,policy.dailyLimit),...(modern?{quotaByProvider:policy.byProvider,quotaByModel:policy.byModel,minuteLimit:policy.minuteLimit}:{}),providers:['openrouter','cloudflare',...Object.keys(DIRECT)],mode:'free-only',automaticWrites:false});
     }
     if(path!=='/v1/review'||req.method!=='POST')return error('NOT_FOUND',404);
     let input;try{input=validateInput(await readBounded(req));}catch{return error('INVALID_INPUT',400);}
@@ -194,18 +194,19 @@ export function createHandler(fetcher=(url,init)=>globalThis.fetch(url,init)) {
     if(external.status==='identity-mismatch')return error('IDENTITY_MISMATCH',409);
     input.evidence=[...external.rows,...input.evidence].slice(0,8);
     const quota=env.QUOTA.get(env.QUOTA.idFromName('owner-global'));
-    const policy=quotaPolicy(env,models,modern), exhausted=new Set();
+    const policy=quotaPolicy(env,models,modern), exhausted=new Set(),exhaustedModels=new Set();
     let attempts=0;
     for(const model of candidates){
       if(attempts>=3)break;
-      if(exhausted.has(model.provider))continue;
+      if(exhausted.has(model.provider)||exhaustedModels.has(`${model.provider}/${model.id}`))continue;
       let count;try{
-        const res=await quota.fetch('https://internal/reserve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({policy,provider:model.provider})});
+        const res=await quota.fetch('https://internal/reserve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({policy,provider:model.provider,model:model.id})});
         if(!res.ok)throw Error();count=await res.json();
         if(typeof count.allowed!=='boolean'||!Number.isSafeInteger(count.remaining)||count.remaining<0||count.remaining>policy.dailyLimit)throw Error();
       }catch{return error('QUOTA_NOT_READY',503);}
       if(!count.allowed){
         if(count.reason==='provider'){exhausted.add(model.provider);continue;}
+        if(count.reason==='model'){exhaustedModels.add(`${model.provider}/${model.id}`);continue;}
         return error('FREE_QUOTA_REACHED',429);
       }
       attempts++;

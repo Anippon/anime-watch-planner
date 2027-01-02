@@ -43,16 +43,20 @@ export function chooseModels(catalog, preferred, task, max=3) {
   // Gemini fallback and other enabled providers remain in rotation as well.
   const primary=catalog.find(m=>m.provider==="gemini"&&m.id==="gemini-3.5-flash-lite")
     ??catalog.find(m=>m.provider==="gemini"&&m.id==="gemini-3.1-flash-lite");
+  const geminiPair=primary&&primary.provider==="gemini"?catalog.filter(m=>m.provider==="gemini"&&["gemini-3.1-flash-lite","gemini-3.5-flash-lite"].includes(m.id)&&m!==primary):[];
   // Prioritize models suited to the task within the native Cloudflare fallback group.
   // External free providers keep their explicit order; prefer another provider on failure.
   const priority=task==="audit"?[CLOUDFLARE_MODELS[1],CLOUDFLARE_MODELS[3],CLOUDFLARE_MODELS[2],CLOUDFLARE_MODELS[0]]:task==="question"?[CLOUDFLARE_MODELS[0],CLOUDFLARE_MODELS[3],CLOUDFLARE_MODELS[1],CLOUDFLARE_MODELS[2]]:CLOUDFLARE_MODELS;
   const native=catalog.filter(m=>m.provider==="cloudflare").sort((a,b)=>priority.indexOf(a.id)-priority.indexOf(b.id));
   let nativeIndex=0;
   const ranked=catalog.map(m=>m.provider==="cloudflare"?native[nativeIndex++]:m);
-  const ordered=chosen ? [chosen,...ranked.filter(m=>m!==chosen)] : primary ? [primary,...ranked.filter(m=>m!==primary)] : ranked;
+  const ordered=chosen ? [chosen,...ranked.filter(m=>m!==chosen)] : primary ? [primary,...geminiPair,...ranked.filter(m=>m!==primary&&!geminiPair.includes(m))] : ranked;
   // On failure try a different provider before another model of the same provider.
   const providers=new Set(); const first=[], rest=[];
-  for(const m of ordered) {if(providers.has(m.provider)) rest.push(m); else {providers.add(m.provider);first.push(m);}}
+  // Both free Gemini models have separate quotas, so try the sibling model
+  // immediately when the selected Gemini model is exhausted or unavailable.
+  for(const m of chosen?[chosen]:primary?[primary,...geminiPair]:[]) {providers.add(m.provider);first.push(m);}
+  for(const m of ordered) {if(first.includes(m))continue;if(providers.has(m.provider)) rest.push(m); else {providers.add(m.provider);first.push(m);}}
   return [...first,...rest].slice(0,max);
 }
 const clean = (v,max) => typeof v === "string" ? v.trim().slice(0,max) : "";
@@ -93,29 +97,34 @@ export function limit(value, fallback, ceiling) {const n=Number(value); return N
 const FREE_BUDGETS=Object.freeze({
   openrouter:{daily:50,minute:4,ceiling:50},
   cloudflare:{daily:40,minute:4,ceiling:40},
-  // Gemini 3.1 Flash-Lite Free tier currently exposes 500 RPD and 15 RPM.
-  // Keep this app-side budget at Google's published limits; availability and
-  // project-specific quotas remain enforced by Google as well.
-  gemini:{daily:500,minute:15,ceiling:500,minuteCeiling:15},
+  // Free-tier Gemini limits are per model. The two enabled Flash-Lite models
+  // can therefore contribute 500 RPD and 15 RPM apiece; Google remains the
+  // authority and may grant lower project-specific limits.
+  gemini:{daily:1000,minute:30,ceiling:1000,minuteCeiling:30},
   groq:{daily:40,minute:4,ceiling:10000},
   cerebras:{daily:20,minute:3,ceiling:10000},
   nvidia:{daily:20,minute:3,ceiling:10000},
   sambanova:{daily:20,minute:3,ceiling:10000},
 });
 export function quotaPolicy(env,models,modern=true){
+  const byModel=models.filter(m=>m.provider==="gemini"&&["gemini-3.1-flash-lite","gemini-3.5-flash-lite"].includes(m.id)).map(m=>({provider:"gemini",id:m.id,daily:500,minute:15}));
   const byProvider=[...new Set(models.map(m=>m.provider))].filter(p=>Object.hasOwn(FREE_BUDGETS,p)).map(provider=>{
-    const {daily,minute,ceiling}=FREE_BUDGETS[provider],prefix=`FREE_${provider.toUpperCase()}_`;
-    return {provider,daily:limit(env[prefix+'DAILY_LIMIT'],daily,ceiling),minute:limit(env[prefix+'MINUTE_LIMIT'],minute,FREE_BUDGETS[provider].minuteCeiling??10)};
+    const base=FREE_BUDGETS[provider],prefix=`FREE_${provider.toUpperCase()}_`;
+    const modelRows=provider==="gemini"?byModel:[];
+    const daily=modelRows.length?modelRows.reduce((s,m)=>s+m.daily,0):provider==="gemini"?500:base.daily;
+    const minute=modelRows.length?modelRows.reduce((s,m)=>s+m.minute,0):provider==="gemini"?15:base.minute;
+    return {provider,daily:limit(env[prefix+'DAILY_LIMIT'],daily,base.ceiling),minute:limit(env[prefix+'MINUTE_LIMIT'],minute,base.minuteCeiling??10)};
   });
   const sum=byProvider.reduce((acc,p)=>acc+p.daily,0);
   const minSum=byProvider.reduce((acc,p)=>acc+p.minute,0);
-  return {byProvider,dailyLimit:Math.min(sum,limit(env.DAILY_LIMIT,sum,70000),modern?Infinity:100),minuteLimit:Math.min(minSum,limit(env.MINUTE_LIMIT,15,15))};
+  return {byProvider,byModel,dailyLimit:Math.min(sum,limit(env.DAILY_LIMIT,sum,70000),modern?Infinity:100),minuteLimit:Math.min(minSum,limit(env.MINUTE_LIMIT,modern?30:15,modern?30:15))};
 }
 export function validQuotaPolicy(policy){
   const rows=policy?.byProvider;
-  return Array.isArray(rows)&&rows.length>0&&rows.length<=7&&new Set(rows.map(p=>p?.provider)).size===rows.length&&rows.every(p=>p&&Object.hasOwn(FREE_BUDGETS,p.provider)&&Number.isSafeInteger(p.daily)&&p.daily>=1&&p.daily<=FREE_BUDGETS[p.provider].ceiling&&Number.isSafeInteger(p.minute)&&p.minute>=1&&p.minute<=(FREE_BUDGETS[p.provider].minuteCeiling??10))&&Number.isSafeInteger(policy.dailyLimit)&&policy.dailyLimit>=1&&policy.dailyLimit<=rows.reduce((s,p)=>s+p.daily,0)&&Number.isSafeInteger(policy.minuteLimit)&&policy.minuteLimit>=1&&policy.minuteLimit<=15;
+  const modelRows=policy?.byModel??[];
+  return Array.isArray(rows)&&rows.length>0&&rows.length<=7&&new Set(rows.map(p=>p?.provider)).size===rows.length&&rows.every(p=>p&&Object.hasOwn(FREE_BUDGETS,p.provider)&&Number.isSafeInteger(p.daily)&&p.daily>=1&&p.daily<=FREE_BUDGETS[p.provider].ceiling&&Number.isSafeInteger(p.minute)&&p.minute>=1&&p.minute<=(FREE_BUDGETS[p.provider].minuteCeiling??10))&&Array.isArray(modelRows)&&modelRows.length<=30&&new Set(modelRows.map(m=>`${m?.provider}/${m?.id}`)).size===modelRows.length&&modelRows.every(m=>m?.provider==="gemini"&&["gemini-3.1-flash-lite","gemini-3.5-flash-lite"].includes(m.id)&&m.daily===500&&m.minute===15)&&Number.isSafeInteger(policy.dailyLimit)&&policy.dailyLimit>=1&&policy.dailyLimit<=rows.reduce((s,p)=>s+p.daily,0)&&Number.isSafeInteger(policy.minuteLimit)&&policy.minuteLimit>=1&&policy.minuteLimit<=30;
 }
-export function quotaNextForProvider(prev,now,policy,provider){
+export function quotaNextForProvider(prev,now,policy,provider,modelId=null){
   const day=Math.floor(now/86400000),minute=Math.floor(now/60000);
   const daily=prev?.day===day?prev.daily:0,recent=prev?.minute===minute?prev.recent:0;
   // Older counters did not record provider identity. Preserve their consumption
@@ -123,13 +132,19 @@ export function quotaNextForProvider(prev,now,policy,provider){
   const legacyDaily=prev?.day===day?(prev.legacyDaily??(prev.byDay?0:daily)):0;
   const legacyRecent=prev?.minute===minute?(prev.legacyRecent??(prev.byMinute?0:recent)):0;
   const byDay=prev?.day===day?{...prev.byDay}:{},byMinute=prev?.minute===minute?{...prev.byMinute}:{};
+  const modelByDay=prev?.day===day?{...prev.modelByDay}:{},modelByMinute=prev?.minute===minute?{...prev.modelByMinute}:{};
+  const modelRow=policy.byModel?.find(m=>m.provider===provider&&m.id===modelId);
+  const legacyModelDaily=prev?.day===day?(prev.legacyModelDaily??(prev.modelByDay?0:legacyDaily+(byDay[provider]??0))):0;
+  const legacyModelRecent=prev?.minute===minute?(prev.legacyModelRecent??(prev.modelByMinute?0:legacyRecent+(byMinute[provider]??0))):0;
   const remaining=()=>Math.max(0,Math.min(policy.dailyLimit-daily,policy.byProvider.reduce((s,p)=>s+Math.max(0,p.daily-legacyDaily-(byDay[p.provider]??0)),0)));
   const row=policy.byProvider.find(p=>p.provider===provider);
   if(!row)throw Error('INVALID_PROVIDER');
   if(daily>=policy.dailyLimit||recent>=policy.minuteLimit)return {allowed:false,reason:'global',remaining:remaining(),state:prev};
   if(legacyDaily+(byDay[provider]??0)>=row.daily||legacyRecent+(byMinute[provider]??0)>=row.minute)return {allowed:false,reason:'provider',remaining:remaining(),state:prev};
+  if(modelRow&&(legacyModelDaily+(modelByDay[modelId]??0)>=modelRow.daily||legacyModelRecent+(modelByMinute[modelId]??0)>=modelRow.minute))return {allowed:false,reason:'model',remaining:remaining(),state:prev};
   byDay[provider]=(byDay[provider]??0)+1;byMinute[provider]=(byMinute[provider]??0)+1;
-  const state={day,minute,daily:daily+1,recent:recent+1,legacyDaily,legacyRecent,byDay,byMinute};
+  if(modelRow){modelByDay[modelId]=(modelByDay[modelId]??0)+1;modelByMinute[modelId]=(modelByMinute[modelId]??0)+1;}
+  const state={day,minute,daily:daily+1,recent:recent+1,legacyDaily,legacyRecent,byDay,byMinute,legacyModelDaily,legacyModelRecent,modelByDay,modelByMinute};
   return {allowed:true,remaining:Math.max(0,Math.min(policy.dailyLimit-state.daily,policy.byProvider.reduce((s,p)=>s+Math.max(0,p.daily-legacyDaily-(byDay[p.provider]??0)),0))),state};
 }
 export const providerEndpoint = provider => provider==="openrouter"?"https://openrouter.ai/api/v1/chat/completions":DIRECT[provider]?.base;
