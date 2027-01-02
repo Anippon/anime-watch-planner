@@ -35,13 +35,15 @@ function buildEvidence(state:any,query:string,history:Message[]){
     if(body.length>870)body=body.slice(0,867)+"…";
     return {source:section.source,text:body||"Sin elementos cargados en esta sección."};
   });
-  const recent=recentConversation(history);\n  return recent?[...chosen,{source:"Historial reciente de esta conversación",text:recent}]:chosen;
+  const recent=recentConversation(history);
+  return recent?[...chosen,{source:"Historial reciente de esta conversación",text:recent}]:chosen;
 }
 const BULK=/\b(traduce|traducir|traduccion|traducción)\b/.test(norm(""));
 function isBulkSynopsisCommand(value:string){const q=norm(value);return q.includes("sinopsis")&&(q.includes("todas")||q.includes("biblioteca")||q.includes("mi lista")||q.includes("todo"))&&(q.includes("traduc")||q.includes("pasar al espanol"));}
 export default function AssistantScreen(){
   const {state,ctx}=useStore();const session=useLovableSession();const owner=session.status==="signedIn"?session.user.id:null;const colors=useThemeColors();
-  const [input,setInput]=useState("");const [messages,setMessages]=useState<Message[]>([WELCOME]);const [busy,setBusy]=useState(false);const [historyReady,setHistoryReady]=useState(false);const storageKey=historyStorageKey(owner);\n  useEffect(()=>{let active=true;setHistoryReady(false);setMessages([WELCOME]);void AsyncStorage.getItem(storageKey).then(raw=>{if(!active)return;let saved:unknown;try{saved=raw?JSON.parse(raw):undefined;}catch{saved=undefined;}if(Array.isArray(saved)){const valid=saved.filter((m):m is Message=>!!m&&typeof m==="object"&&((m as Message).role==="user"||(m as Message).role==="assistant")&&typeof (m as Message).text==="string").slice(-100);setMessages(valid.length?valid:[WELCOME]);}}).catch(()=>{if(active)setMessages([WELCOME]);}).finally(()=>{if(active)setHistoryReady(true);});return()=>{active=false;};},[storageKey]);\n  useEffect(()=>{if(!historyReady)return;void AsyncStorage.setItem(storageKey,JSON.stringify(messages.slice(-100))).catch(()=>undefined);},[historyReady,messages,storageKey]);
+  const [input,setInput]=useState("");const [messages,setMessages]=useState<Message[]>([WELCOME]);const [busy,setBusy]=useState(false);const [historyReady,setHistoryReady]=useState(false);const storageKey=historyStorageKey(owner);
+  useEffect(()=>{let active=true;setHistoryReady(false);setMessages([WELCOME]);void AsyncStorage.getItem(storageKey).then(raw=>{if(!active)return;let saved:unknown;try{saved=raw?JSON.parse(raw):undefined;}catch{saved=undefined;}if(Array.isArray(saved)){const valid=saved.filter((m):m is Message=>!!m&&typeof m==="object"&&((m as Message).role==="user"||(m as Message).role==="assistant")&&typeof (m as Message).text==="string").slice(-100);setMessages(valid.length?valid:[WELCOME]);}}).catch(()=>{if(active)setMessages([WELCOME]);}).finally(()=>{if(active)setHistoryReady(true);});return()=>{active=false;};},[storageKey]);\n  useEffect(()=>{if(!historyReady)return;void AsyncStorage.setItem(storageKey,JSON.stringify(messages.slice(-100))).catch(()=>undefined);},[historyReady,messages,storageKey]);
   const send=async()=>{const question=input.trim();if(!question||busy||!state)return;setInput("");setMessages(old=>[...old,{role:"user",text:question}]);setBusy(true);
     try{
       let linked=false;try{linked=!!await readPair(owner);}catch{/* Secure storage unavailable. */}
@@ -65,7 +67,8 @@ export default function AssistantScreen(){
       {messages.map((m,i)=><View key={i} className={`max-w-[94%] rounded-card p-inset gap-inline ${m.role==="user"?"self-end bg-secondary":"self-start bg-card"}`}>
         <Text>{m.text}</Text>{m.meta?<Text className="text-[12px] text-muted-foreground">{m.meta}</Text>:null}
       </View>)}
-      {!historyReady?<View className="self-start flex-row items-center gap-inline rounded-card bg-card p-item"><ActivityIndicator color={colors.primary}/><Text className="text-[13px] text-muted-foreground">Cargando historial…</Text></View>:null}\n      {busy?<View className="self-start flex-row items-center gap-inline rounded-card bg-card p-item"><ActivityIndicator color={colors.primary}/><Text className="text-[13px] text-muted-foreground">Revisando la biblioteca…</Text></View>:null}
+      {!historyReady?<View className="self-start flex-row items-center gap-inline rounded-card bg-card p-item"><ActivityIndicator color={colors.primary}/><Text className="text-[13px] text-muted-foreground">Cargando historial…</Text></View>:null}
+      {busy?<View className="self-start flex-row items-center gap-inline rounded-card bg-card p-item"><ActivityIndicator color={colors.primary}/><Text className="text-[13px] text-muted-foreground">Revisando la biblioteca…</Text></View>:null}
     </ScrollView>
     <TextInput className="min-h-[52px] max-h-[120px] rounded-control bg-secondary px-3 py-3" style={{color:colors.foreground,backgroundColor:colors.card,fontSize:16}} accessibilityLabel="Consulta o instrucción para la IA" placeholder="Pregunta o escribe una instrucción…" placeholderTextColor="#888" value={input} onChangeText={setInput} multiline maxLength={5000} editable={!busy} onSubmitEditing={()=>void send()}/>
     <Button disabled={!canSend} onPress={()=>void send()}>Enviar</Button>\n    {historyReady&&messages.length>1?<Button variant="ghost" disabled={busy} onPress={()=>setMessages([WELCOME])}>Borrar historial de este teléfono</Button>:null}
