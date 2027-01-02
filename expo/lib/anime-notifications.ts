@@ -57,7 +57,7 @@ export function plannedAnimeNotifications(state: UserState, today: string, ctx: 
         { id: base + ":at", kind: "anime-at", title: `${series.title} · episodio ${info.ep}`, subtitle: "Ya corresponde verlo", at: moment, data: { seriesId: series.id, episode: info.ep } },
         { id: base + ":after", kind: "anime-after", title: `¿Viste ${series.title}?`, subtitle: `Episodio ${info.ep}`, at: after, data: { seriesId: series.id, episode: info.ep } },
       ];
-      const futureEntries = entries.filter(entry => entry.at.getTime() > now && !inQuietHour(entry.at, settings.quietStart, settings.quietEnd));
+      const futureEntries = entries.filter(entry => entry.at instanceof Date && entry.at.getTime() > now && !inQuietHour(entry.at, settings.quietStart, settings.quietEnd));
       if (futureEntries.length) {
         result.push(...futureEntries);
         scheduledEpisodes.add(info.ep);
