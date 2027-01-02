@@ -16,7 +16,6 @@ import {
 } from "@/lib/translate";
 
 const mb = (bytes: number) => (bytes / 1048576).toLocaleString("es-CL", { maximumFractionDigits: 1 }) + " MB";
-const STATE: Record<Models[ModelLang], string> = { installed: "Disponible sin conexión", missing: "Sin descargar", downloading: "Descargando…", failed: "La descarga falló", unavailable: "No disponible en esta instalación" };
 const Note = ({ children }: { children: string }) => <Text className="text-[13px] text-muted-foreground">{children}</Text>;
 const trialInputClass = "rounded-control bg-secondary px-3 py-3 min-h-[44px]";
 
@@ -84,7 +83,7 @@ export function TranslationPanel() {
           setGeminiJob({running:false,done:result.total,total:result.total,message});toast.show({message});
         }catch(e){const message=e instanceof Error?e.message:"No se pudo preparar el lote.";setGeminiJob(old=>({...old,running:false,message}));toast.show({message});}
       })()}>{geminiJob.running?"Preparando lote de sinopsis…":"Actualizar sinopsis de mi biblioteca"}</Button>
-      {geminiJob.running||geminiJob.message?<Note>{geminiJob.running?`Buscando sinopsis: ${geminiJob.done} de ${geminiJob.total}. La traducción continúa en la cola guardada del teléfono.`:geminiJob.message}</Note>:null}
+      {geminiJob.running||geminiJob.message?<Note>{geminiJob.running?`Buscando sinopsis: ${geminiJob.done} de ${geminiJob.total}. La traducción continúa en la cola guardada del teléfono.`:(geminiJob.message ?? "")}</Note>:null}
       <Note>Consulta y da instrucciones a la IA desde la pestaña «IA». Puede revisar la información disponible en calendario, banca, descartadas, colección y progreso. Si escribes «traduce todas las sinopsis», inicia el lote y guarda los resultados en este teléfono.</Note>
       <Note>{`${info?.saved ? info.saved.rows.toLocaleString("es-CL") + " traducciones guardadas (" + mb(info.saved.bytes) + ")" : "Traducciones guardadas: sin base de datos local en esta vista"}${info?.savedInBackup ? ` · ${info.savedInBackup} en el almacenamiento de respaldo` : ""}.`}</Note>
       <Note>{`${queueText} · ${queue.pending.toLocaleString("es-CL")} pendientes · ${queue.done.toLocaleString("es-CL")} traducidas en esta sesión${queue.failed ? ` · ${queue.failed} descartadas tras 3 intentos` : ""}.`}</Note>

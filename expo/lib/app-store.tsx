@@ -145,7 +145,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (!next.auto || next.queuePaused) return idleTranslationQueue();
       return resumeTranslationQueue();
     }).catch(() => undefined);
-  }, [mode, owner, storageKey, !!state, prefs?.auto, prefs?.fallback, prefs?.queuePaused]);
+  }, [mode, owner, storageKey, !!state, prefs?.auto, prefs?.queuePaused]);
   const persist = useCallback((doc: Snapshot) => {
     const tag = generation.current;
     const raw = JSON.stringify(account ? doc : doc.local);
