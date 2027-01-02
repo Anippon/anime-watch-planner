@@ -170,7 +170,7 @@ export async function translateWithGemini(text:string):Promise<{text:string;prov
   if(typeof text!=="string"||!text.trim()||text.length>5000)throw new Error("La sinopsis debe tener entre 1 y 5000 caracteres.");
   const raw=await request<AgentProposal>(await requireAccess(null),"/v1/review",{task:"translate",title:"Sinopsis de anime",text:text.trim(),evidence:[]});
   const proposal=validateAgentProposal(raw);
-  return {text:proposal.reply,provider:proposal.model.provider+" · "+proposal.model.id};
+  return {text:proposal.reply,provider:proposal.model.provider+" · "+proposal.model.id,model:proposal.model.id,remaining:proposal.remaining};
 }
 
 
